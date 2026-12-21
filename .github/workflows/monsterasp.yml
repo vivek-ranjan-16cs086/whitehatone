@@ -44,6 +44,7 @@ jobs:
     concurrency: monsterasp-production
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: website
@@ -56,16 +57,4 @@ jobs:
             echo "::warning::Deployment skipped. Configure MONSTERASP_FTP_PASSWORD."
             exit 0
           fi
-          root=ftp://site120119.siteasp.net:21/wwwroot
-          ftp() {
-            curl --ssl-reqd --silent --show-error --fail --connect-timeout 15 --max-time 120 \
-              --user "site120119:$FTP_PASSWORD" "$@"
-          }
-          printf 'Deployment in progress' | ftp -T - "$root/app_offline.htm"
-          trap 'ftp -Q "DELE /wwwroot/app_offline.htm" --list-only "$root/" >/dev/null' EXIT
-          sleep 5
-          cd publish
-          find . -type f -print0 > "$RUNNER_TEMP/files"
-          while IFS= read -r -d '' path; do
-            ftp --ftp-create-dirs -T "$path" "$root/${path#./}"
-          done < "$RUNNER_TEMP/files"
+          python3 .github/deploy.py
