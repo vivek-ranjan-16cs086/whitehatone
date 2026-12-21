@@ -18,7 +18,7 @@ Use a dedicated empty local MySQL database. Before starting the API, set
 `ConnectionStrings__Default` to its connection string, `Jwt__Key` to a Base64-encoded
 32-byte random key and `Registration__Invite` to a separate random invitation code
 of at least 32 characters. Use environment variables or a local secret manager.
-The first valid registration or login attempt initializes Identity tables in an empty database.
+In Development only, the first valid registration initializes Identity tables in an empty database.
 Provision schema migrations before changing this model or adding unrelated tables.
 
 ## API v1
@@ -41,14 +41,12 @@ Remove or rotate the invitation after onboarding. Never embed it in client code.
 Only MONSTERASP_FTP_PASSWORD is required in GitHub Actions. IIS owns web.config
 after the first deployment. Review any future IIS configuration changes manually.
 
-After deployment finishes, run `python .github/setup_monsterasp.py` locally with Python 3.12.
-Enter the production email, FTP password, MySQL password and a new administrator password.
-Run only over a trusted connection. The setup restarts the site and uses encrypted FTP.
-It stores the database password and a generated JWT key in the hosted IIS web.config.
-Limit hosting and FTP access. Existing accounts are never promoted or reset.
-
-The script verifies the SuperAdmin role over HTTPS and removes temporary seed settings.
-If interrupted, check web.config and remove SuperAdmin__Email and SuperAdmin__Password.
+Production uses an existing database. Back up the destination and import the local
+table structure and data into db89632, including all Identity tables and role mappings.
+Keep the destination database name. Check table name casing if MySQL is case-sensitive.
+Set Database__Password and Jwt__Key in the hosted IIS environment. Use a separate
+Base64-encoded 32-byte random signing key for production. Remove any previous
+SuperAdmin__Email and SuperAdmin__Password settings from the hosted web.config.
 Registration remains disabled unless Registration__Invite is configured separately.
 
 CI tests the application against temporary MySQL. Deployments compare file hashes

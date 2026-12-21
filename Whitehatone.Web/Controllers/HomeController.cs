@@ -10,7 +10,7 @@ using Whitehatone.Web.Models;
 namespace Whitehatone.Web.Controllers;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class HomeController(IWebHostEnvironment environment, ILogger<HomeController> logger) : Controller
+public class HomeController(IWebHostEnvironment environment, ILogger<HomeController> logger, ActivityHistory history) : Controller
 {
     private bool Secure => Request.IsHttps || environment.IsDevelopment();
 
@@ -47,6 +47,7 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
                 foreach (var role in await login.RolesAsync(user))
                     identity.AddClaim(new Claim(ClaimTypes.Role, role));
                 await HttpContext.SignInAsync("Web", new ClaimsPrincipal(identity));
+                history.Record(user.Id, "Signed in", HttpContext);
                 return RedirectToAction(nameof(Dashboard));
             }
             ModelState.AddModelError("", "The email or password is incorrect.");
@@ -60,12 +61,17 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
     }
 
     [HttpGet("/dashboard"), Authorize(AuthenticationSchemes = "Web")]
-    public IActionResult Dashboard() => View();
+    public IActionResult Dashboard()
+    {
+        var id = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        return View(history.For(id));
+    }
 
     [HttpPost("/logout"), ValidateAntiForgeryToken, Authorize(AuthenticationSchemes = "Web")]
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync("Web");
+        history.Record(User.FindFirstValue(ClaimTypes.NameIdentifier)!, "Signed out", HttpContext);
         return LocalRedirect("/");
     }
 

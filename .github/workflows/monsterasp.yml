@@ -53,8 +53,6 @@ jobs:
           test -f web.config
           export Jwt__Key=$(openssl rand -base64 32)
           export Registration__Invite=$(openssl rand -hex 32)
-          export SuperAdmin__Email=seed@example.org
-          export SuperAdmin__Password="Test!9$(openssl rand -hex 24)"
           dotnet Whitehatone.Web.dll --urls http://127.0.0.1:5080 &
           pid=$!
           trap 'kill "$pid"' EXIT
@@ -76,9 +74,6 @@ jobs:
           token=$(curl -fsS --json "$user" "$api/auth/login" | jq -er .accessToken)
           curl -fsS -H "Authorization: Bearer $token" "$api/me" | jq -e '.email=="test@example.org"'
           node ../.github/login-test.mjs
-          admin=$(jq -nc '{email:env.SuperAdmin__Email,password:env.SuperAdmin__Password}')
-          token=$(curl -fsS --json "$admin" "$api/auth/login" | jq -er .accessToken)
-          curl -fsS -H "Authorization: Bearer $token" "$api/me" | jq -e '.roles == ["SuperAdmin"]'
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

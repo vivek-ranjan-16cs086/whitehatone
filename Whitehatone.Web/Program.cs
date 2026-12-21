@@ -4,6 +4,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddSingleton<Whitehatone.Web.Models.ActivityHistory>();
 builder.AddWhitehatApi();
 builder.Services.AddAuthentication().AddCookie("Web", options =>
 {
@@ -17,7 +18,6 @@ builder.Services.AddAuthentication().AddCookie("Web", options =>
 });
 
 var app = builder.Build();
-await app.SeedSuperAdminAsync();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

@@ -132,13 +132,13 @@ public static class WhitehatApi
     }
 
     private static async Task<IResult> Register(Credentials input, IConfiguration config,
-        Accounts db, UserManager<IdentityUser> users)
+        Accounts db, UserManager<IdentityUser> users, IHostEnvironment environment)
     {
         if (config["Registration:Invite"] is not { Length: >= 32 } expected || input.Invite is null
             || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(input.Invite)))
             return Results.StatusCode(403);
         if (!input.Valid) return Results.BadRequest();
-        await db.Database.EnsureCreatedAsync();
+        if (environment.IsDevelopment()) await db.Database.EnsureCreatedAsync();
         var user = new IdentityUser { UserName = input.Email, Email = input.Email };
         var result = await users.CreateAsync(user, input.Password);
         return result.Succeeded ? Results.NoContent() : Results.BadRequest(result.Errors.Select(e => e.Code));
@@ -165,13 +165,12 @@ public static class WhitehatApi
     }
 }
 
-public sealed class AccountLogin(IServiceProvider services, SignInManager<IdentityUser> signIn)
+public sealed class AccountLogin(SignInManager<IdentityUser> signIn)
 {
     public Task<IList<string>> RolesAsync(IdentityUser user) => signIn.UserManager.GetRolesAsync(user);
 
     public async Task<IdentityUser?> VerifyAsync(string email, string password)
     {
-        await services.GetRequiredService<Accounts>().Database.EnsureCreatedAsync();
         var user = await signIn.UserManager.FindByNameAsync(email);
         if (user is null) return null;
         var result = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
