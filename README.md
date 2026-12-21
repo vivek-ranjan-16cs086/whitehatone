@@ -36,6 +36,49 @@ Passwords require 12 to 128 characters with uppercase, lowercase, number and sym
 Tokens expire after 15 minutes. Registration is disabled when the shared invite is unset.
 Remove or rotate the invitation after onboarding. Never embed it in client code.
 
+## Attendance v1
+
+Use one company per database. For an existing Identity database, back it up and
+apply [attendance.sql](attendance.sql) once before deploying the new hosts.
+The script creates four new tables. Skip it when a fresh development database
+was initialized by registration with this version. The app does not automatically
+upgrade existing databases.
+
+1. Assign the existing Identity role `HR` or `SuperAdmin` to a trusted administrator
+   through your Identity provisioning process. Sign in again after a role change.
+2. Open `/attendance/manage`. Add an office with GPS coordinates and radius,
+   create a shift and link an existing registered email to both.
+3. Employees can use `/attendance` with browser location permission over HTTPS
+   or localhost. HR can filter `/attendance/reports` by employee and an inclusive
+   date range of up to 31 days. No punches does not establish absence.
+
+### Android and iOS integration
+
+Open [Swagger UI](http://localhost:5269/swagger/) on the development API or import
+[the OpenAPI document](Whitehatone.Api/openapi-v1.json). The live document is at
+`/swagger/v1/swagger.json`. Documentation is enabled in Development or by explicit
+`Swagger__Enabled=true` on the API or combined host. Use a reachable HTTPS API
+base URL on physical devices. Never ship the registration invitation in an app.
+
+1. POST `/api/v1/auth/login` with email and password. Paste accessToken into
+   Authorize or send `Authorization: Bearer <accessToken>`.
+2. GET `/api/v1/attendance/me` for the assigned office, shift and today's punches.
+3. POST `/api/v1/attendance/me/punches` with current decimal coordinates,
+   `checkIn` true for entry or false for exit and a new UUID in `requestId`.
+   Reuse the UUID only when retrying the same action. Read the returned day report.
+4. GET `/api/v1/attendance/me/history?from=2026-12-01&to=2026-12-21` using
+   YYYY-MM-DD dates ending no later than today. Use the problem detail for
+   rejected punches (400), sign in again on 401 and respect role restrictions (403).
+
+The server uses India time and same-day shifts. Completed sessions exclude breaks.
+An open session counts until the current time on that day. After midnight it is
+flagged as missing checkout and only completed sessions count. GPS comes from
+the device and cannot prove presence against spoofing. No biometric data is
+collected. Face verification, kiosk and offline sync are outside this version.
+
+Run `dotnet run --project AttendanceChecks` for in-memory calculation, MVC and
+HTTP authorization checks. Validate the schema and GPS on staging before rollout.
+
 ## MonsterASP
 
 Only MONSTERASP_FTP_PASSWORD is required in GitHub Actions. IIS owns web.config

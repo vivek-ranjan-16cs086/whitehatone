@@ -1,0 +1,109 @@
+using System.Security.Claims;
+using System.Text.Json.Nodes;
+using Swashbuckle.AspNetCore.SwaggerGen;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.OpenApi;
+
+namespace Whitehatone.Endpoints;
+
+internal static class AttendanceApi
+{
+    internal static void AddAttendanceDocs(this IServiceCollection services)
+    {
+        services.AddEndpointsApiExplorer();
+        services.AddSwaggerGen(o =>
+        {
+            o.SchemaFilter<AttendanceExamples>();
+            o.OperationFilter<AnonymousAuth>();
+            o.SwaggerDoc("v1", new OpenApiInfo {
+                Title = "WhitehatOne HRMS", Version = "v1",
+                Description = "Android and iOS • Sign in at /auth/login, then paste accessToken into Authorize. Attendance dates use India time. HR setup requires SuperAdmin or HR."
+            });
+            o.DocInclusionPredicate((_, d) => d.RelativePath?.StartsWith("api/v1/") == true);
+            o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme {
+                Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT"
+            });
+            o.AddSecurityRequirement(doc => new OpenApiSecurityRequirement {
+                [new OpenApiSecuritySchemeReference("Bearer", doc)] = []
+            });
+        });
+    }
+
+    internal static void UseAttendanceDocs(this WebApplication app)
+    {
+        if (!app.Environment.IsDevelopment() && app.Configuration["Swagger:Enabled"] != "true") return;
+        app.UseSwagger();
+        app.UseSwaggerUI(o => o.SwaggerEndpoint("./v1/swagger.json", "HRMS v1"));
+    }
+
+    internal static void MapAttendance(this RouteGroupBuilder api)
+    {
+        var group = api.MapGroup("/attendance");
+        group.AddEndpointFilter(async (context, next) =>
+        {
+            context.HttpContext.Response.Headers.CacheControl = "no-store";
+            try { return await next(context); }
+            catch (AttendanceError e) { return Results.Problem(e.Message, statusCode: 400); }
+        });
+        var self = group.MapGroup("/me").WithTags("Employee attendance");
+        self.MapGet("", ([FromServices] Attendance service, ClaimsPrincipal user) =>
+            service.Profile(user.FindFirstValue("sub")!))
+            .WithSummary("Assigned office, policy and today's attendance");
+        self.MapGet("/history", ([FromServices] Attendance service, ClaimsPrincipal user, DateOnly from, DateOnly to) =>
+            service.History(user.FindFirstValue("sub")!, from, to))
+            .WithSummary("Personal history • inclusive YYYY-MM-DD dates, maximum 31 days");
+        self.MapPost("/punches", ([FromServices] Attendance service, ClaimsPrincipal user, PunchRequest input) =>
+            service.Record(user.FindFirstValue("sub")!, input))
+            .WithSummary("Check in (true) or out (false) with current GPS")
+            .WithDescription("Send decimal degrees and a fresh UUID per action. Reuse the UUID on retry. Server time is authoritative.")
+            .ProducesProblem(400).Produces(401);
+
+        var hr = group.MapGroup("/admin").WithTags("HR administration")
+            .RequireAuthorization(policy => policy.RequireRole("SuperAdmin", "HR"));
+        hr.MapGet("/directory", ([FromServices] Attendance service) => service.Directory());
+        hr.MapPost("/offices", async ([FromServices] Attendance service, Office input) =>
+        { await service.AddOffice(input); return TypedResults.NoContent(); });
+        hr.MapPost("/shifts", async ([FromServices] Attendance service, Shift input) =>
+        { await service.AddShift(input); return TypedResults.NoContent(); });
+        hr.MapPost("/employees", async ([FromServices] Attendance service, Employee input) =>
+        { await service.AddEmployee(input); return TypedResults.NoContent(); })
+            .WithSummary("Link a registered email to an office and shift");
+        hr.MapGet("/reports", ([FromServices] Attendance service, DateOnly from, DateOnly to, int? employeeId) =>
+            service.Reports(from, to, employeeId))
+            .WithSummary("Daily attendance for one or all employees • up to 31 days");
+    }
+}
+
+internal sealed class AnonymousAuth : IOperationFilter
+{
+    public void Apply(OpenApiOperation operation, OperationFilterContext context)
+    {
+        if (context.ApiDescription.RelativePath?.StartsWith("api/v1/auth/") == true)
+            operation.Security = [];
+    }
+}
+
+internal sealed class AttendanceExamples : ISchemaFilter
+{
+    public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
+    {
+        if (schema is not OpenApiSchema definition) return;
+        var type = context.Type;
+        if (definition.Properties != null && type.Namespace == typeof(Attendance).Namespace)
+            definition.Required = definition.Properties.Keys
+                .Where(name => name is not ("id" or "invite" or "valid")).ToHashSet();
+        if (type == typeof(PunchRequest))
+            definition.Example = JsonNode.Parse("""{"checkIn":true,"latitude":22.5726,"longitude":88.3639,"requestId":"6b7117c7-4aa8-42b1-a901-c2418907e450"}""");
+        else if (type == typeof(Office))
+            definition.Example = JsonNode.Parse("""{"name":"Main office","latitude":22.5726,"longitude":88.3639,"radiusMeters":100}""");
+        else if (type == typeof(Shift))
+            definition.Example = JsonNode.Parse("""{"name":"IT","start":"10:30:00","graceMinutes":10,"halfDayMinutes":240,"fullDayMinutes":480,"multiplePunches":true}""");
+        else if (type == typeof(Employee))
+            definition.Example = JsonNode.Parse("""{"email":"employee@example.org","name":"Employee","department":"IT","designation":"Developer","officeId":1,"shiftId":1}""");
+    }
+}

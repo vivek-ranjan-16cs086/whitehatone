@@ -1,5 +1,6 @@
 :root {
     --radius: 5px;
+    --ui-font: Arial, Helvetica, sans-serif;
     --bs-border-radius: var(--radius);
     --bs-border-radius-sm: var(--radius);
     --bs-border-radius-lg: var(--radius);
@@ -7,7 +8,15 @@
     --bs-border-radius-xxl: var(--radius);
 }
 
-button, input, select, textarea, summary, nav a, article, section, dialog,
-.hero, .notice, .dropdown, .avatar, .brand svg, article > span, .online i {
+input, select, textarea, dialog, .notice, .primary, #export, footer button,
+.login button, .quiet {
     border-radius: var(--radius);
+}
+
+.dropdown {
+    border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.avatar, .online i, .brand svg {
+    border-radius: 50%;
 }

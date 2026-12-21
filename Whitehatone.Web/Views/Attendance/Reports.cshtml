@@ -1,0 +1,14 @@
+@model DayReport[]
+@{ ViewData["Title"] = "Attendance reports"; }
+<partial name="_Title" />
+<section class="hr">
+    <form class="editor" method="get">
+        <label>From<input name="from" type="date" value="@ViewBag.From" required></label>
+        <label>To<input name="to" type="date" value="@ViewBag.To" required></label>
+        <label>Employee<select name="employeeId"><option value="">All employees</option>
+        @foreach(Employee e in ViewBag.Staff) { <option value="@e.Id" selected="@(e.Id == ViewBag.Selected)">@e.Name · @e.Email</option> }
+        </select></label>
+        <button class="primary">View report</button>
+    </form>
+    <partial name="_Days" model="Model"/>
+</section>

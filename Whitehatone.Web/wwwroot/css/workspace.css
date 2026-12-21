@@ -1,18 +1,18 @@
 *{box-sizing:border-box}
-body{margin:0;background:#f5f6f9;color:#182335;font:16px/1.5 "Arial",sans-serif}
+body{margin:0;background:#f5f6f9;color:#182335;font:14px/1.45 var(--ui-font)}
 header,.brand,main,section{display:flex;align-items:center}
-header{background:white;border-bottom:1px solid #dfe5ef;height:62px;padding:0 6%;justify-content:space-between}
-.brand{color:#2756a8;gap:11px;font-size:22px;letter-spacing:-.8px;font-weight:700}
-main{justify-content:center;min-height:calc(100svh - 62px);padding:28px 5% 9vh}
+header{background:white;border-bottom:1px solid #dfe5ef;height:60px;padding:0 6%;justify-content:space-between}
+.brand{color:#2756a8;gap:11px;font-size:19px;font-weight:700}
+main{justify-content:center;min-height:calc(100svh - 60px);padding:28px 5% 9vh}
 section{width:min(920px,100%);border:1px solid #dfe5ef;background:white;overflow:hidden;box-shadow:0 22px 70px #133e3910}
 aside{width:44%;align-self:stretch;position:relative}
 aside svg{position:absolute;width:100%;height:100%}
 .login{flex:1;padding:clamp(32px,6vw,76px) clamp(24px,5vw,62px);min-width:0}
-h1{margin:0;font-size:clamp(30px,4vw,38px);line-height:1.2;letter-spacing:-1.4px}
+h1{margin:0;font-size:21px;line-height:1.4;font-weight:400}
 p{color:#50617b;margin:10px 0 30px}
-label{display:block;font-weight:600;margin:20px 0 7px;font-size:14px}
+label{display:block;font-weight:700;margin:20px 0 7px;font-size:14px}
 input,button{font:inherit;width:100%;padding:13px 16px;border:1px solid #cad6e9;color:inherit}
-button{background:#2756a8;color:white;cursor:pointer;font-weight:600;border-color:transparent}
+button{background:#2756a8;color:white;cursor:pointer;font-weight:700;border-color:transparent}
 .login button{margin-top:28px}
 button span{float:right}
 button:hover{background:#1e427e}

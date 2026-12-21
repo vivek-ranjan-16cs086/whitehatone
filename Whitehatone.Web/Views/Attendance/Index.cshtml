@@ -1,0 +1,28 @@
+@model MyAttendance
+@{ ViewData["Title"] = "My attendance"; }
+<partial name="_Title" />
+@if (Model != null)
+{
+    var day = Model.Today;
+    var nextIn = day.Punches.LastOrDefault()?.CheckIn != true;
+    <div class="stats">
+        <article><div>Today<strong>@day.Status</strong></div></article>
+        <article><div>Time worked<strong>@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</strong></div></article>
+        <article><div>@Model.Shift.Name starts at<strong>@Model.Shift.Start.ToString("HH:mm")</strong></div></article>
+    </div>
+    <section>
+        <div class="heading"><h2>@Model.Employee.Name · @Model.Office.Name</h2></div>
+        <form asp-action="Punch" method="post" id="gps" class="filters">
+            <input type="hidden" name="CheckIn" value="@(nextIn ? "true" : "false")">
+            <input type="hidden" name="RequestId" value="@Guid.NewGuid()">
+            <input type="hidden" name="Latitude"><input type="hidden" name="Longitude">
+            <button class="primary" disabled="@(nextIn && day.Punches.Length > 0 && !Model.Shift.MultiplePunches)">@(nextIn ? "Check in" : "Check out")</button>
+            <p role="status">Allow location access within @Model.Office.RadiusMeters metres of this office.</p>
+        </form>
+    </section>
+    <section class="hr">
+        <div class="heading"><h2>Last seven days</h2></div>
+        <partial name="_Days" model="(DayReport[])ViewBag.History"/>
+    </section>
+    <script src="~/js/attendance.js" asp-append-version="true"></script>
+}

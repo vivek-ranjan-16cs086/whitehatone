@@ -1,16 +1,23 @@
-﻿"use strict";
+"use strict";
 const $ = selector => document.querySelector(selector);
 const menu = $("details");
 const mobile = matchMedia("(max-width:900px)");
 function navigation(toggle = false) {
-    const mode = mobile.matches ? "open" : "collapsed";
+    const mode = mobile.matches ? "open" : "expanded";
     if (toggle) document.body.classList.toggle(mode);
     else document.body.classList.remove("open");
-    $("#toggle").setAttribute("aria-expanded", getComputedStyle($("#rail")).display !== "none");
+    $("#toggle").setAttribute("aria-expanded", document.body.classList.contains(mode));
 }
 navigation();
 mobile.onchange = () => navigation();
-$("#toggle").onclick = () => navigation(true);
+window.addEventListener("pageshow", () => {
+    if (!mobile.matches) document.body.classList.toggle("expanded", sessionStorage.getItem("expanded") === "true");
+    navigation();
+});
+$("#toggle").onclick = () => {
+    navigation(true);
+    if (!mobile.matches) sessionStorage.setItem("expanded", document.body.classList.contains("expanded"));
+};
 $(".shade").onclick = () => navigation();
 document.addEventListener("click", event => {
     if (!menu.contains(event.target)) menu.open = false;
@@ -29,12 +36,13 @@ document.querySelectorAll("[data-open]").forEach(button => button.onclick = () =
 document.querySelectorAll(".close").forEach(button => button.onclick = () => button.closest("dialog").close());
 function section() {
     const hash = location.hash === "#activity" ? "#activity" : "#overview";
-    document.querySelectorAll("nav a").forEach(link => link.classList.toggle("selected", link.hash === hash));
+    document.querySelectorAll("nav a").forEach(link => link.classList.toggle("selected", link.pathname === location.pathname && (location.pathname === "/dashboard" ? link.hash === hash : link.hash === location.hash)));
     navigation();
 }
 window.onhashchange = section;
 document.querySelectorAll("nav a").forEach(link => link.onclick = () => navigation());
 section();
+if ($("#today")) {
 $("#today").textContent = new Date().toLocaleDateString("en-GB", {dateStyle:"full"});
 const rows = Array.from($("tbody").rows);
 const search = $("input[type=search]"), date = $("input[type=date]"), type = $("#type"), size = $("#size");
@@ -82,3 +90,4 @@ $("#export").onclick = () => {
     setTimeout(() => URL.revokeObjectURL(a.href),1000);
 };
 render();
+}

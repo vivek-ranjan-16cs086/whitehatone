@@ -1,0 +1,174 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
+
+namespace Whitehatone.Endpoints;
+
+public sealed record Office(string Name, double Latitude, double Longitude, int RadiusMeters)
+{
+    public int Id { get; init; }
+}
+
+public sealed record Shift(string Name, TimeOnly Start, int GraceMinutes, int HalfDayMinutes,
+    int FullDayMinutes, bool MultiplePunches)
+{
+    public int Id { get; init; }
+}
+
+public sealed record Employee(string Email, string Name, string Department, string Designation,
+    int OfficeId, int ShiftId)
+{
+    public int Id { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public string UserId { get; init; } = "";
+    [ConcurrencyCheck, System.Text.Json.Serialization.JsonIgnore] public int Revision { get; set; }
+}
+
+public sealed record PunchRequest(bool CheckIn, double Latitude, double Longitude, Guid RequestId);
+public sealed record Punch(int EmployeeId, DateOnly Day, bool CheckIn, DateTimeOffset At,
+    int DistanceMeters, Guid RequestId, int OfficeId, int ShiftId)
+{
+    public int Id { get; init; }
+}
+public sealed record DayReport(int EmployeeId, DateOnly Day, int WorkedMinutes, bool Late,
+    string Status, Punch[] Punches);
+public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift, DayReport Today);
+public sealed record Roster(Employee[] Employees, Office[] Offices, Shift[] Shifts);
+public sealed class AttendanceError(string message) : Exception(message);
+
+public sealed class Attendance(Accounts db, TimeProvider clock)
+{
+    public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Offset).DateTime);
+    private static readonly TimeSpan Offset = TimeSpan.FromMinutes(330);
+
+    public async Task<Roster> Directory() => new(
+        await db.Set<Employee>().OrderBy(e => e.Name).ToArrayAsync(),
+        await db.Set<Office>().OrderBy(e => e.Name).ToArrayAsync(),
+        await db.Set<Shift>().OrderBy(e => e.Name).ToArrayAsync());
+
+    private static void Require(bool valid, string message)
+    {
+        if (!valid) throw new AttendanceError(message);
+    }
+
+    private static bool Text(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 100;
+    private static bool Coordinates(double lat, double lon) =>
+        lat is >= -90 and <= 90 && lon is >= -180 and <= 180;
+
+    public async Task AddOffice(Office office)
+    {
+        Require(Text(office.Name) && Coordinates(office.Latitude, office.Longitude)
+            && office.RadiusMeters is >= 1 and <= 10000, "Enter a name, valid GPS coordinates and a radius of 1–10000 metres.");
+        db.Add(office with { Id = 0 });
+        await Save();
+    }
+
+    public async Task AddShift(Shift shift)
+    {
+        Require(Text(shift.Name) && shift.GraceMinutes is >= 0 and <= 240
+            && shift.HalfDayMinutes > 0 && shift.HalfDayMinutes < shift.FullDayMinutes
+            && shift.FullDayMinutes <= 1440, "Use 0–240 grace minutes and a positive half day shorter than a full day (maximum 1440 minutes).");
+        db.Add(shift with { Id = 0 });
+        await Save();
+    }
+
+    public async Task AddEmployee(Employee employee)
+    {
+        Require(Text(employee.Name) && Text(employee.Department) && Text(employee.Designation)
+            && new EmailAddressAttribute().IsValid(employee.Email) && !string.IsNullOrWhiteSpace(employee.Email),
+            "Enter the employee's account email, name, department and designation.");
+        var email = employee.Email.Trim().ToUpperInvariant();
+        var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == email);
+        if (user == null) throw new AttendanceError("Register this account first.");
+        Require(await db.Set<Office>().AnyAsync(o => o.Id == employee.OfficeId)
+            && await db.Set<Shift>().AnyAsync(s => s.Id == employee.ShiftId), "Select an office and shift.");
+        Require(!await db.Set<Employee>().AnyAsync(e => e.UserId == user.Id), "Employee already registered.");
+        db.Add(employee with { Id = 0, UserId = user.Id, Revision = 0 });
+        await Save();
+    }
+
+    private async Task Save()
+    {
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException) { throw new AttendanceError("Attendance changed. Refresh and try again."); }
+        catch (DbUpdateException ex) when (ex.InnerException is MySql.Data.MySqlClient.MySqlException { Number: 1062 })
+        { throw new AttendanceError("Duplicate record. Refresh and try again."); }
+    }
+
+    private async Task<Employee> Find(string userId) =>
+        await db.Set<Employee>().SingleOrDefaultAsync(e => e.UserId == userId)
+        ?? throw new AttendanceError("Ask HR to link your account to an employee.");
+
+    public async Task<MyAttendance> Profile(string userId)
+    {
+        var e = await Find(userId);
+        var today = Today;
+        return new(e, (await db.Set<Office>().FindAsync(e.OfficeId))!,
+            (await db.Set<Shift>().FindAsync(e.ShiftId))!, (await Reports(today, today, e.Id)).Single());
+    }
+
+    public async Task<DayReport[]> History(string userId, DateOnly from, DateOnly to) =>
+        await Reports(from, to, (await Find(userId)).Id);
+
+    public async Task<DayReport[]> Reports(DateOnly from, DateOnly to, int? employeeId)
+    {
+        Require(to >= from && to.DayNumber - from.DayNumber < 31 && to <= Today, "Choose up to 31 days ending today or earlier.");
+        var staff = await db.Set<Employee>().Where(e => employeeId == null || e.Id == employeeId).ToListAsync();
+        var shifts = await db.Set<Shift>().ToDictionaryAsync(s => s.Id);
+        var logs = (await db.Set<Punch>().Where(p => p.Day >= from && p.Day <= to &&
+            (employeeId == null || p.EmployeeId == employeeId)).OrderBy(p => p.Id).ToListAsync())
+            .ToLookup(p => (p.EmployeeId, p.Day));
+        var result = new List<DayReport>();
+        var now = clock.GetUtcNow();
+        foreach (var e in staff)
+        for (var day = from; day <= to; day = day.AddDays(1))
+            result.Add(Calculate(e.Id, day, shifts[e.ShiftId], logs[(e.Id, day)].ToArray(), now));
+        return result.ToArray();
+    }
+
+    public static DayReport Calculate(int id, DateOnly day, Shift shift, Punch[] logs, DateTimeOffset now)
+    {
+        if (logs.Length == 0) return new(id, day, 0, false, "No punches", logs);
+        var start = day.ToDateTime(shift.Start).AddMinutes(shift.GraceMinutes);
+        var late = logs[0].At.ToOffset(Offset).DateTime > start;
+        var open = logs[^1].CheckIn;
+        var missed = open && DateOnly.FromDateTime(now.ToOffset(Offset).DateTime) > day;
+        var total = TimeSpan.Zero;
+        for (int i = 0; i + 1 < logs.Length; i += 2) total += logs[i+1].At - logs[i].At;
+        if (open && !missed) total += now - logs[^1].At;
+        var minutes = (int)total.TotalMinutes;
+        var status = missed ? "Missing checkout" : open ? "Checked in" :
+            minutes >= shift.FullDayMinutes ? "Full day" :
+            minutes >= shift.HalfDayMinutes ? "Half day" : "Short day";
+        return new(id, day, minutes, late, status, logs);
+    }
+
+    public async Task<DayReport> Record(string userId, PunchRequest input)
+    {
+        Require(input.RequestId != Guid.Empty && Coordinates(input.Latitude, input.Longitude),
+            "Supply a request UUID and valid coordinates.");
+        var e = await Find(userId);
+        var now = clock.GetUtcNow();
+        var day = DateOnly.FromDateTime(now.ToOffset(Offset).DateTime);
+        var prior = await db.Set<Punch>().SingleOrDefaultAsync(p => p.EmployeeId == e.Id && p.RequestId == input.RequestId);
+        if (prior != null)
+        {
+            Require(prior.CheckIn == input.CheckIn, "Request ID already used for another action.");
+            return (await Reports(prior.Day, prior.Day, e.Id)).Single();
+        }
+        var office = (await db.Set<Office>().FindAsync(e.OfficeId))!;
+        var shift = (await db.Set<Shift>().FindAsync(e.ShiftId))!;
+        const double rad = Math.PI / 180;
+        var a = Math.Pow(Math.Sin((input.Latitude - office.Latitude) * rad / 2), 2)
+            + Math.Cos(input.Latitude * rad) * Math.Cos(office.Latitude * rad)
+            * Math.Pow(Math.Sin((input.Longitude - office.Longitude) * rad / 2), 2);
+        var distance = 12742000 * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
+        Require(distance <= office.RadiusMeters, "Outside the assigned office radius.");
+        var last = await db.Set<Punch>().Where(p => p.EmployeeId == e.Id && p.Day == day)
+            .OrderByDescending(p => p.Id).FirstOrDefaultAsync();
+        Require(input.CheckIn != (last?.CheckIn ?? false), "Punches must alternate, starting with check-in.");
+        Require(!input.CheckIn || last == null || shift.MultiplePunches, "Only one session allowed today.");
+        e.Revision++;
+        db.Add(new Punch(e.Id, day, input.CheckIn, now, (int)Math.Round(distance), input.RequestId, office.Id, shift.Id));
+        await Save();
+        return (await Reports(day, day, e.Id)).Single();
+    }
+}

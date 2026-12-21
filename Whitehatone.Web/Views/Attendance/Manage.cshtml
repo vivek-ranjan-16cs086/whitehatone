@@ -1,0 +1,59 @@
+@model Roster
+@{ ViewData["Title"] = "Workforce setup"; }
+<partial name="_Title" />
+<section class="hr">
+    <div class="heading"><h2>Office locations</h2></div>
+    <form class="editor" asp-action="Office" method="post">
+        <label>Office name<input name="Name" maxlength="100" required></label>
+        <label>Latitude<input name="Latitude" type="number" min="-90" max="90" step="any" required></label>
+        <label>Longitude<input name="Longitude" type="number" min="-180" max="180" step="any" required></label>
+        <label>Radius (metres)<input name="RadiusMeters" type="number" min="1" max="10000" value="100" required></label>
+        <button class="primary">Add office</button>
+    </form>
+    @foreach(var o in Model.Offices) {
+        <p>@o.Name · @o.Latitude, @o.Longitude · @o.RadiusMeters m</p>
+    }
+</section>
+<section class="hr" id="shifts">
+    <div class="heading"><h2>Shifts &amp; attendance policies</h2></div>
+    <form class="editor" asp-action="Shift" method="post">
+        <label>Shift name<input name="Name" maxlength="100" required></label>
+        <label>Start (IST)<input name="Start" type="time" required></label>
+        <label>Grace (minutes)<input name="GraceMinutes" type="number" min="0" max="240" value="10" required></label>
+        <label>Half day (minutes)<input name="HalfDayMinutes" type="number" min="1" value="240" required></label>
+        <label>Full day (minutes)<input name="FullDayMinutes" type="number" min="2" max="1440" value="480" required></label>
+        <label>Multiple sessions<select name="MultiplePunches"><option value="true">Allowed</option><option value="false">Single session</option></select></label>
+        <button class="primary">Add shift</button>
+    </form>
+    @foreach(var s in Model.Shifts) {
+        <p>@s.Name · @s.Start.ToString("HH:mm") · @s.GraceMinutes min grace · Half / full day @s.HalfDayMinutes / @s.FullDayMinutes min · @(s.MultiplePunches ? "Multiple sessions" : "Single session")</p>
+    }
+</section>
+<section class="hr">
+    <div class="heading"><h2>Employees</h2></div>
+    @if (Model.Offices.Length == 0 || Model.Shifts.Length == 0) {
+        <p>Add an office and a shift before linking a registered account.</p>
+    } else {
+        <form class="editor" asp-action="Employee" method="post">
+            <label>Registered email<input name="Email" type="email" required></label>
+            <label>Full name<input name="Name" required></label>
+            <label>Department<input name="Department" required></label>
+            <label>Designation<input name="Designation" required></label>
+            <label>Office<select name="OfficeId" required>
+            @foreach (var office in Model.Offices) { <option value="@office.Id">@office.Name</option> }
+            </select></label>
+            <label>Shift<select name="ShiftId" required>
+            @foreach (var shift in Model.Shifts) { <option value="@shift.Id">@shift.Name</option> }
+            </select></label>
+            <button class="primary">Add employee</button>
+        </form>
+    }
+    <div class="scroll"><table>
+    <thead><tr><th>Employee</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th></tr></thead>
+    <tbody>
+    @foreach (var e in Model.Employees) {
+        <tr><td>@e.Name<br>@e.Email</td><td>@e.Department</td><td>@e.Designation</td>
+        <td>@Model.Offices.Single(o => o.Id == e.OfficeId).Name</td><td>@Model.Shifts.Single(s => s.Id == e.ShiftId).Name</td></tr>
+    }
+    </tbody></table></div>
+</section>

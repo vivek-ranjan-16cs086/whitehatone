@@ -1,0 +1,76 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Whitehatone.Endpoints;
+
+namespace Whitehatone.Web.Controllers;
+
+[Authorize(AuthenticationSchemes = "Web")]
+[AutoValidateAntiforgeryToken]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[Route("attendance")]
+public class AttendanceController(Attendance service) : Controller
+{
+    private const string Admin = "SuperAdmin,HR";
+    private string Account => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+    [HttpGet]
+    public async Task<IActionResult> Index()
+    {
+        try
+        {
+            var profile = await service.Profile(Account);
+            ViewBag.History = await service.History(Account, service.Today.AddDays(-6), service.Today);
+            return View(profile);
+        }
+        catch (AttendanceError e) { ViewBag.Error = e.Message; return View(); }
+    }
+
+    [HttpGet("manage"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> Manage() => View(await service.Directory());
+
+    [HttpGet("reports"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> Reports(DateOnly? from, DateOnly? to, int? employeeId)
+    {
+        var staff = (await service.Directory()).Employees;
+        ViewBag.Staff = staff;
+        ViewBag.From = (from ?? service.Today).ToString("yyyy-MM-dd");
+        ViewBag.To = (to ?? service.Today).ToString("yyyy-MM-dd");
+        ViewBag.Selected = employeeId;
+        try
+        {
+            if (!ModelState.IsValid) throw new AttendanceError("Check dates and employee.");
+            return View(await service.Reports(from ?? service.Today, to ?? service.Today, employeeId));
+        }
+        catch (AttendanceError e) { ViewBag.Error = e.Message; return View(Array.Empty<DayReport>()); }
+    }
+
+    private async Task<IActionResult> Submit(Func<Task> operation, string target = nameof(Manage))
+    {
+        try
+        {
+            if (!ModelState.IsValid) throw new AttendanceError("Check the required fields and number formats.");
+            await operation();
+            TempData["Saved"] = "Saved successfully.";
+        }
+        catch (AttendanceError e) { TempData["Error"] = e.Message; }
+        return RedirectToAction(target);
+    }
+
+    [HttpPost("punch")]
+    public Task<IActionResult> Punch([FromForm] PunchRequest request)
+    {
+        if (!Request.Form.ContainsKey("Latitude") || !Request.Form.ContainsKey("Longitude") || !Request.Form.ContainsKey("CheckIn"))
+            ModelState.AddModelError("", "Missing location or action.");
+        return Submit(() => service.Record(Account, request), nameof(Index));
+    }
+
+    [HttpPost("office"), Authorize(Roles = Admin)]
+    public Task<IActionResult> Office([FromForm] Office office) => Submit(() => service.AddOffice(office));
+
+    [HttpPost("shift"), Authorize(Roles = Admin)]
+    public Task<IActionResult> Shift([FromForm] Shift shift) => Submit(() => service.AddShift(shift));
+
+    [HttpPost("employee"), Authorize(Roles = Admin)]
+    public Task<IActionResult> Employee([FromForm] Employee employee) => Submit(() => service.AddEmployee(employee));
+}

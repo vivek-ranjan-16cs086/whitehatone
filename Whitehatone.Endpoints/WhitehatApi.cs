@@ -18,8 +18,27 @@ using MySql.Data.MySqlClient;
 
 namespace Whitehatone.Endpoints;
 
-internal sealed class Accounts(DbContextOptions<Accounts> options)
-    : IdentityDbContext<IdentityUser>(options);
+public sealed class Accounts(DbContextOptions<Accounts> options)
+    : IdentityDbContext<IdentityUser>(options)
+{
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        base.OnModelCreating(model);
+        model.Entity<Office>().ToTable("hr_offices");
+        model.Entity<Shift>().ToTable("hr_shifts");
+        var staff = model.Entity<Employee>().ToTable("hr_employees");
+        staff.Property(e => e.UserId).HasMaxLength(255);
+        staff.HasIndex(e => e.UserId).IsUnique();
+        staff.HasOne<Office>().WithMany().HasForeignKey(e => e.OfficeId).OnDelete(DeleteBehavior.Restrict);
+        staff.HasOne<Shift>().WithMany().HasForeignKey(e => e.ShiftId).OnDelete(DeleteBehavior.Restrict);
+        var logs = model.Entity<Punch>().ToTable("hr_punches");
+        logs.HasOne<Employee>().WithMany().HasForeignKey(p => p.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        logs.HasIndex(p => new { p.EmployeeId, p.RequestId }).IsUnique();
+        logs.HasIndex(p => new { p.Day, p.EmployeeId });
+        logs.Property(p => p.At).HasConversion(t => t.UtcDateTime, t => new DateTimeOffset(t, TimeSpan.Zero));
+        logs.Property(p => p.RequestId).HasConversion<string>().HasMaxLength(36);
+    }
+}
 
 public static class WhitehatApi
 {
@@ -28,6 +47,7 @@ public static class WhitehatApi
     private const int Lifetime = 900;
     private sealed record Credentials(string Email, string Password, string? Invite = null)
     {
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool Valid => Email is { Length: > 0 and <= 254 } && new EmailAddressAttribute().IsValid(Email)
             && Password is { Length: >= 12 and <= 128 };
     }
@@ -35,6 +55,8 @@ public static class WhitehatApi
     public static void AddWhitehatApi(this WebApplicationBuilder builder)
     {
         var services = builder.Services;
+        services.AddAttendanceDocs();
+        services.ConfigureHttpJsonOptions(o => o.SerializerOptions.RespectRequiredConstructorParameters = true);
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = 429;
@@ -71,6 +93,8 @@ public static class WhitehatApi
         var key = new SymmetricSecurityKey(bytes);
         services.AddSingleton(key);
         services.AddScoped<AccountLogin>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<Attendance>();
         services.AddDbContext<Accounts>(o => o.UseMySQL(connection));
         services.AddIdentityCore<IdentityUser>(o =>
         {
@@ -98,6 +122,7 @@ public static class WhitehatApi
 
     public static void UseWhitehatApi(this WebApplication app)
     {
+        app.UseAttendanceDocs();
         var api = app.MapGroup("/api/v1").RequireAuthorization();
         app.Use(async (ctx, next) =>
         {
@@ -111,11 +136,11 @@ public static class WhitehatApi
         });
         if (app.Services.GetService<SymmetricSecurityKey>() is null)
         {
-            app.Map("/api/v1/{**path}", () => Results.StatusCode(503));
-            app.UseRateLimiter();
-            app.UseAuthentication();
-            app.UseAuthorization();
-            return;
+            app.Use(async (ctx, next) =>
+            {
+                if (ctx.Request.Path.StartsWithSegments("/api/v1")) ctx.Response.StatusCode = 503;
+                else await next();
+            });
         }
 
         app.UseRateLimiter();
@@ -127,12 +152,13 @@ public static class WhitehatApi
             roles = user.FindAll("role").Select(claim => claim.Value)
         }));
         var auth = api.MapGroup("/auth").AllowAnonymous().RequireRateLimiting("auth");
-        auth.MapPost("/register", Register);
-        auth.MapPost("/login", Login);
+        auth.MapPost("/register", Register).Produces(204).Produces(400).Produces(403);
+        auth.MapPost("/login", Login).Produces<TokenResponse>().Produces(401);
+        api.MapAttendance();
     }
 
     private static async Task<IResult> Register(Credentials input, IConfiguration config,
-        Accounts db, UserManager<IdentityUser> users, IHostEnvironment environment)
+        [Microsoft.AspNetCore.Mvc.FromServices] Accounts db, [Microsoft.AspNetCore.Mvc.FromServices] UserManager<IdentityUser> users, IHostEnvironment environment)
     {
         if (config["Registration:Invite"] is not { Length: >= 32 } expected || input.Invite is null
             || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(input.Invite)))
@@ -144,8 +170,10 @@ public static class WhitehatApi
         return result.Succeeded ? Results.NoContent() : Results.BadRequest(result.Errors.Select(e => e.Code));
     }
 
-    private static async Task<IResult> Login(Credentials input, AccountLogin login,
-        SymmetricSecurityKey key, HttpResponse response)
+    private record TokenResponse(string AccessToken, string TokenType, int ExpiresIn);
+
+    private static async Task<IResult> Login(Credentials input, [Microsoft.AspNetCore.Mvc.FromServices] AccountLogin login,
+        [Microsoft.AspNetCore.Mvc.FromServices] SymmetricSecurityKey key, HttpResponse response)
     {
         if (!input.Valid) return Results.Unauthorized();
         var user = await login.VerifyAsync(input.Email, input.Password);
@@ -161,7 +189,7 @@ public static class WhitehatApi
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
         });
         response.Headers.CacheControl = "no-store";
-        return Results.Ok(new { accessToken = token, tokenType = "Bearer", expiresIn = Lifetime });
+        return Results.Ok(new TokenResponse(token, "Bearer", Lifetime));
     }
 }
 
