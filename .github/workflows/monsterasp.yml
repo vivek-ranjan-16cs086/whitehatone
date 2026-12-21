@@ -6,8 +6,8 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      full_upload:
-        description: Upload all files even if unchanged
+      verify_remote:
+        description: Compare every remote file and repair differences
         type: boolean
         default: false
 
@@ -97,7 +97,7 @@ jobs:
       - name: Upload to MonsterASP over explicit FTPS
         env:
           FTP_PASSWORD: ${{ secrets.MONSTERASP_FTP_PASSWORD }}
-          FULL_UPLOAD: ${{ inputs.full_upload }}
+          VERIFY_REMOTE: ${{ inputs.verify_remote }}
           DB_PASSWORD: ${{ secrets.MONSTERASP_DB_PASSWORD }}
           JWT_KEY: ${{ secrets.JWT_KEY }}
           INVITE: ${{ secrets.REGISTRATION_INVITE }}

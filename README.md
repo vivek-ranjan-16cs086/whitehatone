@@ -51,10 +51,13 @@ download. Restrict FTP and hosting file access. Missing database or signing secr
 (503 over HTTPS). Rotate JWT_KEY to invalidate all issued tokens.
 
 Pushes to main run a Release build and exercise the combined site against temporary MySQL.
-After checks pass, FTPS uploads the combined site to /wwwroot. The website is offline during upload.
+After checks pass, FTPS synchronizes the combined site to /wwwroot. Static-only updates
+leave the site online. Changes to application binaries or configuration require brief downtime.
 A failed or interrupted deployment may require a rerun and removal of a leftover app_offline.htm.
 
-The first deployment records file hashes on the server. Later runs upload only changed files
-and web.config. If files are manually edited or removed on MonsterASP, use Run workflow
-with **Upload all files even if unchanged** to restore the full published package.
-Files absent from the new package are left on the server.
+The uploader compares published files with the last deployment manifest. It compares the
+rendered web.config directly over FTPS so secret changes are detected without storing its hash.
+An unchanged package requires no writes. Only previously deployed files that still match
+their recorded contents are deleted when absent from the new package.
+If the manifest is missing, existing files are compared before upload and unrelated files are preserved.
+Use **Run workflow → Compare every remote file and repair differences** after manual server edits.

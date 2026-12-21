@@ -93,21 +93,89 @@ if password and key:
     config.write("web.config", encoding="utf-8", xml_declaration=True)
 else:
     print("::warning::Auth disabled until MONSTERASP_DB_PASSWORD and JWT_KEY are configured.")
-# Never include production configuration or its digest in the file list.
-files = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-         for p in sorted(Path(".").rglob("*")) if p.is_file() and p != Path("web.config")}
-previous = {} if os.getenv("FULL_UPLOAD") == "true" else transfer("Read manifest", previous_files)
-changed = [Path(name) for name, digest in files.items() if previous.get(name) != digest]
-print(f"Uploading {len(changed)} changed files and web.config, skipping {len(files)-len(changed)} unchanged files.")
-# Invalidate the baseline before overwriting anything so a failed run cannot hide partial changes.
-transfer("Reset manifest", lambda c: save_manifest(c, {}))
+def remote_digest(client, name):
+    digest = hashlib.sha256()
+    try:
+        client.retrbinary("RETR " + name, digest.update)
+    except ftplib.error_perm as error:
+        if str(error).startswith("550"):
+            return None
+        raise
+    return digest.hexdigest()
+
+
+def safe_name(name):
+    # The target is Windows. Never interpret server metadata as absolute paths,
+    # parent traversal, alternate data streams, or FTP commands.
+    return (all(part and not part.endswith((" ", ".")) for part in name.split("/"))
+            and not any(ch in "\\:" or ord(ch) < 32 for ch in name)
+            and name.lower() not in {manifest, "app_offline.htm", "web.config"})
+
+
+def sync():
+    files = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+             for p in sorted(Path(".").rglob("*")) if p.is_file() and p != Path("web.config")}
+    previous = transfer("Read manifest", previous_files)
+    pending = previous.pop(":pending", None)
+    verify = not previous or pending is not None or os.getenv("VERIFY_REMOTE") == "true"
+    if pending is not None:
+        # A previous run may have stopped after creating a new file.
+        previous.update(pending)
+    if not all(safe_name(name) for name in previous.keys() | files.keys()):
+        raise ValueError("Invalid deployment path")
+    changed = []
+    for name, digest in files.items():
+        actual = previous.get(name)
+        if verify:
+            actual = transfer(name, lambda c: remote_digest(c, name))
+        if actual != digest:
+            changed.append(name)
+
+    # Compare the rendered configuration directly over FTPS. Never persist its digest.
+    if transfer("Check configuration", lambda c: remote_digest(c, "web.config")) != hashlib.sha256(Path("web.config").read_bytes()).hexdigest():
+        changed.append("web.config")
+
+    current_names = {name.casefold() for name in files}
+    deleted = []
+    for name in sorted(previous):
+        if name.casefold() in current_names:
+            continue
+        actual = transfer(name, lambda c: remote_digest(c, name))
+        if actual is not None and actual == previous[name]:
+            deleted.append(name)
+        elif actual is not None:
+            print(f"Preserving externally modified file {name}")
+
+    print(f"Package changes: {len(changed)} uploads, {len(deleted)} deletions.")
+    if not changed and not deleted:
+        if previous != files or pending is not None:
+            transfer("Save manifest", lambda c: save_manifest(c, files))
+        return
+
+    # Keep ownership information through interruptions. A retry verifies actual bytes.
+    if any(name != "web.config" for name in changed) or deleted:
+        journal = previous | {":pending": {n: files[n] for n in changed if n in files}}
+        transfer("Record pending changes", lambda c: save_manifest(c, journal))
+    offline = any(not name.startswith("wwwroot/") for name in changed + deleted)
+    try:
+        if offline:
+            transfer("Maintenance", lambda c: c.storbinary("STOR app_offline.htm", io.BytesIO(b"Deployment in progress")))
+            time.sleep(5)
+        for name in changed:
+            print(f"Uploading {name}", flush=True)
+            transfer(name, lambda c: upload(c, Path(name)))
+        for name in deleted:
+            print(f"Deleting {name}", flush=True)
+            transfer(name, lambda c: c.delete(name))
+    finally:
+        if offline:
+            transfer("Resume site", lambda c: c.delete("app_offline.htm"))
+    if previous != files or pending is not None or deleted or any(n in files for n in changed):
+        transfer("Save manifest", lambda c: save_manifest(c, files))
+
+
 try:
-    transfer("Maintenance", lambda c: c.storbinary("STOR app_offline.htm", io.BytesIO(b"Deployment in progress")))
-    time.sleep(5)
-    for file in changed + [Path("web.config")]:
-        print(f"Uploading {file}", flush=True)
-        transfer(file, lambda c: upload(c, file))
-    transfer("Save manifest", lambda c: save_manifest(c, files))
+    sync()
 finally:
-    transfer("Resume site", lambda c: c.delete("app_offline.htm"))
-    ftp.close()
+    if ftp is not None:
+        ftp.close()
