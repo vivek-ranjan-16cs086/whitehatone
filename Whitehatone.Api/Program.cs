@@ -13,5 +13,6 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapGet("/weatherforecast", () => Results.Redirect("/api/weatherforecast"));
 
 app.Run();

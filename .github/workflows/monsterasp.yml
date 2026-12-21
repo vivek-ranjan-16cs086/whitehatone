@@ -1,0 +1,71 @@
+name: Whitehatone CI and MonsterASP deployment
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build Whitehatone.sln -c Release
+      - run: dotnet test Whitehatone.sln -c Release --no-build
+      - run: dotnet publish Whitehatone.Web -c Release -p:SingleSite=true -p:UseAppHost=false -o publish
+      - name: Check website and API together
+        working-directory: publish
+        run: |
+          test -f web.config
+          dotnet Whitehatone.Web.dll --urls http://127.0.0.1:5080 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:5080/ > home.html.tmp
+          grep -qi '<html' home.html.tmp
+          rm home.html.tmp
+          curl -fsS http://127.0.0.1:5080/api/weatherforecast | jq -e 'length > 0 and .[0].temperatureC != null'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website
+          path: publish/
+          retention-days: 3
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency: monsterasp-production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: website
+          path: publish
+      - name: Upload to MonsterASP over explicit FTPS
+        env:
+          FTP_PASSWORD: ${{ secrets.MONSTERASP_FTP_PASSWORD }}
+        run: |
+          if [[ -z "$FTP_PASSWORD" ]]; then
+            echo "::warning::Deployment skipped. Configure MONSTERASP_FTP_PASSWORD."
+            exit 0
+          fi
+          root=ftp://site120119.siteasp.net:21/wwwroot
+          ftp() {
+            curl --ssl-reqd --silent --show-error --fail --connect-timeout 15 --max-time 120 \
+              --user "site120119:$FTP_PASSWORD" "$@"
+          }
+          printf 'Deployment in progress' | ftp -T - "$root/app_offline.htm"
+          trap 'ftp -Q "DELE /wwwroot/app_offline.htm" --list-only "$root/" >/dev/null' EXIT
+          sleep 5
+          cd publish
+          find . -type f -print0 > "$RUNNER_TEMP/files"
+          while IFS= read -r -d '' path; do
+            ftp --ftp-create-dirs -T "$path" "$root/${path#./}"
+          done < "$RUNNER_TEMP/files"
