@@ -32,6 +32,9 @@ class Server:
         self.writes.append(name)
         self.files[name] = stream.read()
 
+    def nlst(self):
+        return list(self.files)
+
     def delete(self, name):
         del self.files[name]
 
@@ -87,28 +90,22 @@ with tempfile.TemporaryDirectory() as root, patch("ftplib.FTP_TLS", return_value
         server.files.pop("whitehatone-deploy-v1.manifest")
         assert deploy() == []
         assert "app_offline.htm" not in server.writes
-        os.environ.update(DB_PASSWORD="fixture", JWT_KEY="A"*44)
-        config = Path("publish/web.config")
-        raw = config.read_bytes()
-        assert deploy() == ["web.config"]
-        config.write_bytes(raw)
-        assert deploy() == []
+        server.files["web.config"] = b"host-managed"
+        assert deploy(verify=True) == []
         assert not server.writes
-        os.environ["DB_PASSWORD"] = "changed"
-        config.write_bytes(raw)
         dll.write_bytes(b"next")
-        server.fail = "web.config"
+        server.fail = "app.dll"
         try:
             deploy()
             raise AssertionError("Failure must propagate")
         except ftplib.error_perm:
             assert "app_offline.htm" not in server.files
         server.fail = None
-        config.write_bytes(raw)
-        assert deploy() == ["web.config"]
+        assert deploy() == ["app.dll"]
+        assert server.files["web.config"] == b"host-managed"
         server.files["app.dll"] = b"external"
         dll.unlink()
-        config.write_bytes(raw)
+
         assert deploy() == []
         assert server.files["app.dll"] == b"external"
     finally:

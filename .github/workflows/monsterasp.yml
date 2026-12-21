@@ -103,11 +103,6 @@ jobs:
         env:
           FTP_PASSWORD: ${{ secrets.MONSTERASP_FTP_PASSWORD }}
           VERIFY_REMOTE: ${{ inputs.verify_remote }}
-          DB_PASSWORD: ${{ secrets.MONSTERASP_DB_PASSWORD }}
-          JWT_KEY: ${{ secrets.JWT_KEY }}
-          INVITE: ${{ secrets.REGISTRATION_INVITE }}
-          ADMIN_EMAIL: ${{ secrets.SUPERADMIN_EMAIL }}
-          ADMIN_PASSWORD: ${{ secrets.SUPERADMIN_PASSWORD }}
         run: |
           if [[ -z "$FTP_PASSWORD" ]]; then
             echo "::error::Configure MONSTERASP_FTP_PASSWORD."

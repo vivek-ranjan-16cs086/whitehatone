@@ -1,6 +1,6 @@
 import ftplib
-import base64
-import xml.etree.ElementTree as ET
+
+
 import io
 import hashlib
 import json
@@ -76,29 +76,6 @@ def save_manifest(client, files):
 
 os.chdir("publish")
 assert Path("web.config").is_file()
-password = os.getenv("DB_PASSWORD")
-key = os.getenv("JWT_KEY")
-invite = os.getenv("INVITE")
-admin_email = os.getenv("ADMIN_EMAIL")
-admin_password = os.getenv("ADMIN_PASSWORD")
-if admin_email or admin_password:
-    if not all([admin_email, admin_password, password, key]):
-        raise ValueError("SuperAdmin requires both seed secrets and configured database and JWT credentials")
-if password and key:
-    if len(base64.b64decode(key, validate=True)) < 32:
-        raise ValueError("JWT_KEY must contain at least 32 random bytes encoded as Base64")
-    if invite and len(invite) < 32:
-        raise ValueError("REGISTRATION_INVITE must have at least 32 characters")
-    # Only the deployment runner's temporary copy contains production configuration.
-    config = ET.parse("web.config")
-    variables = ET.SubElement(config.find(".//aspNetCore"), "environmentVariables")
-    for name, value in [("Database__Password", password), ("Jwt__Key", key), ("Registration__Invite", invite),
-                        ("SuperAdmin__Email", admin_email), ("SuperAdmin__Password", admin_password)]:
-        if value:
-            ET.SubElement(variables, "environmentVariable", name=name, value=value)
-    config.write("web.config", encoding="utf-8", xml_declaration=True)
-else:
-    print("::warning::Auth disabled until MONSTERASP_DB_PASSWORD and JWT_KEY are configured.")
 def remote_digest(client, name):
     digest = hashlib.sha256()
     try:
@@ -137,10 +114,9 @@ def sync():
         if actual != digest:
             changed.append(name)
 
-    # Compare the rendered configuration directly over FTPS. Never persist its digest.
-    if transfer("Check configuration", lambda c: remote_digest(c, "web.config")) != hashlib.sha256(Path("web.config").read_bytes()).hexdigest():
+    # IIS settings belong to the host. Only provision web.config on a new site.
+    if "web.config" not in {Path(n).name.lower() for n in transfer("List site", lambda c: c.nlst())}:
         changed.append("web.config")
-
     current_names = {name.casefold() for name in files}
     deleted = []
     for name in sorted(previous):

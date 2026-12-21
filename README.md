@@ -38,37 +38,19 @@ Remove or rotate the invitation after onboarding. Never embed it in client code.
 
 ## MonsterASP
 
-Enable HTTPS and verify the certificate for whitehatone.tryasp.net before sending credentials.
-Set these GitHub Actions repository secrets and rerun the workflow on main.
+Only MONSTERASP_FTP_PASSWORD is required in GitHub Actions. IIS owns web.config
+after the first deployment. Review any future IIS configuration changes manually.
 
-* MONSTERASP_FTP_PASSWORD authenticates the FTPS deployment.
-* MONSTERASP_DB_PASSWORD holds the rotated password for the hosting-only MySQL account.
-* JWT_KEY holds a unique Base64-encoded random signing key. Generate with `openssl rand -base64 32`.
-* REGISTRATION_INVITE enables account creation. Generate separately with `openssl rand -hex 32`.
+After deployment finishes, run `python .github/setup_monsterasp.py` locally with Python 3.12.
+Enter the production email, FTP password, MySQL password and a new administrator password.
+Run only over a trusted connection. The setup restarts the site and uses encrypted FTP.
+It stores the database password and a generated JWT key in the hosted IIS web.config.
+Limit hosting and FTP access. Existing accounts are never promoted or reset.
 
-The deployment job writes IIS environment variables into its temporary web.config after artifact
-download. Restrict FTP and hosting file access. Missing database or signing secrets disable the API
-(503 over HTTPS). Rotate JWT_KEY to invalidate all issued tokens.
+The script verifies the SuperAdmin role over HTTPS and removes temporary seed settings.
+If interrupted, check web.config and remove SuperAdmin__Email and SuperAdmin__Password.
+Registration remains disabled unless Registration__Invite is configured separately.
 
-Pushes to main run a Release build and exercise the combined site against temporary MySQL.
-After checks pass, FTPS synchronizes the combined site to /wwwroot. Static-only updates
-leave the site online. Changes to application binaries or configuration require brief downtime.
-A failed or interrupted deployment may require a rerun and removal of a leftover app_offline.htm.
-
-The uploader compares published files with the last deployment manifest. It compares the
-rendered web.config directly over FTPS so secret changes are detected without storing its hash.
-An unchanged package requires no writes. Only previously deployed files that still match
-their recorded contents are deleted when absent from the new package.
-If the manifest is missing, existing files are compared before upload and unrelated files are preserved.
-Use **Run workflow → Compare every remote file and repair differences** after manual server edits.
-
-## SuperAdmin provisioning
-
-To seed one account, set SuperAdmin__Email and SuperAdmin__Password for a single application
-startup. Use a unique password matching the Identity policy. Existing accounts are never
-promoted and existing passwords are never overwritten. Remove both settings after verification.
-
-For MonsterASP, use the SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD Actions secrets together
-with MONSTERASP_DB_PASSWORD and JWT_KEY. Deploy, verify the role at /api/v1/me, then remove
-the two seed secrets and redeploy to remove them from web.config. Use separate passwords
-in development and production. Registration invitations are independent of seeding.
+CI tests the application against temporary MySQL. Deployments compare file hashes
+and delete only matching previously deployed files absent from the package. Use the
+manual verification option after changing published files directly on the server.
