@@ -53,3 +53,8 @@ download. Restrict FTP and hosting file access. Missing database or signing secr
 Pushes to main run a Release build and exercise the combined site against temporary MySQL.
 After checks pass, FTPS uploads the combined site to /wwwroot. The website is offline during upload.
 A failed or interrupted deployment may require a rerun and removal of a leftover app_offline.htm.
+
+The first deployment records file hashes on the server. Later runs upload only changed files
+and web.config. If files are manually edited or removed on MonsterASP, use Run workflow
+with **Upload all files even if unchanged** to restore the full published package.
+Files absent from the new package are left on the server.

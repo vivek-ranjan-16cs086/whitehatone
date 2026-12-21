@@ -5,6 +5,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      full_upload:
+        description: Upload all files even if unchanged
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -12,6 +17,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: whitehatone-build-${{ github.ref }}
+      cancel-in-progress: true
     services:
       mysql:
         image: mysql:8.4
@@ -30,9 +38,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+      - run: python3 .github/test_deploy.py
       - run: dotnet build Whitehatone.sln -c Release
       - run: dotnet test Whitehatone.sln -c Release --no-build
-      - run: dotnet publish Whitehatone.Web -c Release -p:SingleSite=true -p:UseAppHost=false -o publish
+      - run: dotnet publish Whitehatone.Web -c Release --no-restore -p:SingleSite=true -p:UseAppHost=false -o publish
       - name: Check website and API together
         working-directory: publish
         env:
@@ -64,7 +75,9 @@ jobs:
           curl -fsS -H "Authorization: Bearer $token" "$api/me" | jq -e '.email=="test@example.org"'
           node ../.github/login-test.mjs
       - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
+          compression-level: 1
           name: website
           path: publish/
           retention-days: 3
@@ -84,6 +97,7 @@ jobs:
       - name: Upload to MonsterASP over explicit FTPS
         env:
           FTP_PASSWORD: ${{ secrets.MONSTERASP_FTP_PASSWORD }}
+          FULL_UPLOAD: ${{ inputs.full_upload }}
           DB_PASSWORD: ${{ secrets.MONSTERASP_DB_PASSWORD }}
           JWT_KEY: ${{ secrets.JWT_KEY }}
           INVITE: ${{ secrets.REGISTRATION_INVITE }}

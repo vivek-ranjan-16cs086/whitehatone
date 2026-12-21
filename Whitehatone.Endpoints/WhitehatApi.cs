@@ -46,7 +46,8 @@ public static class WhitehatApi
         });
         var config = builder.Configuration;
         var connection = config.GetConnectionString("Default");
-        if (string.IsNullOrWhiteSpace(connection) && config["Database:Password"] is { Length: > 0 } password)
+        if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(connection)
+            && config["Database:Password"] is { Length: > 0 } password)
         {
             connection = new MySqlConnectionStringBuilder
             {

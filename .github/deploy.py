@@ -2,6 +2,8 @@ import ftplib
 import base64
 import xml.etree.ElementTree as ET
 import io
+import hashlib
+import json
 import os
 import ssl
 import time
@@ -19,9 +21,8 @@ def transfer(label, operation):
                 ftp.connect("site120119.siteasp.net", 21)
                 ftp.login("site120119", os.environ["FTP_PASSWORD"])
                 ftp.prot_p()
-            ftp.cwd("/wwwroot")
-            operation(ftp)
-            return
+                ftp.cwd("/wwwroot")
+            return operation(ftp)
         except ftplib.all_errors as error:
             if ftp:
                 ftp.close()
@@ -33,14 +34,44 @@ def transfer(label, operation):
 
 
 def upload(client, path):
-    for directory in path.parent.parts:
-        try:
-            client.cwd(directory)
-        except ftplib.error_perm:
-            client.mkd(directory)
-            client.cwd(directory)
     with path.open("rb") as stream:
-        client.storbinary("STOR " + path.name, stream, blocksize=65536)
+        command = "STOR " + path.as_posix()
+        try:
+            client.storbinary(command, stream, blocksize=65536)
+        except ftplib.error_perm as error:
+            if not str(error).startswith("550") or not path.parent.parts:
+                raise
+            for directory in reversed(path.parents):
+                if directory.parts:
+                    try:
+                        client.mkd(directory.as_posix())
+                    except ftplib.error_perm as mkdir_error:
+                        if not str(mkdir_error).startswith("550"):
+                            raise
+            stream.seek(0)
+            client.storbinary(command, stream, blocksize=65536)
+
+
+manifest = "whitehatone-deploy-v1.manifest"
+
+
+def previous_files(client):
+    data = io.BytesIO()
+    try:
+        client.retrbinary("RETR " + manifest, data.write)
+    except ftplib.error_perm as error:
+        if str(error).startswith("550"):
+            return {}
+        raise
+    try:
+        result = json.loads(data.getvalue())
+        return result if isinstance(result, dict) else {}
+    except (ValueError, UnicodeError):
+        return {}
+
+
+def save_manifest(client, files):
+    client.storbinary("STOR " + manifest, io.BytesIO(json.dumps(files).encode()))
 
 
 os.chdir("publish")
@@ -62,13 +93,21 @@ if password and key:
     config.write("web.config", encoding="utf-8", xml_declaration=True)
 else:
     print("::warning::Auth disabled until MONSTERASP_DB_PASSWORD and JWT_KEY are configured.")
-transfer("Maintenance", lambda c: c.storbinary("STOR app_offline.htm", io.BytesIO(b"Deployment in progress")))
+# Never include production configuration or its digest in the file list.
+files = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+         for p in sorted(Path(".").rglob("*")) if p.is_file() and p != Path("web.config")}
+previous = {} if os.getenv("FULL_UPLOAD") == "true" else transfer("Read manifest", previous_files)
+changed = [Path(name) for name, digest in files.items() if previous.get(name) != digest]
+print(f"Uploading {len(changed)} changed files and web.config, skipping {len(files)-len(changed)} unchanged files.")
+# Invalidate the baseline before overwriting anything so a failed run cannot hide partial changes.
+transfer("Reset manifest", lambda c: save_manifest(c, {}))
 try:
+    transfer("Maintenance", lambda c: c.storbinary("STOR app_offline.htm", io.BytesIO(b"Deployment in progress")))
     time.sleep(5)
-    for file in sorted(Path(".").rglob("*")):
-        if file.is_file():
-            print(f"Uploading {file}", flush=True)
-            transfer(file, lambda c: upload(c, file))
+    for file in changed + [Path("web.config")]:
+        print(f"Uploading {file}", flush=True)
+        transfer(file, lambda c: upload(c, file))
+    transfer("Save manifest", lambda c: save_manifest(c, files))
 finally:
     transfer("Resume site", lambda c: c.delete("app_offline.htm"))
     ftp.close()
