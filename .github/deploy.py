@@ -1,4 +1,6 @@
 import ftplib
+import base64
+import xml.etree.ElementTree as ET
 import io
 import os
 import ssl
@@ -43,6 +45,23 @@ def upload(client, path):
 
 os.chdir("publish")
 assert Path("web.config").is_file()
+password = os.getenv("DB_PASSWORD")
+key = os.getenv("JWT_KEY")
+invite = os.getenv("INVITE")
+if password and key:
+    if len(base64.b64decode(key, validate=True)) < 32:
+        raise ValueError("JWT_KEY must contain at least 32 random bytes encoded as Base64")
+    if invite and len(invite) < 32:
+        raise ValueError("REGISTRATION_INVITE must have at least 32 characters")
+    # Only the deployment runner's temporary copy contains production configuration.
+    config = ET.parse("web.config")
+    variables = ET.SubElement(config.find(".//aspNetCore"), "environmentVariables")
+    for name, value in [("Database__Password", password), ("Jwt__Key", key), ("Registration__Invite", invite)]:
+        if value:
+            ET.SubElement(variables, "environmentVariable", name=name, value=value)
+    config.write("web.config", encoding="utf-8", xml_declaration=True)
+else:
+    print("::warning::Auth disabled until MONSTERASP_DB_PASSWORD and JWT_KEY are configured.")
 transfer("Maintenance", lambda c: c.storbinary("STOR app_offline.htm", io.BytesIO(b"Deployment in progress")))
 try:
     time.sleep(5)

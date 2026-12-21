@@ -1,18 +1,11 @@
+using Whitehatone.Endpoints;
+
 var builder = WebApplication.CreateBuilder(args);
-
-// Add services to the container.
-
-builder.Services.AddControllers();
+builder.AddWhitehatApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
-app.MapControllers();
-app.MapGet("/weatherforecast", () => Results.Redirect("/api/weatherforecast"));
+app.UseRouting();
+app.UseWhitehatApi();
 
 app.Run();

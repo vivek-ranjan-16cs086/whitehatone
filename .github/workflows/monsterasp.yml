@@ -12,6 +12,19 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: test_identity
+          MYSQL_USER: tester
+          MYSQL_PASSWORD: local_test
+          MYSQL_ROOT_PASSWORD: local_root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -22,15 +35,33 @@ jobs:
       - run: dotnet publish Whitehatone.Web -c Release -p:SingleSite=true -p:UseAppHost=false -o publish
       - name: Check website and API together
         working-directory: publish
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ConnectionStrings__Default: Server=127.0.0.1;Database=test_identity;Uid=tester;Pwd=local_test;SslMode=Required
         run: |
           test -f web.config
+          export Jwt__Key=$(openssl rand -base64 32)
+          export Registration__Invite=$(openssl rand -hex 32)
           dotnet Whitehatone.Web.dll --urls http://127.0.0.1:5080 &
           pid=$!
           trap 'kill "$pid"' EXIT
           curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:5080/ > home.html.tmp
           grep -qi '<html' home.html.tmp
           rm home.html.tmp
-          curl -fsS http://127.0.0.1:5080/api/weatherforecast | jq -e 'length > 0 and .[0].temperatureC != null'
+          base=http://127.0.0.1:5080
+          api=$base/api/v1
+          status() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
+          test "$(status "$base/weatherforecast")" = 404
+          test "$(status "$base/api/weatherforecast")" = 404
+          test "$(status "$api/me")" = 401
+          test "$(status -H 'Authorization: Bearer invalid' "$api/me")" = 401
+          user='{"email":"test@example.org","password":"Temporary!Test42"}'
+          test "$(status --json "$user" "$api/auth/register")" = 403
+          registration=$(jq -c --arg code "$Registration__Invite" '.invite=$code' <<< "$user")
+          curl -fsS --json "$registration" "$api/auth/register"
+          test "$(status --json '{"email":"test@example.org","password":"Different!Test42"}' "$api/auth/login")" = 401
+          token=$(curl -fsS --json "$user" "$api/auth/login" | jq -er .accessToken)
+          curl -fsS -H "Authorization: Bearer $token" "$api/me" | jq -e '.email=="test@example.org"'
       - uses: actions/upload-artifact@v4
         with:
           name: website
@@ -52,9 +83,12 @@ jobs:
       - name: Upload to MonsterASP over explicit FTPS
         env:
           FTP_PASSWORD: ${{ secrets.MONSTERASP_FTP_PASSWORD }}
+          DB_PASSWORD: ${{ secrets.MONSTERASP_DB_PASSWORD }}
+          JWT_KEY: ${{ secrets.JWT_KEY }}
+          INVITE: ${{ secrets.REGISTRATION_INVITE }}
         run: |
           if [[ -z "$FTP_PASSWORD" ]]; then
-            echo "::warning::Deployment skipped. Configure MONSTERASP_FTP_PASSWORD."
-            exit 0
+            echo "::error::Configure MONSTERASP_FTP_PASSWORD."
+            exit 1
           fi
           python3 .github/deploy.py

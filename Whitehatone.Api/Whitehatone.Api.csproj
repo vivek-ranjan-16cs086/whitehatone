@@ -6,4 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../Whitehatone.Endpoints/Whitehatone.Endpoints.csproj" />
+  </ItemGroup>
 </Project>

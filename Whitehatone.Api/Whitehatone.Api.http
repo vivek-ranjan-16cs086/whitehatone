@@ -1,6 +1,17 @@
-@Whitehatone.Api_HostAddress = http://localhost:5269
+@base = http://localhost:5269/api/v1
 
-GET {{Whitehatone.Api_HostAddress}}/api/weatherforecast/
-Accept: application/json
+### Supply local values in your HTTP client's private environment
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{"email":"{{email}}","password":"{{password}}","invite":"{{invite}}"}
 
 ###
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"email":"{{email}}","password":"{{password}}"}
+
+###
+GET {{base}}/me
+Authorization: Bearer {{accessToken}}

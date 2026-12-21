@@ -2,37 +2,50 @@
 
 ## Local development
 
-Install the .NET 10 SDK. Open two terminals in the folder containing Whitehatone.sln.
-
-### Terminal 1 — API
+Use the .NET 10 SDK. Run these commands in separate terminals at the solution root.
 
 ```powershell
 dotnet watch --project Whitehatone.Api
-```
-
-Check the [sample forecast endpoint](http://localhost:5269/api/weatherforecast).
-
-### Terminal 2 — MVC website
-
-```powershell
 dotnet watch --project Whitehatone.Web
 ```
 
-Open the [website](http://localhost:5120).
+MVC runs at http://localhost:5120. The standalone API uses http://localhost:5269/api/v1.
+Use a dedicated empty local MySQL database. Before starting the API, set
+`ConnectionStrings__Default` to its connection string, `Jwt__Key` to a Base64-encoded
+32-byte random key and `Registration__Invite` to a separate random invitation code
+of at least 32 characters. Use environment variables or a local secret manager.
+The first valid registration or login attempt initializes Identity tables in an empty database.
+Provision schema migrations before changing this model or adding unrelated tables.
 
-Each watcher applies supported code changes automatically. Press Ctrl+C in either terminal to stop only that application.
+## API v1
 
-## MonsterASP deployment
+Use HTTPS in production. HTTP is allowed for local development only.
+See Whitehatone.Api/Whitehatone.Api.http for JSON examples.
 
-Rotate the hosting password and save it under Settings → Secrets and variables → Actions as
-`MONSTERASP_FTP_PASSWORD`. Run the Whitehatone workflow on main from the Actions tab.
-Pull requests build and check both routes. Pushes to main also upload the package to
-`/wwwroot` over explicit FTPS. A missing password skips the upload with a warning.
+| Route | Access |
+| --- | --- |
+| POST /api/v1/auth/register | Email, password and invitation code. Returns 204. |
+| POST /api/v1/auth/login | Email and password. Returns accessToken, tokenType and expiresIn. |
+| GET /api/v1/me | Authorization header with Bearer access token. Returns user ID and email. |
 
-The single-site publish compiles the API controllers and forecast model into the MVC host.
-It uses the Web startup and configuration. Register future API services in both hosts using
-shared registration code. The standalone API remains available for local development.
+Passwords require 12 to 128 characters with uppercase, lowercase, number and symbol.
+Tokens expire after 15 minutes. Registration is disabled when the shared invite is unset.
+Remove or rotate the invitation after onboarding. Never embed it in client code.
 
-Verify https://whitehatone.tryasp.net/ and https://whitehatone.tryasp.net/api/weatherforecast
-after deployment. Uploads overwrite matching files and leave unrelated files in place.
-If interrupted, rerun the workflow and check for a leftover app_offline.htm in wwwroot.
+## MonsterASP
+
+Enable HTTPS and verify the certificate for whitehatone.tryasp.net before sending credentials.
+Set these GitHub Actions repository secrets and rerun the workflow on main.
+
+* MONSTERASP_FTP_PASSWORD authenticates the FTPS deployment.
+* MONSTERASP_DB_PASSWORD holds the rotated password for the hosting-only MySQL account.
+* JWT_KEY holds a unique Base64-encoded random signing key. Generate with `openssl rand -base64 32`.
+* REGISTRATION_INVITE enables account creation. Generate separately with `openssl rand -hex 32`.
+
+The deployment job writes IIS environment variables into its temporary web.config after artifact
+download. Restrict FTP and hosting file access. Missing database or signing secrets disable the API
+(503 over HTTPS). Rotate JWT_KEY to invalidate all issued tokens.
+
+Pushes to main run a Release build and exercise the combined site against temporary MySQL.
+After checks pass, FTPS uploads the combined site to /wwwroot. The website is offline during upload.
+A failed or interrupted deployment may require a rerun and removal of a leftover app_offline.htm.

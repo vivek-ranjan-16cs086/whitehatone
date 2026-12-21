@@ -6,9 +6,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
-  <!-- Include API endpoints only for the single-site MonsterASP publish. -->
-  <ItemGroup Condition="'$(SingleSite)' == 'true'">
-    <Compile Include="../Whitehatone.Api/Controllers/**/*.cs;../Whitehatone.Api/WeatherForecast.cs" />
+  <PropertyGroup Condition="'$(SingleSite)' == 'true'">
+    <DefineConstants>$(DefineConstants);SINGLE_SITE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Whitehatone.Endpoints/Whitehatone.Endpoints.csproj" />
   </ItemGroup>
 
 </Project>

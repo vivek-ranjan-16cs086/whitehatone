@@ -1,7 +1,12 @@
+using Whitehatone.Endpoints;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+#if SINGLE_SITE
+builder.AddWhitehatApi();
+#endif
 
 var app = builder.Build();
 
@@ -16,7 +21,11 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
+#if SINGLE_SITE
+app.UseWhitehatApi();
+#else
 app.UseAuthorization();
+#endif
 
 app.MapStaticAssets();
 
