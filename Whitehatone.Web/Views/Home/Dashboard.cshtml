@@ -12,28 +12,33 @@
     {
         <p class="notice" role="status">You have successfully logged in!</p>
     }
-    <div class="hero"><h1>Dashboard</h1><time id="today"></time></div>
-    <div class="stats">
-        @foreach(var (title,count,icon) in stats){
-            <article><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#@icon"/></svg></span><div>@title<strong>@count</strong></div></article>
-        }
-    </div>
+    <div class="hero"><h1>Dashboard Page</h1><a class="primary" href="#activity">Dashboard</a></div>
+    <a class="primary attendance-link" href="/attendance">+ Record attendance</a>
     <section id="activity">
-        <div class="heading"><h2>Recent activity</h2></div>
+        <div class="heading"><h2>Recent Activities</h2></div>
         <div class="filters">
             <div class="limit">Show <select id="size" aria-label="Rows per page"><option value="5">5 rows</option><option selected value="10">10 rows</option><option value="25">25 rows</option></select> entries</div>
-            <button id="export"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#download"/></svg>Export CSV</button>
-            <label><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#search"/></svg><input type="search" placeholder="Search activity" aria-label="Search activity"></label>
-            <select id="type" aria-label="Activity type"><option value="">All activity</option><option>Signed in</option><option>Signed out</option></select>
+            <div class="tools">
+                <button id="copy">Copy</button>
+                <button id="print">Print</button>
+                <button id="export">CSV</button>
+                <button popovertarget="columns">Column visibility ▾</button>
+            </div>
+            <div id="columns" popover></div>
+            <select id="type" aria-label="Activity type"><option value="">All activity</option><option>Signed in</option><option>Signed out</option><option>Password changed</option></select>
             <input type="date" aria-label="Activity date">
-            <button id="clear">Reset</button>
+            <label><input type="search" placeholder="Search recent activities…" aria-label="Search recent activities"></label>
+            <button id="clear" hidden>Reset</button>
         </div>
         <div class="scroll">
-        <table><thead><tr><th>Activity</th><th>Browser</th><th>Platform</th><th>IP address</th><th aria-sort="descending"><button id="sort">Date &amp; time ↓</button></th></tr></thead>
+        <table><thead><tr>
+        @foreach (var title in new[] { "Activity", "Browser", "Platform", "IP Address", "Date-Time" }) {
+            <th><button>@title</button></th>
+        }
+        </tr></thead>
         <tbody>
         @foreach (var item in Model){
-            var action = item.Action=="Signed in" ? "enter" : "exit";
-            <tr><td><span class="badge @action"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#@action"/></svg>@item.Action</span></td><td>@item.Browser</td><td>@item.Platform</td><td>@item.Address</td><td><time datetime="@item.Time.ToString("O")">@item.Time.ToString("u")</time></td></tr>
+            <tr><td><span>@item.Action</span><small>By @User.Identity?.Name</small></td><td>@item.Browser</td><td>@item.Platform</td><td>@item.Address</td><td><time datetime="@item.Time.ToString("O")">@item.Time.ToString("u")</time></td></tr>
         }
         </tbody></table>
         </div>
@@ -41,3 +46,8 @@
         <footer><span id="count" aria-live="polite"></span>
         <button id="prev" aria-label="Previous page">‹</button><button id="next" aria-label="Next page">›</button></footer>
     </section>
+    <div class="stats">
+        @foreach(var (title,count,icon) in stats){
+            <article><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#@icon"/></svg></span><div>@title<strong>@count</strong></div></article>
+        }
+    </div>

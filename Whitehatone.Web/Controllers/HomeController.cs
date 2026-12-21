@@ -42,7 +42,8 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
                 var identity = new ClaimsIdentity(new[]
                 {
                     new Claim(ClaimTypes.NameIdentifier, user.Id),
-                    new Claim(ClaimTypes.Name, user.Email!)
+                    new Claim(ClaimTypes.Name, user.Email!),
+                    new Claim("web_stamp", user.SecurityStamp!)
                 }, "Web");
                 foreach (var role in await login.RolesAsync(user))
                     identity.AddClaim(new Claim(ClaimTypes.Role, role));

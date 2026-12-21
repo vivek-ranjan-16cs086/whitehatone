@@ -1,0 +1,15 @@
+@{ ViewData["Title"] = "Profile photo"; }
+<div class="hero"><h1>Profile photo</h1><a href="/account/profile" class="primary">Edit profile</a></div>
+<section class="hr">
+    <div class="heading"><h2>Update your photo</h2></div>
+    <form method="post" enctype="multipart/form-data" asp-action="Photo" class="account-form" id="photo-form">
+        <div asp-validation-summary="All" role="alert"></div>
+        <div id="preview"></div>
+        <label for="upload">Choose a JPEG, PNG or WebP image up to 5 MB</label>
+        <input type="file" id="upload" accept="image/jpeg,image/png,image/webp">
+        <small role="status">Your photo will be cropped to a circle.</small>
+        <button class="primary" id="save-photo" disabled>Save photo</button>
+        <button name="remove" value="true" class="remove-photo">Remove photo</button>
+    </form>
+</section>
+<script defer src="~/js/photo.js" asp-append-version="true"></script>

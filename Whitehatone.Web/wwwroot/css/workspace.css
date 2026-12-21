@@ -25,3 +25,4 @@ button:hover{background:#1e427e}
 .dashboard p{margin-bottom:0}
 .quiet{padding:8px 14px;font-size:14px}
 @media(max-width:700px){aside{display:none}header{height:72px}.brand{font-size:19px}main{min-height:calc(100svh - 72px)}}
+.notice.success{background:#eaf7f1;color:#09574d}

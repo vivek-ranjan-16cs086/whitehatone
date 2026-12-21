@@ -1,0 +1,15 @@
+@model EditProfile
+@{ ViewData["Title"] = "Edit profile"; }
+<div class="hero"><h1>Edit profile</h1><a class="primary" href="/account/photo">Profile photo</a></div>
+<section class="hr">
+    <div class="heading"><h2>Personal details</h2></div>
+    <form method="post" asp-action="Profile" class="account-form">
+        <div asp-validation-summary="All" role="alert"></div>
+        <label>Sign-in email<input type="email" value="@User.Identity?.Name" readonly></label>
+        <label asp-for="DisplayName"></label>
+        <input asp-for="DisplayName" required maxlength="80" autocomplete="name">
+        <label asp-for="Phone"></label>
+        <input asp-for="Phone" maxlength="25" autocomplete="tel">
+        <button class="primary">Save changes</button>
+    </form>
+</section>

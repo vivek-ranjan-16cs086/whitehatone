@@ -8,7 +8,7 @@
     --bs-border-radius-xxl: var(--radius);
 }
 
-input, select, textarea, dialog, .notice, .primary, #export, footer button,
+input, select, textarea, dialog, .notice, .primary, footer button,
 .login button, .quiet {
     border-radius: var(--radius);
 }
@@ -19,4 +19,7 @@ input, select, textarea, dialog, .notice, .primary, #export, footer button,
 
 .avatar, .online i, .brand svg {
     border-radius: 50%;
+}
+@media screen and (min-width: 1600px) {
+    body { zoom: clamp(1, calc(100vw / 1536px), 1.25); }
 }

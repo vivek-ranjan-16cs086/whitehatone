@@ -20,6 +20,7 @@
     </aside>
     <form class="login" method="post" action="/login" asp-antiforgery="true">
         <h1>Welcome back</h1>
+        @if (TempData["AccountMessage"] is string message) { <p class="notice success" role="status">@message</p> }
         <p>Sign in to your Whitehatone workspace.</p>
         @if (!available)
         {

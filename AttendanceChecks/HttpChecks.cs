@@ -34,7 +34,10 @@ static class HttpChecks
         builder.Services.AddControllersWithViews();
         builder.Services.AddSingleton<ActivityHistory>();
         builder.AddWhitehatApi();
-        builder.Services.AddAuthentication().AddCookie("Web");
+        builder.Services.AddAuthentication().AddCookie("Web", o => {
+            o.LoginPath = "/";
+            o.Events.OnValidatePrincipal = WebSession.Validate;
+        });
         builder.Services.RemoveAll<Accounts>();
         var options = new DbContextOptionsBuilder<Accounts>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         builder.Services.AddScoped(_ => new Accounts(options));
@@ -82,5 +85,39 @@ static class HttpChecks
         var response = await http.PostAsJsonAsync(root+"me/punches", new PunchRequest(true,20,80,Guid.NewGuid()));
         response.EnsureSuccessStatusCode();
         if (!(await http.GetStringAsync("/attendance/reports")).Contains("Checked in")) throw new Exception("Report");
+        static async Task<string> Token(HttpClient client, string path)
+        {
+            var page = await client.GetStringAsync(path);
+            return Regex.Match(page, "name=\"__RequestVerificationToken\"[^>]+value=\"([^\"]+)\"").Groups[1].Value;
+        }
+        await Post("/account/profile", new() { ["DisplayName"]="Example User", ["Phone"]="9876543210" });
+        if (!(await http.GetStringAsync("/dashboard")).Contains("Example User") ||
+            !(await http.GetStringAsync("/account/profile")).Contains("9876543210")) throw new Exception("Profile");
+        using var photo = new MultipartFormDataContent();
+        photo.Add(new StringContent(await Token(http, "/account/photo")), "__RequestVerificationToken");
+        photo.Add(new ByteArrayContent(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAEVSURBVHhe7cExAQAAAMKg9U/tawigAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4AwE8AAFBxdM7AAAAAElFTkSuQmCC")), "image", "avatar.png");
+        var saved = await http.PostAsync("/account/photo", photo);
+        if (!(await saved.Content.ReadAsStringAsync()).Contains("data:image/png;base64,")) throw new Exception("Photo");
+        await Post("/account/photo", new() { ["remove"]="true" });
+        if ((await http.GetStringAsync("/dashboard")).Contains("data:image/png;base64,")) throw new Exception("Remove photo");
+        using var other = new HttpClient { BaseAddress = http.BaseAddress };
+        await other.PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string,string> {
+            ["Email"]=email, ["Password"]=password, ["__RequestVerificationToken"]=await Token(other,"/")
+        }));
+        if (!(await other.GetStringAsync("/dashboard")).Contains("Example User")) throw new Exception("Other session");
+        const string next = "OnlyForTesting!123";
+        async Task<string> Change(string current)
+        {
+            var result = await http.PostAsync("/account/password", new FormUrlEncodedContent(new Dictionary<string,string> {
+                ["CurrentPassword"]=current, ["NewPassword"]=next, ["ConfirmPassword"]=next,
+                ["__RequestVerificationToken"]=await Token(http,"/account/password")
+            }));
+            return await result.Content.ReadAsStringAsync();
+        }
+        if (!(await Change("incorrect")).Contains("validation-summary-errors")) throw new Exception("Current password");
+        if (!(await Change(password)).Contains("Password changed.")) throw new Exception("Password update");
+        if (!(await other.GetStringAsync("/dashboard")).Contains("Welcome back")) throw new Exception("Session invalidation");
+        await Post("/login", new() { ["Email"]=email, ["Password"]=next });
+        if (!(await http.GetStringAsync("/dashboard")).Contains("Example User")) throw new Exception("New login");
     }
 }

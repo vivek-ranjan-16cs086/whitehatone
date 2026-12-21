@@ -8,6 +8,7 @@ builder.Services.AddSingleton<Whitehatone.Web.Models.ActivityHistory>();
 builder.AddWhitehatApi();
 builder.Services.AddAuthentication().AddCookie("Web", options =>
 {
+    options.Events.OnValidatePrincipal = Whitehatone.Web.Models.WebSession.Validate;
     options.LoginPath = "/";
     options.Cookie.Name = "Whitehatone.Session";
     options.Cookie.HttpOnly = true;

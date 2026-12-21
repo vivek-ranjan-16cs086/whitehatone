@@ -1,7 +1,8 @@
 @using System.Security.Claims
+@inject Whitehatone.Endpoints.Accounts Accounts
 @{
     Layout = null;
-    var email = User.Identity!.Name!;
+    var account = await AccountDisplay.Load(Accounts, User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     var role = User.IsInRole("SuperAdmin") ? "Super Admin" : User.FindFirstValue(ClaimTypes.Role) ?? "Member";
 
 }
@@ -15,13 +16,14 @@
 <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true">
 <script src="~/js/dashboard.js" asp-append-version="true" defer></script>
 </head>
-<body>
+<body class="expanded">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>
 <path id="menu" d="M3 5h18M3 12h18M3 19h18"/>
 <path id="grid" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>
 <path id="pulse" d="M2 12h5l3-9 4 18 3-9h5"/>
 <path id="person" d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/>
+<path id="camera" d="M2 7h5l2-3h6l2 3h5v14H2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/>
 <path id="shield" d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/>
 <path id="enter" d="M13 3h7v18h-7M2 12h13M10 7l5 5-5 5"/>
 <path id="exit" d="M11 3H4v18h7M9 12h13M17 7l5 5-5 5"/>
@@ -38,12 +40,12 @@
 </defs></svg>
 <button class="shade" aria-label="Close navigation"></button>
 <aside id="rail">
-    <div class="identity"><span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#portrait"/></svg></span><div>@role<div class="online"><i></i>Online</div></div></div>
+    <div class="identity"><span class="avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span><div>@(account.Name ?? role)<div class="online"><i></i>Online</div></div></div>
     <nav>
-        <small>Workspace</small>
+        <small>General</small>
         <a href="/dashboard#overview"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Dashboard</a>
         <a href="/dashboard#activity"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pulse"/></svg>Activity log</a>
-        <small>Workforce</small>
+        <small>Operations</small>
         <a href="/attendance"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg><span class="short-label">Attendance</span><span class="full-label">My attendance</span></a>
         @if (User.IsInRole("SuperAdmin") || User.IsInRole("HR"))
         {
@@ -52,8 +54,9 @@
             <a href="/attendance/reports"><svg viewBox="0 0 24 24"><use href="#report"/></svg><span class="short-label">Reports</span><span class="full-label">Attendance reports</span></a>
         }
         <small>Account</small>
-        <button data-open="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>My profile</button>
-        <button data-open="security"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg>Security</button>
+        <a href="/account/profile"><svg viewBox="0 0 24 24"><use href="#person"/></svg>Edit profile</a>
+        <a href="/account/photo"><svg viewBox="0 0 24 24"><use href="#camera"/></svg>Profile photo</a>
+        <a href="/account/password"><svg viewBox="0 0 24 24"><use href="#shield"/></svg>Change password</a>
     </nav>
     <div class="bottom">
 
@@ -65,18 +68,20 @@
     <button id="toggle" aria-label="Toggle navigation" aria-controls="rail"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#menu"/></svg></button>
     <div class="brand"><svg viewBox="0 0 36 36"><path d="M6 10l6 16 6-13 6 13 6-16"/></svg>Whitehatone</div>
     <details>
-        <summary><span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#portrait"/></svg></span><span>@role</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#down"/></svg></summary>
+        <summary title="@User.Identity?.Name"><span class="avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span><span>@(account.Name ?? role)</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#down"/></svg></summary>
         <div class="dropdown">
-            <strong>@email</strong>
-            <button data-open="profile">My profile</button>
-            <button data-open="security">Security</button>
+            <a href="/account/profile">Edit profile</a>
+            <a href="/account/photo">Profile photo</a>
+            <a href="/account/password">Change password</a>
+            <a href="/dashboard">View dashboard</a>
             <form id="logout" method="post" action="/logout" asp-antiforgery="true"><button>Sign out</button></form>
         </div>
     </details>
 </header>
-<main>@RenderBody()</main>
+<main>
+@if (TempData["AccountMessage"] is string message) { <p class="notice" role="status">@message</p> }
+@RenderBody()
+</main>
 </div>
-<dialog id="profile"><button aria-label="Close" class="close"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#close"/></svg></button><h2>My profile</h2><span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#portrait"/></svg></span><h3>@email</h3><p>@role</p></dialog>
-<dialog id="security"><button aria-label="Close" class="close"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#close"/></svg></button><h2>Security</h2><p>Web sessions expire 30 minutes after sign-in. Sign out when you finish using a shared device.</p><button class="primary" form="logout">Sign out of this session</button></dialog>
 </body>
 </html>
