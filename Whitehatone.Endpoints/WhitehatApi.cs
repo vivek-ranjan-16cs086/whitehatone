@@ -77,13 +77,14 @@ public static class WhitehatApi
             o.Password.RequiredLength = 12;
             o.Stores.MaxLengthForKeys = 128;
             o.User.RequireUniqueEmail = true;
-        }).AddEntityFrameworkStores<Accounts>().AddSignInManager();
+        }).AddRoles<IdentityRole>().AddEntityFrameworkStores<Accounts>().AddSignInManager();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
         {
             o.MapInboundClaims = false;
             o.TokenValidationParameters = new TokenValidationParameters
             {
+                RoleClaimType = "role",
                 ValidateIssuerSigningKey = true, IssuerSigningKey = key,
                 ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
                 ValidateIssuer = true, ValidIssuer = Issuer,
@@ -122,7 +123,8 @@ public static class WhitehatApi
         app.UseAuthorization();
         api.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new
         {
-            id = user.FindFirstValue("sub"), email = user.FindFirstValue("email")
+            id = user.FindFirstValue("sub"), email = user.FindFirstValue("email"),
+            roles = user.FindAll("role").Select(claim => claim.Value)
         }));
         var auth = api.MapGroup("/auth").AllowAnonymous().RequireRateLimiting("auth");
         auth.MapPost("/register", Register);
@@ -152,7 +154,10 @@ public static class WhitehatApi
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Issuer, Audience = Audience, Expires = DateTime.UtcNow.AddSeconds(Lifetime),
-            Claims = new Dictionary<string, object> { ["sub"] = user.Id, ["email"] = user.Email! },
+            Claims = new Dictionary<string, object>
+            {
+                ["sub"] = user.Id, ["email"] = user.Email!, ["role"] = await login.RolesAsync(user)
+            },
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
         });
         response.Headers.CacheControl = "no-store";
@@ -162,6 +167,8 @@ public static class WhitehatApi
 
 public sealed class AccountLogin(IServiceProvider services, SignInManager<IdentityUser> signIn)
 {
+    public Task<IList<string>> RolesAsync(IdentityUser user) => signIn.UserManager.GetRolesAsync(user);
+
     public async Task<IdentityUser?> VerifyAsync(string email, string password)
     {
         await services.GetRequiredService<Accounts>().Database.EnsureCreatedAsync();

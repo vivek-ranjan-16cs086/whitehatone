@@ -61,3 +61,14 @@ An unchanged package requires no writes. Only previously deployed files that sti
 their recorded contents are deleted when absent from the new package.
 If the manifest is missing, existing files are compared before upload and unrelated files are preserved.
 Use **Run workflow → Compare every remote file and repair differences** after manual server edits.
+
+## SuperAdmin provisioning
+
+To seed one account, set SuperAdmin__Email and SuperAdmin__Password for a single application
+startup. Use a unique password matching the Identity policy. Existing accounts are never
+promoted and existing passwords are never overwritten. Remove both settings after verification.
+
+For MonsterASP, use the SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD Actions secrets together
+with MONSTERASP_DB_PASSWORD and JWT_KEY. Deploy, verify the role at /api/v1/me, then remove
+the two seed secrets and redeploy to remove them from web.config. Use separate passwords
+in development and production. Registration invitations are independent of seeding.

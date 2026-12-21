@@ -79,6 +79,11 @@ assert Path("web.config").is_file()
 password = os.getenv("DB_PASSWORD")
 key = os.getenv("JWT_KEY")
 invite = os.getenv("INVITE")
+admin_email = os.getenv("ADMIN_EMAIL")
+admin_password = os.getenv("ADMIN_PASSWORD")
+if admin_email or admin_password:
+    if not all([admin_email, admin_password, password, key]):
+        raise ValueError("SuperAdmin requires both seed secrets and configured database and JWT credentials")
 if password and key:
     if len(base64.b64decode(key, validate=True)) < 32:
         raise ValueError("JWT_KEY must contain at least 32 random bytes encoded as Base64")
@@ -87,7 +92,8 @@ if password and key:
     # Only the deployment runner's temporary copy contains production configuration.
     config = ET.parse("web.config")
     variables = ET.SubElement(config.find(".//aspNetCore"), "environmentVariables")
-    for name, value in [("Database__Password", password), ("Jwt__Key", key), ("Registration__Invite", invite)]:
+    for name, value in [("Database__Password", password), ("Jwt__Key", key), ("Registration__Invite", invite),
+                        ("SuperAdmin__Email", admin_email), ("SuperAdmin__Password", admin_password)]:
         if value:
             ET.SubElement(variables, "environmentVariable", name=name, value=value)
     config.write("web.config", encoding="utf-8", xml_declaration=True)

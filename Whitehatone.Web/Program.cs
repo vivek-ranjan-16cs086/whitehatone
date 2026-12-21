@@ -17,6 +17,7 @@ builder.Services.AddAuthentication().AddCookie("Web", options =>
 });
 
 var app = builder.Build();
+await app.SeedSuperAdminAsync();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

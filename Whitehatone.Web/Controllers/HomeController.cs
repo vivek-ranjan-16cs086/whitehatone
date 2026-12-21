@@ -44,6 +44,8 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
                     new Claim(ClaimTypes.NameIdentifier, user.Id),
                     new Claim(ClaimTypes.Name, user.Email!)
                 }, "Web");
+                foreach (var role in await login.RolesAsync(user))
+                    identity.AddClaim(new Claim(ClaimTypes.Role, role));
                 await HttpContext.SignInAsync("Web", new ClaimsPrincipal(identity));
                 return RedirectToAction(nameof(Dashboard));
             }
