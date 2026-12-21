@@ -62,6 +62,7 @@ jobs:
           test "$(status --json '{"email":"test@example.org","password":"Different!Test42"}' "$api/auth/login")" = 401
           token=$(curl -fsS --json "$user" "$api/auth/login" | jq -er .accessToken)
           curl -fsS -H "Authorization: Bearer $token" "$api/me" | jq -e '.email=="test@example.org"'
+          node ../.github/login-test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: website

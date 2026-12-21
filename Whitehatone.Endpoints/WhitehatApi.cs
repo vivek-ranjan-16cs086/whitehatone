@@ -35,6 +35,15 @@ public static class WhitehatApi
     public static void AddWhitehatApi(this WebApplicationBuilder builder)
     {
         var services = builder.Services;
+        services.AddRateLimiter(o =>
+        {
+            o.RejectionStatusCode = 429;
+            o.AddFixedWindowLimiter("auth", limit =>
+            {
+                limit.PermitLimit = 30;
+                limit.Window = TimeSpan.FromMinutes(1);
+            });
+        });
         var config = builder.Configuration;
         var connection = config.GetConnectionString("Default");
         if (string.IsNullOrWhiteSpace(connection) && config["Database:Password"] is { Length: > 0 } password)
@@ -60,6 +69,7 @@ public static class WhitehatApi
         if (bytes.Length < 32) throw new InvalidOperationException("JWT signing key is too short.");
         var key = new SymmetricSecurityKey(bytes);
         services.AddSingleton(key);
+        services.AddScoped<AccountLogin>();
         services.AddDbContext<Accounts>(o => o.UseMySQL(connection));
         services.AddIdentityCore<IdentityUser>(o =>
         {
@@ -82,15 +92,6 @@ public static class WhitehatApi
             };
         });
         services.AddAuthorization();
-        services.AddRateLimiter(o =>
-        {
-            o.RejectionStatusCode = 429;
-            o.AddFixedWindowLimiter("auth", limit =>
-            {
-                limit.PermitLimit = 30;
-                limit.Window = TimeSpan.FromMinutes(1);
-            });
-        });
     }
 
     public static void UseWhitehatApi(this WebApplication app)
@@ -109,6 +110,8 @@ public static class WhitehatApi
         if (app.Services.GetService<SymmetricSecurityKey>() is null)
         {
             app.Map("/api/v1/{**path}", () => Results.StatusCode(503));
+            app.UseRateLimiter();
+            app.UseAuthentication();
             app.UseAuthorization();
             return;
         }
@@ -138,14 +141,12 @@ public static class WhitehatApi
         return result.Succeeded ? Results.NoContent() : Results.BadRequest(result.Errors.Select(e => e.Code));
     }
 
-    private static async Task<IResult> Login(Credentials input, Accounts db, SignInManager<IdentityUser> signIn,
+    private static async Task<IResult> Login(Credentials input, AccountLogin login,
         SymmetricSecurityKey key, HttpResponse response)
     {
         if (!input.Valid) return Results.Unauthorized();
-        await db.Database.EnsureCreatedAsync();
-        var user = await signIn.UserManager.FindByNameAsync(input.Email);
-        if (user is null || !(await signIn.CheckPasswordSignInAsync(user, input.Password, true)).Succeeded)
-            return Results.Unauthorized();
+        var user = await login.VerifyAsync(input.Email, input.Password);
+        if (user is null) return Results.Unauthorized();
 
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
@@ -155,5 +156,17 @@ public static class WhitehatApi
         });
         response.Headers.CacheControl = "no-store";
         return Results.Ok(new { accessToken = token, tokenType = "Bearer", expiresIn = Lifetime });
+    }
+}
+
+public sealed class AccountLogin(IServiceProvider services, SignInManager<IdentityUser> signIn)
+{
+    public async Task<IdentityUser?> VerifyAsync(string email, string password)
+    {
+        await services.GetRequiredService<Accounts>().Database.EnsureCreatedAsync();
+        var user = await signIn.UserManager.FindByNameAsync(email);
+        if (user is null) return null;
+        var result = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
+        return result.Succeeded ? user : null;
     }
 }

@@ -1,14 +1,70 @@
 using System.Diagnostics;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
+using Whitehatone.Endpoints;
 using Microsoft.AspNetCore.Mvc;
 using Whitehatone.Web.Models;
 
 namespace Whitehatone.Web.Controllers;
 
-public class HomeController : Controller
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public class HomeController(IWebHostEnvironment environment, ILogger<HomeController> logger) : Controller
 {
-    public IActionResult Index()
+    private bool Secure => Request.IsHttps || environment.IsDevelopment();
+
+    [HttpGet]
+    public async Task<IActionResult> Index()
     {
-        return View();
+        if ((await HttpContext.AuthenticateAsync("Web")).Succeeded)
+            return RedirectToAction(nameof(Dashboard));
+        return LoginPage(new LoginModel());
+    }
+
+    private IActionResult LoginPage(LoginModel model)
+    {
+        ViewBag.Available = Secure && HttpContext.RequestServices.GetService<AccountLogin>() != null;
+        return View("Index", model);
+    }
+
+    [HttpPost("/login"), ValidateAntiForgeryToken, EnableRateLimiting("auth")]
+    public async Task<IActionResult> Login(LoginModel model)
+    {
+        if (!Secure) return StatusCode(403);
+        var login = HttpContext.RequestServices.GetService<AccountLogin>();
+        if (login is null || !ModelState.IsValid) return LoginPage(model);
+        try
+        {
+            var user = await login.VerifyAsync(model.Email, model.Password);
+            if (user != null)
+            {
+                var identity = new ClaimsIdentity(new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, user.Id),
+                    new Claim(ClaimTypes.Name, user.Email!)
+                }, "Web");
+                await HttpContext.SignInAsync("Web", new ClaimsPrincipal(identity));
+                return RedirectToAction(nameof(Dashboard));
+            }
+            ModelState.AddModelError("", "The email or password is incorrect.");
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or TimeoutException)
+        {
+            logger.LogWarning("Login storage unavailable ({ErrorType})", ex.GetType().Name);
+            ModelState.AddModelError("", "Sign-in is temporarily unavailable. Please try again later.");
+        }
+        return LoginPage(model);
+    }
+
+    [HttpGet("/dashboard"), Authorize(AuthenticationSchemes = "Web")]
+    public IActionResult Dashboard() => View();
+
+    [HttpPost("/logout"), ValidateAntiForgeryToken, Authorize(AuthenticationSchemes = "Web")]
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync("Web");
+        return LocalRedirect("/");
     }
 
     public IActionResult Privacy()

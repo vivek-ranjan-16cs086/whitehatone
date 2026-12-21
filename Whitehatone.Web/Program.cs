@@ -4,9 +4,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
-#if SINGLE_SITE
 builder.AddWhitehatApi();
-#endif
+builder.Services.AddAuthentication().AddCookie("Web", options =>
+{
+    options.LoginPath = "/";
+    options.Cookie.Name = "Whitehatone.Session";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+    options.SlidingExpiration = false;
+});
 
 var app = builder.Build();
 
@@ -24,6 +32,8 @@ app.UseRouting();
 #if SINGLE_SITE
 app.UseWhitehatApi();
 #else
+app.UseRateLimiter();
+app.UseAuthentication();
 app.UseAuthorization();
 #endif
 
