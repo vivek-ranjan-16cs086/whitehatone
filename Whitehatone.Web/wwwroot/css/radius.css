@@ -1,0 +1,13 @@
+:root {
+    --radius: 5px;
+    --bs-border-radius: var(--radius);
+    --bs-border-radius-sm: var(--radius);
+    --bs-border-radius-lg: var(--radius);
+    --bs-border-radius-xl: var(--radius);
+    --bs-border-radius-xxl: var(--radius);
+}
+
+button, input, select, textarea, summary, nav a, article, section, dialog,
+.hero, .notice, .dropdown, .avatar, .brand svg, article > span, .online i {
+    border-radius: var(--radius);
+}

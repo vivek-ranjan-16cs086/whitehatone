@@ -48,6 +48,7 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
                     identity.AddClaim(new Claim(ClaimTypes.Role, role));
                 await HttpContext.SignInAsync("Web", new ClaimsPrincipal(identity));
                 history.Record(user.Id, "Signed in", HttpContext);
+                TempData["SignedIn"] = true;
                 return RedirectToAction(nameof(Dashboard));
             }
             ModelState.AddModelError("", "The email or password is incorrect.");
