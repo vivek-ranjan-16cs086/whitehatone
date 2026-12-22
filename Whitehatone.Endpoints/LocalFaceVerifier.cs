@@ -25,15 +25,11 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
 
     private IDataProtector Protector(string account) => keys.CreateProtector("EmployeeFace.v1", account);
 
-    public async Task<byte[]> Enroll(string account, byte[] image)
-    {
-        await Match(account, null, image);
-        return Protector(account).Protect(image);
-    }
+    public Task<byte[]> Enroll(string account, byte[] image) => Match(account, null, image);
 
     public Task Verify(string account, byte[] reference, byte[]? image) => Match(account, reference, image);
 
-    private async Task Match(string account, byte[]? reference, byte[]? image)
+    private async Task<byte[]> Match(string account, byte[]? reference, byte[]? image)
     {
         if (!Enabled) throw new AttendanceError("Local face verification requires a configured 64-bit Windows host.");
         if (image is not { Length: > 3 and <= 2097152 })
@@ -43,14 +39,35 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         try
         {
             using var live = Encode(image);
-            if (reference == null) return;
+            if (reference == null)
+            {
+                if (!live.GetArray(out float[] features) || features.Length != 128)
+                    throw new AttendanceError("Could not create the face template.");
+                var template = new byte[4 + features.Length * sizeof(float)];
+                try
+                {
+                    "SFT1"u8.CopyTo(template);
+                    Buffer.BlockCopy(features, 0, template, 4, template.Length - 4);
+                    return Protector(account).Protect(template);
+                }
+                finally
+                {
+                    Array.Clear(features);
+                    CryptographicOperations.ZeroMemory(template);
+                }
+            }
             var bytes = Protector(account).Unprotect(reference);
             try
             {
-                using var enrolled = Encode(bytes);
+                using var enrolled = bytes.Length == 516 && bytes.AsSpan().StartsWith("SFT1"u8)
+                    ? new Mat(1, 128, MatType.CV_32FC1)
+                    : Encode(bytes);
+                if (bytes.AsSpan().StartsWith("SFT1"u8))
+                    System.Runtime.InteropServices.Marshal.Copy(bytes, 4, enrolled.Data, 512);
                 var similarity = live.Dot(enrolled) / (live.Norm() * enrolled.Norm());
                 if (!double.IsFinite(similarity) || similarity < 0.50)
                     throw new AttendanceError("Face could not be verified. Retry in good light or contact HR.");
+                return Array.Empty<byte>();
             }
             finally { CryptographicOperations.ZeroMemory(bytes); }
         }
