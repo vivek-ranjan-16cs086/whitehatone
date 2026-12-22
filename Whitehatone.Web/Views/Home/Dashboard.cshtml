@@ -19,13 +19,20 @@
     }
     else
     {
-        <div class="hero"><h1>Dashboard</h1><a class="primary" href="/dashboard/activity">Activity log</a></div>
-        <a class="primary attendance-link" href="/attendance">+ Record attendance</a>
+        <div class="hero dashboard-bar">
+            <h1>Dashboard</h1>
+            <div class="dashboard-actions">
+                <a href="/dashboard/activity">Activity log</a>
+                <a class="primary" href="/attendance">+ Record attendance</a>
+            </div>
+        </div>
     }
-    <section id="activity">
+    @if (activityOnly)
+    {
+    <section id="activity" data-user="@User.Identity?.Name">
         <div class="heading"><h2>Recent Activities</h2></div>
         <div class="filters">
-            <div class="limit">Show <select id="size" aria-label="Rows per page"><option value="5">5 rows</option><option selected value="10">10 rows</option><option value="25">25 rows</option></select> entries</div>
+            <div class="limit">Show <select id="size" aria-label="Rows per page"><option value="5">5 rows</option><option selected value="10">10 rows</option>@foreach (var size in new[] { 25, 50, 100, 500, 1000, 1500 }) { <option value="@size">@size rows</option> }</select> entries</div>
             <div class="tools">
                 <button id="copy">Copy</button>
                 <button id="print">Print</button>
@@ -34,8 +41,10 @@
             </div>
             <div id="columns" popover></div>
             <select id="type" aria-label="Activity type"><option value="">All activity</option><option>Signed in</option><option>Signed out</option><option>Password changed</option></select>
-            <input type="date" aria-label="Activity date">
-            <label><input type="search" placeholder="Search recent activities…" aria-label="Search recent activities"></label>
+            <label class="range">From <input type="date" id="activity-from"></label>
+            <label class="range">To <input type="date" id="activity-to"></label>
+            <button id="clear-dates">Reset dates</button>
+            <label><input type="search" maxlength="150" placeholder="Search recent activities…" aria-label="Search recent activities"></label>
             <button id="clear" hidden>Reset</button>
         </div>
         <div class="scroll">
@@ -44,17 +53,16 @@
             <th><button>@title</button></th>
         }
         </tr></thead>
-        <tbody>
-        @foreach (var item in Model){
-            <tr><td><span>@item.Action</span><small>By @User.Identity?.Name</small></td><td>@item.Browser</td><td>@item.Platform</td><td>@item.Address</td><td><time datetime="@item.Time.ToString("O")">@item.Time.ToString("u")</time></td></tr>
-        }
-        </tbody></table>
+        <tbody></tbody></table>
         </div>
-        <p id="empty" hidden>No matching activity.</p>
+        <p id="empty" role="status">Loading activities…</p>
+        <button id="retry" hidden>Retry</button>
         <footer><span id="count" aria-live="polite"></span>
         <button id="prev" aria-label="Previous page">‹</button><button id="next" aria-label="Next page">›</button></footer>
     </section>
-    @if (!activityOnly)
+    <script src="~/js/activity.js" asp-append-version="true" defer></script>
+    }
+    else
     {
     <div class="stats">
         @foreach(var (title,count,icon) in stats){

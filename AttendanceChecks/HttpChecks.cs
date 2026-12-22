@@ -70,6 +70,33 @@ static class HttpChecks
         }
         await Post("/login", new() { ["Email"]=email, ["Password"]=password });
         var activity = await http.GetStringAsync("/dashboard/activity");
+        if (!activity.Contains("<tbody></tbody>") || !activity.Contains("/js/activity.js"))
+            throw new Exception("Expected an AJAX activity table");
+        var history = app.Services.GetRequiredService<ActivityHistory>();
+        using (var scope = app.Services.CreateScope())
+        {
+            var admin = await scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync(email);
+            var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+            for (var i = 0; i < 112; i++) history.Record(admin!.Id, $"Event {i:D3}", context);
+            history.Record("other-account", "Event 999", context);
+        }
+        const string list = "/dashboard/activity/list?";
+        const string filter = "search=Event&sort=action&direction=asc";
+        var page = await http.GetFromJsonAsync<JsonElement>(list + filter + "&draw=3&start=100&size=10");
+        if (page.GetProperty("draw").GetInt32() != 3 || page.GetProperty("recordsFiltered").GetInt32() != 112 ||
+            page.GetProperty("data").GetArrayLength() != 10 ||
+            page.GetProperty("data")[0].GetProperty("action").GetString() != "Event 100")
+            throw new Exception("Activity pagination or user isolation");
+        var past = await http.GetFromJsonAsync<JsonElement>(list + "to=2000-01-01T00:00:00Z");
+        if (past.GetProperty("recordsFiltered").GetInt32() != 0) throw new Exception("Activity dates");
+        foreach (var invalid in new[] { "size=99999", "start=-1", "sort=invalid", "from=2026-01-02&to=2026-01-01" })
+            if ((int)(await http.GetAsync(list + invalid)).StatusCode != 400) throw new Exception(invalid);
+        var csv = await http.GetStringAsync("/dashboard/activity/export?" + filter + "&columns=0");
+        if (!csv.Contains("Event 111") || csv.Contains("Event 999") || csv.Contains("Signed in") ||
+            csv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length != 113) throw new Exception("Activity export");
+        var dashboard = await http.GetStringAsync("/dashboard");
+        if (dashboard.Contains("id=\"activity\"") || !dashboard.Contains("class=\"stats\"") ||
+            !activity.Contains("id=\"activity\"")) throw new Exception("Activity table placement");
         if (!activity.Contains("<h1>Activity log</h1>") || activity.Contains("/dashboard#") ||
             activity.Contains("/attendance/manage#")) throw new Exception("Dashboard navigation");
         if (!(await http.GetStringAsync("/attendance/shifts")).Contains("id=\"shifts\""))

@@ -21,7 +21,7 @@
 <defs>
 <path id="menu" d="M3 5h18M3 12h18M3 19h18"/>
 <path id="grid" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>
-<path id="pulse" d="M2 12h5l3-9 4 18 3-9h5"/>
+<path id="activity-history" d="M3 11a9 9 0 1 1 2.5 7.3M3 5v6h6M12 7v5l3.5 2"/>
 <path id="person" d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/>
 <path id="camera" d="M2 7h5l2-3h6l2 3h5v14H2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/>
 <path id="shield" d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/>
@@ -45,7 +45,7 @@
         <details open>
             <summary>General</summary>
             <a href="/dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Dashboard</a>
-            <a href="/dashboard/activity"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pulse"/></svg>Activity log</a>
+            <a href="/dashboard/activity"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#activity-history"/></svg>Activity log</a>
         </details>
         <details open="@(Context.Request.Path.StartsWithSegments("/attendance"))">
             <summary>Operations</summary>

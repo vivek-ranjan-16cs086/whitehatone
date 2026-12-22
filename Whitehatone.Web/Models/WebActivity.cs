@@ -24,9 +24,9 @@ public sealed class ActivityHistory
         }
     }
 
-    public WebActivity[] For(string userId)
+    public WebActivity[] For(string userId, int limit = 100)
     {
         lock (recent)
-            return recent.Reverse().Where(x => x.UserId == userId).Take(100).Select(x => x.Entry).ToArray();
+            return recent.Where(x => x.UserId == userId).Reverse().Take(limit).Select(x => x.Entry).ToArray();
     }
 }

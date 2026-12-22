@@ -36,6 +36,18 @@ Passwords require 12 to 128 characters with uppercase, lowercase, number and sym
 Tokens expire after 15 minutes. Registration is disabled when the shared invite is unset.
 Remove or rotate the invitation after onboarding. Never embed it in client code.
 
+## Office location picker
+
+In Operations → Offices, enter an office name and choose Open Google Maps.
+Copy the coordinates from Google Maps and paste the pair into either field.
+Use my location fills both fields after browser permission on HTTPS or localhost.
+
+To enable the embedded picker, enable the Maps JavaScript API in Google Cloud
+and set `GoogleMaps__BrowserKey` on the web host. Use a browser key restricted
+to the Maps JavaScript API and your approved website origins. The browser
+receives this key. Restart the host and select Choose on map to load Google Maps.
+Click a point to set both coordinates and preview the attendance radius.
+
 ## Attendance v1
 
 Back up the database before deployment. Run [attendance.sql](attendance.sql) in the

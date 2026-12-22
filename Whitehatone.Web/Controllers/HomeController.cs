@@ -73,7 +73,7 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
     public IActionResult ActivityLog()
     {
         ViewData["ActivityOnly"] = true;
-        return View("Dashboard", history.For(User.FindFirstValue(ClaimTypes.NameIdentifier)!));
+        return View("Dashboard", Array.Empty<WebActivity>());
     }
 
     [HttpPost("/logout"), ValidateAntiForgeryToken, Authorize(AuthenticationSchemes = "Web")]

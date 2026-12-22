@@ -1,4 +1,5 @@
 @model Roster
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     var shiftsOnly = ViewData["ShiftsOnly"] is true;
     ViewData["Title"] = shiftsOnly ? "Shifts & policies" : "Offices";
@@ -26,13 +27,23 @@ else
 {
 <section class="hr">
     <div class="heading"><h2>Office locations</h2></div>
-    <form class="editor" asp-action="Office" method="post">
+    <form class="editor" id="office-form" asp-action="Office" method="post">
         <label>Office name<input name="Name" maxlength="100" required></label>
         <label>Latitude<input name="Latitude" type="number" min="-90" max="90" step="any" required></label>
         <label>Longitude<input name="Longitude" type="number" min="-180" max="180" step="any" required></label>
         <label>Radius (metres)<input name="RadiusMeters" type="number" min="1" max="10000" value="100" required></label>
+        <div class="office-actions">
+            <button type="button" id="pick-office" data-key="@Configuration["GoogleMaps:BrowserKey"]" hidden>Choose on map</button>
+            <button type="button" id="locate-office" hidden>Use my location</button>
+            <a id="google-office" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a>
+        </div>
+        <div class="office-location" id="office-location" hidden>
+            <div id="office-map" aria-label="Choose office location" hidden></div>
+            <div id="location-message" role="status"></div>
+        </div>
         <button class="primary">Add office</button>
     </form>
+    <script src="~/js/office-location.js" asp-append-version="true" defer></script>
     @foreach(var o in Model.Offices) {
         <p>@o.Name · @o.Latitude, @o.Longitude · @o.RadiusMeters m</p>
     }
