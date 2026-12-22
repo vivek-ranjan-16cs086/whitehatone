@@ -1,7 +1,7 @@
 @model Roster
 @{
     var shiftsOnly = ViewData["ShiftsOnly"] is true;
-    ViewData["Title"] = shiftsOnly ? "Shifts & policies" : "Employees & offices";
+    ViewData["Title"] = shiftsOnly ? "Shifts & policies" : "Offices";
 }
 <partial name="_Title" />
 @if (shiftsOnly)
@@ -36,33 +36,5 @@ else
     @foreach(var o in Model.Offices) {
         <p>@o.Name · @o.Latitude, @o.Longitude · @o.RadiusMeters m</p>
     }
-</section>
-<section class="hr">
-    <div class="heading"><h2>Employees</h2></div>
-    @if (Model.Offices.Length == 0 || Model.Shifts.Length == 0) {
-        <p>Add an office and a shift before linking a registered account.</p>
-    } else {
-        <form class="editor" asp-action="Employee" method="post">
-            <label>Registered email<input name="Email" type="email" required></label>
-            <label>Full name<input name="Name" required></label>
-            <label>Department<input name="Department" required></label>
-            <label>Designation<input name="Designation" required></label>
-            <label>Office<select name="OfficeId" required>
-            @foreach (var office in Model.Offices) { <option value="@office.Id">@office.Name</option> }
-            </select></label>
-            <label>Shift<select name="ShiftId" required>
-            @foreach (var shift in Model.Shifts) { <option value="@shift.Id">@shift.Name</option> }
-            </select></label>
-            <button class="primary">Add employee</button>
-        </form>
-    }
-    <div class="scroll"><table>
-    <thead><tr><th>Employee</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th></tr></thead>
-    <tbody>
-    @foreach (var e in Model.Employees) {
-        <tr><td>@e.Name<br>@e.Email</td><td>@e.Department</td><td>@e.Designation</td>
-        <td>@Model.Offices.Single(o => o.Id == e.OfficeId).Name</td><td>@Model.Shifts.Single(s => s.Id == e.ShiftId).Name</td></tr>
-    }
-    </tbody></table></div>
 </section>
 }

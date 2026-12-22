@@ -26,9 +26,14 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
         base.OnModelCreating(model);
         model.Entity<Office>().ToTable("hr_offices");
         model.Entity<Shift>().ToTable("hr_shifts");
+        var roles = model.Entity<JobRole>().ToTable("hr_job_roles");
+        roles.HasIndex(r => r.Name).IsUnique();
+        roles.HasData(new JobRole { Id = 1, Name = "HR" }, new JobRole { Id = 2, Name = "Sales" },
+            new JobRole { Id = 3, Name = "Developer" });
         var staff = model.Entity<Employee>().ToTable("hr_employees");
         staff.Property(e => e.UserId).HasMaxLength(255);
         staff.HasIndex(e => e.UserId).IsUnique();
+        staff.HasOne<JobRole>().WithMany().HasForeignKey(e => e.JobRoleId).OnDelete(DeleteBehavior.Restrict);
         staff.HasOne<Office>().WithMany().HasForeignKey(e => e.OfficeId).OnDelete(DeleteBehavior.Restrict);
         staff.HasOne<Shift>().WithMany().HasForeignKey(e => e.ShiftId).OnDelete(DeleteBehavior.Restrict);
         var logs = model.Entity<Punch>().ToTable("hr_punches");

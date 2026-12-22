@@ -52,7 +52,9 @@
             <a href="/attendance"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg><span class="short-label">Attendance</span><span class="full-label">My attendance</span></a>
             @if (User.IsInRole("SuperAdmin") || User.IsInRole("HR"))
             {
-                <a href="/attendance/manage"><svg viewBox="0 0 24 24"><use href="#team"/></svg><span class="short-label">Employees</span><span class="full-label">Employees &amp; offices</span></a>
+                <a href="/attendance/employees"><svg viewBox="0 0 24 24"><use href="#team"/></svg><span class="short-label">Employees</span><span class="full-label">Employees</span></a>
+                <a href="/attendance/roles"><svg viewBox="0 0 24 24"><use href="#shield"/></svg>Job roles</a>
+                <a href="/attendance/manage"><svg viewBox="0 0 24 24"><use href="#grid"/></svg>Offices</a>
                 <a href="/attendance/shifts"><svg viewBox="0 0 24 24"><use href="#clock"/></svg><span class="short-label">Shifts</span><span class="full-label">Shifts &amp; policies</span></a>
                 <a href="/attendance/reports"><svg viewBox="0 0 24 24"><use href="#report"/></svg><span class="short-label">Reports</span><span class="full-label">Attendance reports</span></a>
             }

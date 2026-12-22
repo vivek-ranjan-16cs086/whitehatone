@@ -14,11 +14,18 @@ public sealed record Shift(string Name, TimeOnly Start, int GraceMinutes, int Ha
     public int Id { get; init; }
 }
 
+public sealed class JobRole
+{
+    public int Id { get; set; }
+    [MaxLength(100)] public required string Name { get; set; }
+}
+
 public sealed record Employee(string Email, string Name, string Department, string Designation,
     int OfficeId, int ShiftId)
 {
     public int Id { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public string UserId { get; init; } = "";
+    public int? JobRoleId { get; init; }
     [ConcurrencyCheck, System.Text.Json.Serialization.JsonIgnore] public int Revision { get; set; }
 }
 
@@ -70,18 +77,53 @@ public sealed class Attendance(Accounts db, TimeProvider clock)
         await Save();
     }
 
-    public async Task AddEmployee(Employee employee)
+    public Task<JobRole[]> JobRoles() => db.Set<JobRole>().OrderBy(r => r.Name).ToArrayAsync();
+
+    public async Task SaveRole(int? id, string name)
+    {
+        Require(Text(name), "Enter a role name of up to 100 characters.");
+        name = name.Trim();
+        var roles = await JobRoles();
+        Require(!roles.Any(r => r.Id != id && string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)),
+            "This job role already exists.");
+        if (id == null) db.Add(new JobRole { Name = name });
+        else
+        {
+            var role = roles.SingleOrDefault(r => r.Id == id) ?? throw new AttendanceError("Role not found.");
+            role.Name = name;
+        }
+        await Save();
+    }
+
+    public Task AddEmployee(Employee employee) => SaveEmployee(null, employee);
+
+    public async Task SaveEmployee(int? id, Employee employee)
     {
         Require(Text(employee.Name) && Text(employee.Department) && Text(employee.Designation)
             && new EmailAddressAttribute().IsValid(employee.Email) && !string.IsNullOrWhiteSpace(employee.Email),
             "Enter the employee's account email, name, department and designation.");
-        var email = employee.Email.Trim().ToUpperInvariant();
-        var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == email);
-        if (user == null) throw new AttendanceError("Register this account first.");
         Require(await db.Set<Office>().AnyAsync(o => o.Id == employee.OfficeId)
             && await db.Set<Shift>().AnyAsync(s => s.Id == employee.ShiftId), "Select an office and shift.");
-        Require(!await db.Set<Employee>().AnyAsync(e => e.UserId == user.Id), "Employee already registered.");
-        db.Add(employee with { Id = 0, UserId = user.Id, Revision = 0 });
+        Require(employee.JobRoleId == null || await db.Set<JobRole>().AnyAsync(r => r.Id == employee.JobRoleId),
+            "Choose an existing job role.");
+        var values = employee with { Name = employee.Name.Trim(), Department = employee.Department.Trim(),
+            Designation = employee.Designation.Trim() };
+        if (id == null)
+        {
+            var email = employee.Email.Trim().ToUpperInvariant();
+            var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == email);
+            if (user == null) throw new AttendanceError("Register this account first.");
+            Require(!await db.Set<Employee>().AnyAsync(e => e.UserId == user.Id), "Employee already registered.");
+            db.Add(values with { Id = 0, Email = user.Email ?? employee.Email.Trim(), UserId = user.Id, Revision = 0 });
+        }
+        else
+        {
+            var current = await db.Set<Employee>().FindAsync(id.Value) ?? throw new AttendanceError("Employee not found.");
+            Require(current.Email == employee.Email, "The linked account cannot be changed.");
+            Require(current.Revision == employee.Revision, "Employee changed. Reload the page and try again.");
+            db.Entry(current).CurrentValues.SetValues(values with { Id = current.Id, UserId = current.UserId,
+                Revision = current.Revision + 1 });
+        }
         await Save();
     }
 
@@ -120,7 +162,11 @@ public sealed class Attendance(Accounts db, TimeProvider clock)
         var now = clock.GetUtcNow();
         foreach (var e in staff)
         for (var day = from; day <= to; day = day.AddDays(1))
-            result.Add(Calculate(e.Id, day, shifts[e.ShiftId], logs[(e.Id, day)].ToArray(), now));
+        {
+            var punches = logs[(e.Id, day)].ToArray();
+            var shiftId = punches.FirstOrDefault()?.ShiftId ?? e.ShiftId;
+            result.Add(Calculate(e.Id, day, shifts[shiftId], punches, now));
+        }
         return result.ToArray();
     }
 

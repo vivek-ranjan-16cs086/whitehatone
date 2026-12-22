@@ -30,7 +30,8 @@ document.addEventListener("keydown", event => {
 });
 const currentPath = location.pathname.replace(/\/$/, "").toLowerCase();
 document.querySelectorAll("nav a").forEach(link => {
-    if (link.pathname === currentPath) {
+    if (link.pathname === currentPath || currentPath.startsWith(link.pathname + "/") &&
+        ["/attendance/employees", "/attendance/roles"].includes(link.pathname)) {
         link.classList.add("selected");
         link.setAttribute("aria-current", "page");
     }

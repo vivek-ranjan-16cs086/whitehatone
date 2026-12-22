@@ -210,3 +210,16 @@ summary span:nth-child(2){max-width:18vw;white-space:nowrap;overflow:hidden;text
 .validation-summary-valid{display:none}
 .validation-summary-errors ul{margin:0;padding-left:16px}
 #preview .avatar,#preview canvas{width:116px;height:116px;border-radius:50%;background:#ebf2ff}
+.staff .heading { justify-content: space-between; }
+.staff a:not(.primary) { color: var(--blue); font-weight: 600; }
+.staff a:not(.primary):hover { text-decoration: underline; }
+.staff p { margin: 16px 18px; color: var(--muted); }
+.staff small { font-size: 12px; color: var(--muted); }
+.staff .editor { max-width: 800px; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.staff .editor :is(input,select) { width: 100%; height: 36px; }
+.staff input[readonly] { background: #f5f6f9; }
+.staff-actions,.staff .validation-summary-errors { grid-column: 1/-1; }
+.staff-actions { display: flex; gap: 20px; align-items: center; }
+@media (max-width: 660px) {
+    .staff .editor { grid-template-columns: minmax(0,1fr); }
+}

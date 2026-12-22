@@ -1,0 +1,36 @@
+@model Roster
+@{
+    ViewData["Title"] = "Employees";
+    var roles = ((JobRole[])ViewBag.JobRoles).ToDictionary(r => r.Id, r => r.Name);
+    var offices = Model.Offices.ToDictionary(o => o.Id, o => o.Name);
+    var shifts = Model.Shifts.ToDictionary(s => s.Id, s => s.Name);
+}
+<partial name="~/Views/Attendance/_Title.cshtml" />
+<section class="hr staff">
+    <div class="heading">
+        <h2>Employee directory (@Model.Employees.Length)</h2>
+        <a class="primary" asp-action="AddEmployee">+ Add employee</a>
+    </div>
+    @if (Model.Employees.Length == 0)
+    {
+        <p>No employees yet. Add an employee using their registered email address.</p>
+    }
+    else
+    {
+        <div class="scroll"><table>
+            <thead><tr><th>Employee</th><th>Job role</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th><th>Actions</th></tr></thead>
+            <tbody>
+            @foreach (var e in Model.Employees)
+            {
+                <tr>
+                    <td><strong>@e.Name</strong><br><small>@e.Email</small></td>
+                    <td>@roles.GetValueOrDefault(e.JobRoleId ?? 0, "Unassigned")</td>
+                    <td>@e.Department</td><td>@e.Designation</td>
+                    <td>@offices[e.OfficeId]</td><td>@shifts[e.ShiftId]</td>
+                    <td><a asp-action="EditEmployee" asp-route-id="@e.Id" aria-label="Edit @e.Name">Edit</a></td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</section>

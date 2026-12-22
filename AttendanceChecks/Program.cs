@@ -2,13 +2,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
 
-using var mysql = new Accounts(new DbContextOptionsBuilder<Accounts>()
-    .UseMySQL("Server=localhost;Database=test").Options);
-var sql = mysql.Database.GenerateCreateScript();
 if (args.Contains("--schema"))
 {
-    foreach (var statement in sql.Split(';').Where(s => s.Contains("hr_")))
-        Console.WriteLine(statement.Trim() + ";");
+    Console.Write(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "attendance.sql")));
     return;
 }
 
@@ -28,6 +24,12 @@ async Task Reject(Func<Task> call)
     throw new Exception("Expected rejection");
 }
 async Task<DayReport> Punch(bool enter) => await service.Record("one",new(enter,20,80,Guid.NewGuid()));
+var original = (await service.Directory()).Employees.Single();
+await Reject(() => service.SaveEmployee(original.Id, original with { Email = "two@example.org" }));
+await Reject(() => service.SaveEmployee(original.Id, original with { JobRoleId = 987 }));
+await Reject(() => service.SaveEmployee(original.Id, original with { Revision = -1 }));
+await service.SaveRole(null, "Support");
+await Reject(() => service.SaveRole(null, " support "));
 await Reject(() => service.Profile("two"));
 await Reject(() => Punch(false));
 await Reject(() => service.Record("one",new(true,21,80,Guid.NewGuid())));

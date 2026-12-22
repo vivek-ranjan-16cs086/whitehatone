@@ -38,16 +38,18 @@ Remove or rotate the invitation after onboarding. Never embed it in client code.
 
 ## Attendance v1
 
-Use one company per database. For an existing Identity database, back it up and
-apply [attendance.sql](attendance.sql) once before deploying the new hosts.
-The script creates four new tables. Skip it when a fresh development database
-was initialized by registration with this version. The app does not automatically
-upgrade existing databases.
+Back up the database before deployment. Run [attendance.sql](attendance.sql) in the
+application's Identity database for both first-time attendance setup and upgrades.
+It preserves existing employees and job roles. Employees upgraded from the original
+schema have no role assigned until you choose one. New development databases
+initialized by registration already include these tables.
 
 1. Assign the existing Identity role `HR` or `SuperAdmin` to a trusted administrator
    through your Identity provisioning process. Sign in again after a role change.
-2. Open `/attendance/manage`. Add an office with GPS coordinates and radius,
-   create a shift and link an existing registered email to both.
+2. Under Operations, create an office and shift. Open Employees and choose Add employee.
+   Use a registered email address. Edit an employee from the directory to change their
+   name, job role, department, designation, office or shift. The linked account stays fixed.
+   Use Job roles to add or rename roles. These labels do not grant Identity permissions.
 3. Employees can use `/attendance` with browser location permission over HTTPS
    or localhost. HR can filter `/attendance/reports` by employee and an inclusive
    date range of up to 31 days. No punches does not establish absence.

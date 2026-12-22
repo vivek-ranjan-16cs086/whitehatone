@@ -48,6 +48,7 @@ static class HttpChecks
         const string email = "test@example.org", password = "ExampleOnly!230";
         using (var scope = app.Services.CreateScope())
         {
+            await scope.ServiceProvider.GetRequiredService<Accounts>().Database.EnsureCreatedAsync();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
             await roles.CreateAsync(new("HR"));
@@ -75,7 +76,26 @@ static class HttpChecks
             throw new Exception("Shift navigation");
         await Post("/attendance/office", new() { ["Name"]="HQ", ["Latitude"]="20", ["Longitude"]="80", ["RadiusMeters"]="100" });
         await Post("/attendance/shift", new() { ["Name"]="Day", ["Start"]="10:30", ["GraceMinutes"]="10", ["HalfDayMinutes"]="240", ["FullDayMinutes"]="480", ["MultiplePunches"]="true" });
-        await Post("/attendance/employee", new() { ["Email"]="employee@example.org", ["Name"]="Tester", ["Department"]="IT", ["Designation"]="Dev", ["OfficeId"]="1", ["ShiftId"]="1" });
+        const string directory = "/attendance/employees", rolesPath = "/attendance/roles";
+        var defaults = await http.GetStringAsync(rolesPath);
+        if (!defaults.Contains("Developer") || !defaults.Contains("Sales") || !defaults.Contains("HR"))
+            throw new Exception("Initial roles");
+        await http.GetStringAsync(rolesPath + "/add");
+        await Post(rolesPath + "/add", new() { ["Name"] = "Operations" });
+        await http.GetStringAsync(rolesPath + "/4/edit");
+        if (!(await http.GetStringAsync(directory + "/add")).Contains("Operations")) throw new Exception("Role choices");
+        var input = new Dictionary<string,string> { ["Email"]="employee@example.org", ["Name"]="Tester",
+            ["Department"]="IT", ["Designation"]="Dev", ["OfficeId"]="1", ["ShiftId"]="1", ["JobRoleId"]="3" };
+        await Post(directory + "/add", input);
+        if (!(await http.GetStringAsync(directory + "/1/edit")).Contains("Tester")) throw new Exception("Edit form");
+        input["Name"] = "Updated employee";
+        input["JobRoleId"] = "4";
+        input["Revision"] = "0";
+        await Post(directory + "/1/edit", input);
+        await Post(rolesPath + "/4/edit", new() { ["Name"] = "Customer support" });
+        var listing = await http.GetStringAsync(directory);
+        if (!listing.Contains("Updated employee") || !listing.Contains("Customer support"))
+            throw new Exception("Employee and role edits");
         await http.GetStringAsync("/attendance/reports");
         await Post("/attendance/employee", new() { ["Email"]=email, ["Name"]="HR", ["Department"]="HR", ["Designation"]="Admin", ["OfficeId"]="1", ["ShiftId"]="1" });
         if (!(await http.GetStringAsync("/attendance")).Contains("Check in")) throw new Exception("Attendance page");

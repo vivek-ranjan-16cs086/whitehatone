@@ -1,0 +1,101 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Whitehatone.Endpoints;
+
+namespace Whitehatone.Web.Controllers;
+
+[Authorize(AuthenticationSchemes = "Web", Roles = "SuperAdmin,HR")]
+[AutoValidateAntiforgeryToken]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[Route("attendance")]
+public class StaffController(Attendance service) : Controller
+{
+    [HttpGet("employees")]
+    public async Task<IActionResult> Employees()
+    {
+        ViewBag.JobRoles = await service.JobRoles();
+        return View(await service.Directory());
+    }
+
+    [HttpGet("employees/add")]
+    public Task<IActionResult> AddEmployee() => Editor(new Employee("", "", "", "", 0, 0));
+
+    [HttpGet("employees/{id:int}/edit")]
+    public async Task<IActionResult> EditEmployee(int id)
+    {
+        var roster = await service.Directory();
+        var employee = roster.Employees.SingleOrDefault(e => e.Id == id);
+        return employee == null ? NotFound() : await Editor(employee, roster);
+    }
+
+    private async Task<IActionResult> Editor(Employee employee, Roster? roster = null)
+    {
+        roster ??= await service.Directory();
+        ViewBag.Offices = roster.Offices;
+        ViewBag.Shifts = roster.Shifts;
+        ViewBag.JobRoles = await service.JobRoles();
+        return View("EmployeeForm", employee);
+    }
+
+    [HttpPost("employees/add")]
+    public Task<IActionResult> CreateEmployee([FromForm] Employee input) => SaveEmployee(null, input);
+
+    [HttpPost("employees/{id:int}/edit")]
+    public Task<IActionResult> UpdateEmployee([FromRoute] int id, [FromForm] Employee input) => SaveEmployee(id, input);
+
+    private async Task<IActionResult> SaveEmployee(int? id, Employee input)
+    {
+        if (id is <= 0) return NotFound();
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                await service.SaveEmployee(id, input);
+                TempData["Saved"] = id == null ? "Employee added." : "Employee updated.";
+                return RedirectToAction(nameof(Employees));
+            }
+            catch (AttendanceError ex) { ModelState.AddModelError("", ex.Message); }
+        }
+        return await Editor(input with { Id = id ?? 0 });
+    }
+
+    [HttpGet("roles")]
+    public async Task<IActionResult> Roles()
+    {
+        ViewBag.Counts = (await service.Directory()).Employees.Where(e => e.JobRoleId != null)
+            .GroupBy(e => e.JobRoleId!.Value).ToDictionary(g => g.Key, g => g.Count());
+        return View(await service.JobRoles());
+    }
+
+    [HttpGet("roles/add")]
+    public IActionResult AddRole() => View("RoleForm", new JobRole { Name = "" });
+
+    [HttpGet("roles/{id:int}/edit")]
+    public async Task<IActionResult> EditRole(int id)
+    {
+        var role = (await service.JobRoles()).SingleOrDefault(r => r.Id == id);
+        return role == null ? NotFound() : View("RoleForm", role);
+    }
+
+    [HttpPost("roles/add")]
+    public Task<IActionResult> CreateRole([FromForm] string name) => SaveRole(null, name);
+
+    [HttpPost("roles/{id:int}/edit")]
+    public Task<IActionResult> UpdateRole([FromRoute] int id, [FromForm] string name) => SaveRole(id, name);
+
+    private async Task<IActionResult> SaveRole(int? id, string name)
+    {
+        if (id is <= 0) return NotFound();
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                await service.SaveRole(id, name);
+                TempData["Saved"] = id == null ? "Role added." : "Role updated.";
+                return RedirectToAction(nameof(Roles));
+            }
+            catch (AttendanceError ex) { ModelState.AddModelError("", ex.Message); }
+        }
+        return View("RoleForm", new JobRole { Id = id ?? 0, Name = name ?? "" });
+    }
+}

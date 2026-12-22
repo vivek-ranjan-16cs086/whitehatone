@@ -1,0 +1,42 @@
+@model Employee
+@{
+    bool editing = Model.Id > 0;
+    ViewData["Title"] = editing ? "Edit employee" : "Add employee";
+    Office[] offices = ViewBag.Offices;
+    Shift[] shifts = ViewBag.Shifts;
+    JobRole[] roles = ViewBag.JobRoles;
+}
+<partial name="~/Views/Attendance/_Title.cshtml" />
+<section class="staff">
+    <div class="heading"><h2>Employee details</h2><a asp-action="Employees">All employees</a></div>
+    @if (offices.Length == 0 || shifts.Length == 0)
+    {
+        <div class="heading">Before adding employees, set up
+            <a href="/attendance/manage">Offices</a> and <a href="/attendance/shifts">Shifts</a>.
+        </div>
+    }
+    else
+    {
+        <form class="editor" method="post" asp-antiforgery="true">
+            <div asp-validation-summary="All" role="alert"></div>
+            <input type="hidden" asp-for="Revision">
+            <label>Full name<input asp-for="Name" maxlength="100" required></label>
+            <label>Registered email<input asp-for="Email" type="email" readonly="@editing" maxlength="254" required></label>
+            <label>Department<input asp-for="Department" maxlength="100" required></label>
+            <label>Designation<input asp-for="Designation" maxlength="100" required></label>
+            <label>Job role<select asp-for="JobRoleId" asp-items="@(new SelectList(roles, "Id", "Name"))">
+                <option value="">Unassigned</option>
+            </select></label>
+            <label>Office<select asp-for="OfficeId" asp-items="@(new SelectList(offices, "Id", "Name"))" required>
+                <option value="">Select office</option>
+            </select></label>
+            <label>Shift<select asp-for="ShiftId" asp-items="@(new SelectList(shifts, "Id", "Name"))" required>
+                <option value="">Select shift</option>
+            </select></label>
+            <div class="staff-actions">
+                <button class="primary">@(editing ? "Save changes" : "Add employee")</button>
+                <a asp-action="Employees">Cancel</a>
+            </div>
+        </form>
+    }
+</section>

@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../attendance.sql" Link="attendance.sql" CopyToOutputDirectory="PreserveNewest" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../Whitehatone.Web/Whitehatone.Web.csproj"/>
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16"/>
