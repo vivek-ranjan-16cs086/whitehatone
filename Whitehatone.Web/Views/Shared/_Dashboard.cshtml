@@ -42,7 +42,7 @@
 <aside id="rail">
     <div class="identity"><span class="avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span><div>@(account.Name ?? role)<div class="online"><i></i>Online</div></div></div>
     <nav>
-        <details open="@(Context.Request.Path.StartsWithSegments("/dashboard"))">
+        <details open>
             <summary>General</summary>
             <a href="/dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Dashboard</a>
             <a href="/dashboard/activity"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pulse"/></svg>Activity log</a>

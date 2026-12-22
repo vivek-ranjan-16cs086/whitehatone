@@ -18,10 +18,8 @@
         <div asp-validation-summary="ModelOnly" role="alert"></div>
         <input asp-for="Email" aria-label="Email address" aria-describedby="email-error" autocomplete="username" placeholder="Your email address" required disabled="@(!available)">
         <span id="email-error" asp-validation-for="Email" aria-live="polite"></span>
-        <div id="password-step">
-            <input asp-for="Password" aria-label="Password" aria-describedby="password-error" autocomplete="current-password" placeholder="Your password" required disabled="@(!available)">
-            <span id="password-error" asp-validation-for="Password"></span>
-        </div>
+        <input asp-for="Password" aria-label="Password" aria-describedby="password-error" autocomplete="current-password" placeholder="Your password" required disabled="@(!available)">
+        <span id="password-error" asp-validation-for="Password"></span>
         <button type="submit" disabled="@(!available)">Sign in</button>
         <details>
             <summary>Forgot password?</summary>
@@ -32,7 +30,3 @@
 <footer><a href="@Url.Action("Privacy", "Home")">Privacy Policy</a>
     <div>Whitehatone &middot; All rights reserved &copy; @DateTime.UtcNow.Year</div>
 </footer>
-@if (available && ViewData.ModelState.IsValid)
-{
-    <script src="~/js/login.js" asp-append-version="true" defer></script>
-}
