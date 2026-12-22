@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
 
 namespace Whitehatone.Web.Controllers;
@@ -8,7 +10,7 @@ namespace Whitehatone.Web.Controllers;
 [AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("attendance")]
-public class StaffController(Attendance service) : Controller
+public class StaffController(Attendance service, Accounts accounts, UserManager<IdentityUser> users) : Controller
 {
     [HttpGet("employees")]
     public async Task<IActionResult> Employees()
@@ -44,14 +46,16 @@ public class StaffController(Attendance service) : Controller
     }
 
     [HttpPost("employees/add")]
-    public Task<IActionResult> CreateEmployee([FromForm] Employee input, [FromForm] EmployeeInput profile, IFormFile? photo)
-        => SaveEmployee(null, input, profile, photo);
+    public Task<IActionResult> CreateEmployee([FromForm] Employee input, [FromForm] EmployeeInput profile, IFormFile? photo,
+        [FromForm] string? initialPassword)
+        => SaveEmployee(null, input, profile, photo, initialPassword);
 
     [HttpPost("employees/{id:int}/edit")]
     public Task<IActionResult> UpdateEmployee([FromRoute] int id, [FromForm] Employee input, [FromForm] EmployeeInput profile, IFormFile? photo)
         => SaveEmployee(id, input, profile, photo);
 
-    private async Task<IActionResult> SaveEmployee(int? id, Employee input, EmployeeInput profile, IFormFile? photo)
+    private async Task<IActionResult> SaveEmployee(int? id, Employee input, EmployeeInput profile, IFormFile? photo,
+        string? initialPassword = null)
     {
         if (id is <= 0) return NotFound();
         if (ModelState.IsValid)
@@ -61,8 +65,25 @@ public class StaffController(Attendance service) : Controller
                 if (photo?.Length > 2097152) throw new AttendanceError("Choose a photo up to 2 MB.");
                 using var buffer = new MemoryStream();
                 if (photo != null) await photo.CopyToAsync(buffer);
+                await using var transaction = await accounts.Database.BeginTransactionAsync();
+                if (id == null && User.IsInRole("SuperAdmin"))
+                {
+                    var email = input.Email.Trim();
+                    var account = await users.FindByEmailAsync(email);
+                    if (account == null)
+                    {
+                        if (string.IsNullOrWhiteSpace(initialPassword))
+                            throw new AttendanceError("Enter an initial password for the new employee login.");
+                        var result = await users.CreateAsync(new IdentityUser { Email = email, UserName = email }, initialPassword);
+                        if (!result.Succeeded)
+                            throw new AttendanceError(string.Join(" ", result.Errors.Select(e => e.Description)));
+                    }
+                    else if (!string.IsNullOrEmpty(initialPassword))
+                        throw new AttendanceError("This account already exists. Leave the initial password blank to link it.");
+                }
                 await service.SaveEmployee(id, input, profile, photo == null ? null : buffer.ToArray(),
                     User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value);
+                await transaction.CommitAsync();
                 TempData["Saved"] = id == null ? "Employee added." : "Employee updated.";
                 return RedirectToAction(nameof(Employees));
             }

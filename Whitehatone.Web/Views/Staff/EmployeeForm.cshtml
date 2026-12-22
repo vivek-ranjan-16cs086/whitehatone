@@ -26,7 +26,13 @@
             <h2>Personal details</h2>
             <label>Employee code<input name="Code" value="@(submitted == null ? details.Code : submitted.Code)" maxlength="40"></label>
             <label>Full name<input asp-for="Name" maxlength="100" required></label>
-            <label>Registered email<input asp-for="Email" type="email" readonly="@editing" maxlength="254" required></label>
+            <label>Login email<input asp-for="Email" type="email" readonly="@editing" maxlength="254" required></label>
+            @if (!editing && User.IsInRole("SuperAdmin"))
+            {
+                <label>Initial password for a new login<input name="initialPassword" type="password" autocomplete="new-password">
+                    <small>Leave blank when linking an existing account.</small>
+                </label>
+            }
             <label>Mobile number<input name="Mobile" type="tel" maxlength="32" value="@(submitted == null ? details.Mobile : submitted.Mobile)"></label>
             <label>Birth date<input type="date" name="BirthDate" value="@((submitted == null ? details.BirthDate : submitted.BirthDate)?.ToString("yyyy-MM-dd"))"></label>
             <label>Address<input name="Address" maxlength="300" value="@(submitted == null ? details.Address : submitted.Address)"></label>
