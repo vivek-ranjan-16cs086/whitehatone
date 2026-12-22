@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 
 namespace Whitehatone.Endpoints;
 
@@ -41,7 +42,7 @@ public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift,
 public sealed record Roster(Employee[] Employees, Office[] Offices, Shift[] Shifts);
 public sealed class AttendanceError(string message) : Exception(message);
 
-public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null)
+public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null, IHostEnvironment? environment = null)
 {
     public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Offset).DateTime);
     private static readonly TimeSpan Offset = TimeSpan.FromMinutes(330);
@@ -117,7 +118,8 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
 
     public Task AddEmployee(Employee employee) => SaveEmployee(null, employee);
 
-    public bool FaceEnabled => verifier?.Enabled == true;
+    public bool FaceEnabled => environment?.IsDevelopment() == true && verifier is LocalFaceVerifier { Enabled: true }
+        && Environment.GetEnvironmentVariable("WHITEHAT_FACE_DEMO") == "1";
     public Task<EmployeeDetails?> Details(int id) => db.Set<EmployeeDetails>().AsNoTracking()
         .SingleOrDefaultAsync(d => d.EmployeeId == id);
 
@@ -167,7 +169,10 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             {
                 Require(!profile.RemoveFace && profile.Consent && !string.IsNullOrEmpty(actor),
                     "Confirm employee consent and clear the removal option before enrolling.");
-                throw new AttendanceError("Still-image enrollment is disabled. Live enrollment is required.");
+                if (!FaceEnabled) throw new AttendanceError("Live enrollment is required.");
+                details.ProtectedFace = await verifier!.Enroll(saved.UserId, photo);
+                details.EnrolledUtc = clock.GetUtcNow().UtcDateTime;
+                details.EnrolledBy = actor;
             }
             else if (profile.RemoveFace)
             {
@@ -271,13 +276,12 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         var face = await db.Set<EmployeeDetails>().Where(d => d.EmployeeId == e.Id)
             .Select(d => d.ProtectedFace).SingleOrDefaultAsync();
         if (face == null) throw new AttendanceError("Complete live face enrollment before recording attendance.");
-        await RequireLiveAttendance(userId, face, input);
+        if (!FaceEnabled) throw new AttendanceError("Attendance requires live identity verification.");
+        await verifier!.Verify(userId, face, input.FaceImage);
         e.Revision++;
         db.Add(new Punch(e.Id, day, input.CheckIn, now, (int)Math.Round(distance), input.RequestId, office.Id, shift.Id));
         await Save();
         return (await Reports(day, day, e.Id)).Single();
     }
 
-    private static Task RequireLiveAttendance(string userId, byte[] face, PunchRequest input) =>
-        throw new AttendanceError("Attendance requires live identity verification. Still images are unsupported.");
 }
