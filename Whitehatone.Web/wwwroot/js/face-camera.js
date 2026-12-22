@@ -2,7 +2,6 @@
     const video = document.getElementById("camera-feed");
     const canvas = document.getElementById("face-preview");
     const start = document.getElementById("start-camera");
-    const capture = document.getElementById("take-photo");
     const cancel = document.getElementById("cancel-camera");
     const status = document.getElementById("camera-status");
     const file = document.querySelector(".employee-form input[name=photo]");
@@ -12,7 +11,7 @@
         generation++;
         video.srcObject?.getTracks().forEach(track => track.stop());
         video.srcObject = null;
-        video.hidden = capture.hidden = true;
+        video.hidden = true;
         start.hidden = start.disabled = false;
     }
     function reset() {
@@ -47,16 +46,27 @@
             await video.play();
             if (token !== generation) return;
             start.hidden = true;
-            capture.hidden = false;
-            status.textContent = "Center your face in the preview.";
+            const prompts = [
+                "Face forward. Center your whole face in the preview.",
+                "Slowly turn your head to your left.",
+                "Now slowly turn your head to your right.",
+                "Face forward again and move a little closer. Keep your chin and forehead in view.",
+                "Look directly into the camera and hold still for your registration photo."
+            ];
+            for (const [index, prompt] of prompts.entries()) {
+                status.textContent = `Step ${index + 1} of ${prompts.length}. ${prompt}`;
+                await new Promise(resolve => setTimeout(resolve, 3000));
+                if (token !== generation) return;
+            }
+            capturePhoto();
         } catch {
             if (token !== generation) return;
             reset();
             status.textContent = "Allow camera access over HTTPS or contact HR.";
         }
     };
-    capture.onclick = () => {
-        if (!video.videoWidth) return;
+    function capturePhoto() {
+        if (!video.videoWidth || video.readyState < 2) throw new Error("Camera frame unavailable");
         const scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
         canvas.width = Math.round(video.videoWidth * scale);
         canvas.height = Math.round(video.videoHeight * scale);
@@ -79,5 +89,5 @@
         start.textContent = "Retake photo";
         cancel.textContent = "Discard";
         status.textContent = file || target.form.id === "self-enrollment" ? "Photo ready. Confirm consent and save to enroll." : "Photo ready. Submit attendance below.";
-    };
+    }
 })();

@@ -40,7 +40,8 @@ public sealed record DayReport(int EmployeeId, DateOnly Day, int WorkedMinutes, 
     string Status, Punch[] Punches);
 public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift, DayReport Today, bool FaceRequired = false);
 public sealed record Roster(Employee[] Employees, Office[] Offices, Shift[] Shifts);
-public sealed class AttendanceError(string message) : Exception(message);
+public class AttendanceError(string message) : Exception(message);
+public sealed class FaceMismatchError() : AttendanceError("Your face did not match the enrolled photo. Look directly at the camera and retry. If this persists, ask HR to check your enrollment.");
 public sealed class PunchChecks
 {
     public bool? Location { get; internal set; }
@@ -308,7 +309,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         if (face == null) throw new AttendanceError("Complete live face enrollment before recording attendance.");
         if (!FaceEnabled) throw new AttendanceError("Attendance requires live identity verification.");
         try { await verifier!.Verify(userId, face, input.FaceImage); }
-        catch (AttendanceError) { if (checks != null) checks.Face = false; throw; }
+        catch (FaceMismatchError) { if (checks != null) checks.Face = false; throw; }
         if (checks != null) checks.Face = true;
         e.Revision++;
         db.Add(new Punch(e.Id, day, input.CheckIn, now, (int)Math.Round(distance), input.RequestId, office.Id, shift.Id));

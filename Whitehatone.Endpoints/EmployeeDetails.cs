@@ -92,7 +92,9 @@ public sealed class FaceVerifier(IConfiguration config, IDataProtectionProvider 
                 SourceImage = Photo(Protector(account).Unprotect(reference)), TargetImage = Photo(bytes),
                 SimilarityThreshold = 99f
             }, token);
-            if (result.FaceMatches?.Count != 1 || result.UnmatchedFaces?.Count > 0)
-                throw new AttendanceError("Face could not be verified. Retry alone in good lighting or contact HR.");
+            if ((result.FaceMatches?.Count ?? 0) + (result.UnmatchedFaces?.Count ?? 0) > 1)
+                throw new AttendanceError("Multiple faces detected. Only your face should be in the preview.");
+            if (result.UnmatchedFaces?.Count == 1) throw new FaceMismatchError();
+            if (result.FaceMatches?.Count != 1) throw new AttendanceError("No comparable face detected. Face the camera in even lighting.");
         });
 }

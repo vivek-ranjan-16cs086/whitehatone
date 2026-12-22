@@ -78,8 +78,9 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
                 if (bytes.AsSpan().StartsWith("SFT1"u8))
                     System.Runtime.InteropServices.Marshal.Copy(bytes, 4, enrolled.Data, 512);
                 var similarity = live.Dot(enrolled) / (live.Norm() * enrolled.Norm());
-                if (!double.IsFinite(similarity) || similarity < 0.50)
-                    throw new AttendanceError("Face could not be verified. Retry in good light or contact HR.");
+                if (!double.IsFinite(similarity))
+                    throw new AttendanceError("Could not compare the face images. Retry in even lighting.");
+                if (similarity < 0.50) throw new FaceMismatchError();
                 return Array.Empty<byte>();
             }
             finally { CryptographicOperations.ZeroMemory(bytes); }
@@ -111,8 +112,9 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         Cv2.CopyMakeBorder(scaled, padded, 0, 640 - scaled.Rows, 0, 640 - scaled.Cols, BorderTypes.Constant);
         using var faces = new Mat();
         detector.Detect(padded, faces);
-        if (faces.Rows != 1 || faces.At<float>(0, 2) < 65)
-            throw new AttendanceError("Center one face in the frame and move closer in good lighting.");
+        if (faces.Rows < 1) throw new AttendanceError("No face detected. Center your face in the preview with light in front of you.");
+        if (faces.Rows > 1) throw new AttendanceError("Multiple faces detected. Only your face should be in the preview.");
+        if (faces.At<float>(0, 2) < 65) throw new AttendanceError("Your face is too far from the camera. Move closer and retry.");
 
         // YuNet landmarks in SFace order: eyes, nose and mouth corners.
         var landmarks = new Point2f[5];

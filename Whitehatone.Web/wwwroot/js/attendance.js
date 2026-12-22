@@ -20,7 +20,10 @@
             video.srcObject = stream;
             video.hidden = false;
             await video.play();
-            await new Promise(resolve => setTimeout(resolve, 800));
+            for (let seconds = 3; seconds > 0; seconds--) {
+                message.textContent = "Center your face and look at the camera. Capturing in " + seconds + "…";
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
             if (!video.videoWidth || video.readyState < 2) throw new Error();
             const scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
             const canvas = document.createElement("canvas");
