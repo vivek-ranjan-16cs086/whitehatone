@@ -25,7 +25,9 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
     {
         base.OnModelCreating(model);
         model.Entity<Office>().ToTable("hr_offices");
-        model.Entity<Shift>().ToTable("hr_shifts");
+        model.Entity<Shift>().ToTable("hr_shifts").Property(s => s.Start)
+            .HasConversion(value => value.ToTimeSpan(), value => TimeOnly.FromTimeSpan(value))
+            .HasColumnType("time");
         var roles = model.Entity<JobRole>().ToTable("hr_job_roles");
         roles.HasIndex(r => r.Name).IsUnique();
         roles.HasData(new JobRole { Id = 1, Name = "HR" }, new JobRole { Id = 2, Name = "Sales" },

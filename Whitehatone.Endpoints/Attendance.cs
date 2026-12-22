@@ -79,6 +79,26 @@ public sealed class Attendance(Accounts db, TimeProvider clock)
 
     public Task<JobRole[]> JobRoles() => db.Set<JobRole>().OrderBy(r => r.Name).ToArrayAsync();
 
+    public async Task<(Roster Staff, JobRole[]? Roles)> EmployeeDirectory()
+    {
+        try
+        {
+            var roles = await JobRoles();
+            return (await Directory(), roles);
+        }
+        catch (MySql.Data.MySqlClient.MySqlException ex) when (
+            (ex.Number == 1146 && ex.Message.Contains("hr_job_roles", StringComparison.OrdinalIgnoreCase)) ||
+            (ex.Number == 1054 && ex.Message.Contains("JobRoleId", StringComparison.OrdinalIgnoreCase)))
+        {
+            // The original schema predates job roles. Read only its existing fields.
+            var employees = await db.Set<Employee>().AsNoTracking().OrderBy(e => e.Name)
+                .Select(e => new Employee(e.Email, e.Name, e.Department, e.Designation, e.OfficeId, e.ShiftId)
+                    { Id = e.Id }).ToArrayAsync();
+            return (new Roster(employees, await db.Set<Office>().AsNoTracking().ToArrayAsync(),
+                await db.Set<Shift>().AsNoTracking().ToArrayAsync()), null);
+        }
+    }
+
     public async Task SaveRole(int? id, string name)
     {
         Require(Text(name), "Enter a role name of up to 100 characters.");

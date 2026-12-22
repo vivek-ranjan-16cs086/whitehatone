@@ -13,8 +13,11 @@ public class StaffController(Attendance service) : Controller
     [HttpGet("employees")]
     public async Task<IActionResult> Employees()
     {
-        ViewBag.JobRoles = await service.JobRoles();
-        return View(await service.Directory());
+        var (staff, roles) = await service.EmployeeDirectory();
+        ViewBag.JobRoles = roles;
+        if (roles == null)
+            ViewBag.Error = "Employees are read-only until the database administrator runs attendance.sql to enable job roles.";
+        return View(staff);
     }
 
     [HttpGet("employees/add")]

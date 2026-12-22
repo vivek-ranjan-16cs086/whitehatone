@@ -8,6 +8,18 @@ if (args.Contains("--schema"))
     return;
 }
 
+// Check the relational mapping too. InMemory alone cannot catch a MySQL TIME cast.
+using (var mysql = new Accounts(new DbContextOptionsBuilder<Accounts>()
+    .UseMySQL("Server=localhost;Database=unused").Options))
+{
+    var converter = mysql.Model.FindEntityType(typeof(Shift))!.FindProperty(nameof(Shift.Start))!
+        .GetTypeMapping().Converter;
+    var start = new TimeOnly(12, 45);
+    if (converter?.ConvertToProvider(start) is not TimeSpan time || time != start.ToTimeSpan() ||
+        !start.Equals(converter.ConvertFromProvider(time)))
+        throw new Exception("MySQL shift time conversion");
+}
+
 using var db = new Accounts(new DbContextOptionsBuilder<Accounts>()
     .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 var clock = new TestClock();

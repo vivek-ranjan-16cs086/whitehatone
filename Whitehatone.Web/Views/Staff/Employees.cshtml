@@ -1,7 +1,7 @@
 @model Roster
 @{
     ViewData["Title"] = "Employees";
-    var roles = ((JobRole[])ViewBag.JobRoles).ToDictionary(r => r.Id, r => r.Name);
+    var roles = (ViewBag.JobRoles as JobRole[])?.ToDictionary(r => r.Id, r => r.Name);
     var offices = Model.Offices.ToDictionary(o => o.Id, o => o.Name);
     var shifts = Model.Shifts.ToDictionary(s => s.Id, s => s.Name);
 }
@@ -9,11 +9,14 @@
 <section class="hr staff">
     <div class="heading">
         <h2>Employee directory (@Model.Employees.Length)</h2>
-        <a class="primary" asp-action="AddEmployee">+ Add employee</a>
+        @if (roles != null)
+        {
+            <a class="primary" asp-action="AddEmployee">+ Add employee</a>
+        }
     </div>
     @if (Model.Employees.Length == 0)
     {
-        <p>No employees yet. Add an employee using their registered email address.</p>
+        <p>No employees yet.</p>
     }
     else
     {
@@ -24,10 +27,16 @@
             {
                 <tr>
                     <td><strong>@e.Name</strong><br><small>@e.Email</small></td>
-                    <td>@roles.GetValueOrDefault(e.JobRoleId ?? 0, "Unassigned")</td>
+                    <td>@(roles?.GetValueOrDefault(e.JobRoleId ?? 0, "Unassigned") ?? "Unavailable")</td>
                     <td>@e.Department</td><td>@e.Designation</td>
-                    <td>@offices[e.OfficeId]</td><td>@shifts[e.ShiftId]</td>
-                    <td><a asp-action="EditEmployee" asp-route-id="@e.Id" aria-label="Edit @e.Name">Edit</a></td>
+                    <td>@offices.GetValueOrDefault(e.OfficeId, "Unavailable")</td><td>@shifts.GetValueOrDefault(e.ShiftId, "Unavailable")</td>
+                    <td>
+                        @if (roles != null)
+                        {
+                            <a asp-action="EditEmployee" asp-route-id="@e.Id" aria-label="Edit @e.Name">Edit</a>
+                        }
+                        else { <span>Read-only</span> }
+                    </td>
                 </tr>
             }
             </tbody>
