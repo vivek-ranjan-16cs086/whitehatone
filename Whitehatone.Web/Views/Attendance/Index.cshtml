@@ -38,7 +38,7 @@
             <input type="hidden" name="CheckIn" value="@(nextIn ? "true" : "false")">
             <input type="hidden" name="RequestId" value="@Guid.NewGuid()">
             <input type="hidden" name="Latitude"><input type="hidden" name="Longitude">
-            <button class="primary" disabled="@(nextIn && day.Punches.Length > 0 && !Model.Shift.MultiplePunches)">@(nextIn ? "Check in" : "Check out")</button>
+            <button class="primary" disabled="@(nextIn && day.Punches.Length > 0 && !Model.Shift.MultiplePunches)">@(nextIn ? "Clock in" : "Clock out")</button>
             <p role="status">Allow location access within @Model.Office.RadiusMeters metres of this office.</p>
         </form>
         <script src="~/js/attendance.js" asp-append-version="true" defer></script>

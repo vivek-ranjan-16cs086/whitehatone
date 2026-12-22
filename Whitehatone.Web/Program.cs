@@ -15,7 +15,7 @@ builder.Services.AddAuthentication().AddCookie("Web", options =>
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
     options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
-    options.SlidingExpiration = false;
+    options.SlidingExpiration = true;
 });
 
 var app = builder.Build();

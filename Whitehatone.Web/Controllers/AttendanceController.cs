@@ -53,24 +53,40 @@ public class AttendanceController(Attendance service) : Controller
         catch (AttendanceError e) { ViewBag.Error = e.Message; return View(Array.Empty<DayReport>()); }
     }
 
-    private async Task<IActionResult> Submit(Func<Task> operation, string target = nameof(Manage))
+    private async Task<IActionResult> Submit(Func<Task> operation, string target = nameof(Manage), string success = "Saved successfully.")
     {
         try
         {
             if (!ModelState.IsValid) throw new AttendanceError("Check the required fields and number formats.");
             await operation();
-            TempData["Saved"] = "Saved successfully.";
+            TempData["Saved"] = success;
         }
         catch (AttendanceError e) { TempData["Error"] = e.Message; }
         return RedirectToAction(target);
     }
 
     [HttpPost("punch")]
-    public Task<IActionResult> Punch([FromForm] PunchRequest request)
+    public async Task<IActionResult> Punch([FromForm] PunchRequest request)
     {
         if (!Request.Form.ContainsKey("Latitude") || !Request.Form.ContainsKey("Longitude") || !Request.Form.ContainsKey("CheckIn"))
             ModelState.AddModelError("", "Missing location or action.");
-        return Submit(() => service.Record(Account, request), nameof(Index));
+        var success = request.CheckIn ? "You are clocked in." : "You are clocked out.";
+        var action = request.CheckIn ? "Clock-in" : "Clock-out";
+        var json = Request.Headers.Accept.ToString() == "application/json";
+        try
+        {
+            if (!ModelState.IsValid) throw new AttendanceError("Check the required fields and number formats.");
+            await service.Record(Account, request);
+            TempData["Saved"] = success;
+            if (json) return Ok(new { message = success });
+        }
+        catch (AttendanceError e)
+        {
+            var message = $"{action} failed. {e.Message}";
+            if (json) return BadRequest(new { message });
+            TempData["Error"] = message;
+        }
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost("enroll"), RequestSizeLimit(3100000)]
