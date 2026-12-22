@@ -75,6 +75,24 @@ await db.SaveChangesAsync();
 await service.AddOffice(new("Office", 20, 80, 100));
 await service.AddShift(new("Day", new TimeOnly(10,30), 10, 240, 480, true));
 await service.AddEmployee(new("one@example.com","One","IT","Dev",1,1));
+if (args.Contains("--manual-check"))
+{
+    var employee = (await service.Directory()).Employees.Single();
+    var requestId = Guid.NewGuid();
+    await service.RecordManual(employee.Id, true, requestId, "hr", "Witnessed arrival");
+    await service.RecordManual(employee.Id, true, requestId, "hr", "Witnessed arrival");
+    await Reject(() => service.RecordManual(employee.Id, true, Guid.NewGuid(), "hr", "Duplicate arrival"));
+    var audit = await db.Set<ManualEntry>().Include(entry => entry.Punch).SingleAsync();
+    if (audit.Punch.DistanceMeters != -1 || audit.ApprovedBy != "hr" || audit.Reason != "Witnessed arrival")
+        throw new Exception("Manual attendance audit missing");
+    var enrolled = new Attendance(db, clock, new TestFaces());
+    await enrolled.EnrollSelf("one", [1], true);
+    await enrolled.WithdrawConsent("one");
+    if ((await enrolled.Profile("one")).FaceRequired || (await enrolled.Profile("one")).Today.Punches.Length != 1)
+        throw new Exception("Withdrawal did not preserve attendance and delete enrollment");
+    Console.WriteLine("Manual attendance, retry, audit and consent withdrawal passed.");
+    return;
+}
 async Task Reject(Func<Task> call)
 {
     try { await call(); }

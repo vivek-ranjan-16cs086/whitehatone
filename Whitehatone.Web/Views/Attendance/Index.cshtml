@@ -46,6 +46,16 @@
         </form>
         <script src="~/js/attendance.js" asp-append-version="true" defer></script>
         }
+        <p>If face verification fails or you decline enrollment, contact HR to record manual attendance.</p>
+        @if (Model.FaceRequired)
+        {
+            <details><summary>Withdraw biometric consent</summary>
+                <form asp-action="WithdrawConsent" method="post">
+                    <p>This deletes your saved face enrollment. Your attendance history is retained.</p>
+                    <button>Withdraw consent and delete enrollment</button>
+                </form>
+            </details>
+        }
     </section>
     <section class="hr">
         <div class="heading"><h2>Last seven days</h2></div>

@@ -99,3 +99,11 @@ CREATE TABLE IF NOT EXISTS hr_employee_details (
     EnrolledBy longtext NULL,
     FOREIGN KEY (EmployeeId) REFERENCES hr_employees(Id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS hr_manual_entries (
+    Id int NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    PunchId int NOT NULL UNIQUE,
+    ApprovedBy varchar(255) NOT NULL,
+    Reason varchar(300) NOT NULL,
+    FOREIGN KEY (PunchId) REFERENCES hr_punches(Id) ON DELETE CASCADE
+);

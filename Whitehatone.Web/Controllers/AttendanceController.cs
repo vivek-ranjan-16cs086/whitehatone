@@ -98,6 +98,15 @@ public class AttendanceController(Attendance service) : Controller
     [HttpPost("office"), Authorize(Roles = Admin)]
     public Task<IActionResult> Office([FromForm] Office office) => Submit(() => service.AddOffice(office));
 
+    [HttpPost("withdraw-consent")]
+    public Task<IActionResult> WithdrawConsent() =>
+        Submit(() => service.WithdrawConsent(Account), nameof(Index), "Your face enrollment has been deleted.");
+
+    [HttpPost("manual"), Authorize(Roles = Admin)]
+    public Task<IActionResult> Manual(int employeeId, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] bool checkIn,
+        Guid requestId, string reason) => Submit(() => service.RecordManual(employeeId, checkIn, requestId, Account, reason),
+            nameof(Reports), "Manual attendance recorded.");
+
     [HttpPost("shift"), Authorize(Roles = Admin)]
     public Task<IActionResult> Shift([FromForm] Shift shift) => Submit(() => service.AddShift(shift), nameof(Shifts));
 

@@ -52,8 +52,9 @@ app.UseAuthorization();
 app.MapStaticAssets();
 app.MapGet("/health/face", (IServiceProvider services) =>
 {
-    var reason = services.GetService<IFaceVerifier>() is LocalFaceVerifier local
-        ? local.UnavailableReason : "The local face provider is not configured.";
+    var verifier = services.GetService<IFaceVerifier>();
+    var reason = verifier is LocalFaceVerifier local ? local.UnavailableReason :
+        verifier?.Enabled == true ? null : "The selected face provider is not configured.";
     return Results.Json(new { available = reason == null, reason }, statusCode: reason == null ? 200 : 503);
 });
 

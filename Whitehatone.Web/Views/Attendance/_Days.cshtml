@@ -6,7 +6,7 @@
 @foreach (var day in Model.OrderByDescending(d => d.Day)) {
     <tr><td data-value="@day.Day.DayNumber">@day.Day.ToString("dd MMM yyyy")</td><td>@(names?[day.EmployeeId] ?? "You")</td>
     <td>@day.Status @(day.Late ? "· Late" : "")</td><td data-value="@day.WorkedMinutes">@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</td>
-    <td>@string.Join(" · ",day.Punches.Select(p => (p.CheckIn ? "In " : "Out ") + p.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm")))</td></tr>
+    <td>@string.Join(" · ",day.Punches.Select(p => (p.CheckIn ? "In " : "Out ") + p.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm") + (p.DistanceMeters < 0 ? " (manual)" : "")))</td></tr>
 }
 </tbody></table>
 @if (Model.Length == 0) { <p>No attendance records for this selection.</p> }

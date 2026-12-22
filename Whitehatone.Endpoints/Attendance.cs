@@ -31,6 +31,14 @@ public sealed record Employee(string Email, string Name, string Department, stri
 }
 
 public sealed record PunchRequest(bool CheckIn, double Latitude, double Longitude, Guid RequestId, byte[]? FaceImage = null);
+public sealed class ManualEntry
+{
+    [Key] public int Id { get; set; }
+    public Punch Punch { get; set; } = null!;
+    public int PunchId { get; set; }
+    [MaxLength(255)] public required string ApprovedBy { get; set; }
+    [MaxLength(300)] public required string Reason { get; set; }
+}
 public sealed record Punch(int EmployeeId, DateOnly Day, bool CheckIn, DateTimeOffset At,
     int DistanceMeters, Guid RequestId, int OfficeId, int ShiftId)
 {
@@ -235,6 +243,50 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             await db.Set<EmployeeDetails>().AnyAsync(d => d.EmployeeId == e.Id && d.ProtectedFace != null));
     }
 
+    public async Task WithdrawConsent(string userId)
+    {
+        var employee = await Find(userId);
+        var details = await db.Set<EmployeeDetails>().FindAsync(employee.Id);
+        if (details?.ProtectedFace == null) return;
+        details.ProtectedFace = null;
+        details.EnrolledUtc = null;
+        details.EnrolledBy = null;
+        employee.Revision++;
+        await Save();
+    }
+
+    private async Task ValidatePunchOrder(Employee e, DateOnly day, Shift shift, bool checkIn)
+    {
+        var last = await db.Set<Punch>().Where(p => p.EmployeeId == e.Id && p.Day == day)
+            .OrderByDescending(p => p.Id).FirstOrDefaultAsync();
+        Require(checkIn != (last?.CheckIn ?? false), "Punches must alternate, starting with check-in.");
+        Require(!checkIn || last == null || shift.MultiplePunches, "Only one session allowed today.");
+    }
+
+    public async Task RecordManual(int employeeId, bool checkIn, Guid requestId, string actor, string reason)
+    {
+        Require(requestId != Guid.Empty && !string.IsNullOrWhiteSpace(reason) && reason.Trim().Length <= 300,
+            "Enter a reason for manual attendance (up to 300 characters).");
+        var employee = await db.Set<Employee>().FindAsync(employeeId) ?? throw new AttendanceError("Employee not found.");
+        var prior = await db.Set<ManualEntry>().Include(m => m.Punch).SingleOrDefaultAsync(m =>
+            m.Punch.EmployeeId == employeeId && m.Punch.RequestId == requestId);
+        if (prior != null)
+        {
+            Require(prior.ApprovedBy == actor && prior.Punch.CheckIn == checkIn && prior.Reason == reason.Trim(), "Request ID already used.");
+            return;
+        }
+        var now = clock.GetUtcNow();
+        var day = DateOnly.FromDateTime(now.ToOffset(Offset).DateTime);
+        var shift = (await db.Set<Shift>().FindAsync(employee.ShiftId))!;
+        await ValidatePunchOrder(employee, day, shift, checkIn);
+        db.Add(new ManualEntry {
+            Punch = new Punch(employee.Id, day, checkIn, now, -1, requestId, employee.OfficeId, shift.Id),
+            ApprovedBy = actor, Reason = reason.Trim()
+        });
+        employee.Revision++;
+        await Save();
+    }
+
     public async Task<DayReport[]> History(string userId, DateOnly from, DateOnly to) =>
         await Reports(from, to, (await Find(userId)).Id);
 
@@ -285,7 +337,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         var prior = await db.Set<Punch>().SingleOrDefaultAsync(p => p.EmployeeId == e.Id && p.RequestId == input.RequestId);
         if (prior != null)
         {
-            Require(prior.CheckIn == input.CheckIn, "Request ID already used for another action.");
+            Require(prior.CheckIn == input.CheckIn && prior.DistanceMeters >= 0, "Request ID already used for another action.");
             if (checks != null) checks.Location = checks.Time = checks.Face = true;
             return (await Reports(prior.Day, prior.Day, e.Id)).Single();
         }
@@ -298,11 +350,8 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         var distance = 12742000 * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
         if (checks != null) checks.Location = distance <= office.RadiusMeters;
         Require(distance <= office.RadiusMeters, $"Outside the assigned office radius ({Math.Round(distance)} m away, limit {office.RadiusMeters} m).");
-        var last = await db.Set<Punch>().Where(p => p.EmployeeId == e.Id && p.Day == day)
-            .OrderByDescending(p => p.Id).FirstOrDefaultAsync();
         if (checks != null) checks.Time = false;
-        Require(input.CheckIn != (last?.CheckIn ?? false), "Punches must alternate, starting with check-in.");
-        Require(!input.CheckIn || last == null || shift.MultiplePunches, "Only one session allowed today.");
+        await ValidatePunchOrder(e, day, shift, input.CheckIn);
         if (checks != null) checks.Time = true;
         var face = await db.Set<EmployeeDetails>().Where(d => d.EmployeeId == e.Id)
             .Select(d => d.ProtectedFace).SingleOrDefaultAsync();

@@ -49,6 +49,7 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
         staff.HasOne<Office>().WithMany().HasForeignKey(e => e.OfficeId).OnDelete(DeleteBehavior.Restrict);
         staff.HasOne<Shift>().WithMany().HasForeignKey(e => e.ShiftId).OnDelete(DeleteBehavior.Restrict);
         var logs = model.Entity<Punch>().ToTable("hr_punches");
+        model.Entity<ManualEntry>().ToTable("hr_manual_entries").HasIndex(entry => entry.PunchId).IsUnique();
         logs.HasOne<Employee>().WithMany().HasForeignKey(p => p.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         logs.HasIndex(p => new { p.EmployeeId, p.RequestId }).IsUnique();
         logs.HasIndex(p => new { p.Day, p.EmployeeId });
@@ -116,6 +117,11 @@ public static class WhitehatApi
             protection.SetApplicationName("Whitehatone").PersistKeysToFileSystem(new DirectoryInfo(directory));
         if (string.Equals(config["Face:Provider"], "AWS", StringComparison.OrdinalIgnoreCase))
             services.AddSingleton<IFaceVerifier, FaceVerifier>();
+        else if (string.Equals(config["Face:Provider"], "DeepFace", StringComparison.OrdinalIgnoreCase))
+            services.AddHttpClient<IFaceVerifier, DeepFaceVerifier>(c => {
+                c.Timeout = TimeSpan.FromSeconds(30);
+                c.MaxResponseContentBufferSize = 4096;
+            }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         else
             services.AddSingleton<IFaceVerifier, LocalFaceVerifier>();
         services.AddScoped<Attendance>();

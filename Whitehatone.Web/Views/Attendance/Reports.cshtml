@@ -11,4 +11,14 @@
         <button class="primary">View report</button>
     </form>
     <partial name="_Days" model="Model"/>
+    <details><summary>Record manual attendance</summary>
+    <form class="editor" asp-action="Manual" method="post">
+        <input type="hidden" name="requestId" value="@Guid.NewGuid()">
+        <label>Employee<select name="employeeId" required><option value="">Select employee</option>
+        @foreach(Employee e in ViewBag.Staff) { <option value="@e.Id">@e.Name · @e.Email</option> }
+        </select></label>
+        <label>Action<select name="checkIn"><option value="true">Clock in</option><option value="false">Clock out</option></select></label>
+        <label>Reason<input name="reason" maxlength="300" required></label>
+        <button class="primary">Record at current time</button>
+    </form></details>
 </section>

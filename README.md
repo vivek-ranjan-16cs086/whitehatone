@@ -156,3 +156,38 @@ To test with authorized photos on Windows, run
 `dotnet run --project AttendanceChecks -- --face-check reference.jpg same-person.jpg other-person.jpg`.
 See [CompareFaces](https://docs.aws.amazon.com/rekognition/latest/APIReference/API_CompareFaces.html)
 and [Face Liveness](https://docs.aws.amazon.com/rekognition/latest/dg/face-liveness.html).
+# Self-hosted DeepFace attendance
+
+Use Python 3.11 or 3.12 in a dedicated virtual environment. From `face-service`, install
+`python -m pip install -r requirements.txt`. Set `FACE_SERVICE_TOKEN` to a random
+secret of at least 32 ASCII characters using the host secret store. Start
+`python -m uvicorn app:app --host 127.0.0.1 --port 8100`. DeepFace uses SFace
+with the OpenCV detector. Provision the model cache before serving employees
+and retain the applicable notices for the model weights and dependencies.
+
+In both the web and API hosts set `Face__Provider=DeepFace`, `Face__Enabled=true`,
+`Face__ServiceUrl=http://127.0.0.1:8100/v1/embedding` and `Face__ServiceToken`
+to the same secret. Use HTTPS when the inference host is remote. Configure
+a durable, access-controlled shared data protection key directory using
+`DataProtection__SharedDirectory` on both ASP.NET hosts before enrolling anyone.
+Changing key rings or providers requires a migration or fresh enrollment.
+Retain the old keys and enrollments until the migration is approved. The web
+health endpoint reports configuration availability, not inference readiness.
+Test enrollment, a genuine match and a different-person rejection before rollout.
+
+The Python process accepts images in memory and returns a 128-value embedding.
+Only the account-scoped encrypted enrollment is stored in the attendance database.
+Keep request and response body logging disabled for biometric traffic, including
+at reverse proxies. This provider performs face matching without liveness testing.
+
+Capture consent before enrollment. Employees can withdraw it from My attendance,
+and HR can remove enrollment from the employee record on departure. Withdrawal
+deletes the active template immediately. Set a backup expiry period under your
+organization's retention policy and reapply deletions when restoring backups.
+Attendance history is retained separately.
+
+Apply the `hr_manual_entries` table definition in `attendance.sql` before using
+the fallback. HR or a SuperAdmin can open Attendance reports, select Record manual
+attendance, identify the employee, and enter a reason. The server records the
+current time, approving account and reason. Report rows label these punches manual.
+
