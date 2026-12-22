@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -32,6 +33,15 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
         roles.HasIndex(r => r.Name).IsUnique();
         roles.HasData(new JobRole { Id = 1, Name = "HR" }, new JobRole { Id = 2, Name = "Sales" },
             new JobRole { Id = 3, Name = "Developer" });
+        var details = model.Entity<EmployeeDetails>().ToTable("hr_employee_details");
+        var date = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateOnly, DateTime>(
+            value => value.ToDateTime(TimeOnly.MinValue), value => DateOnly.FromDateTime(value));
+        details.Property(d => d.Joined).HasConversion(date).HasColumnType("date");
+        details.Property(d => d.BirthDate).HasConversion(date).HasColumnType("date");
+        model.Entity<Punch>().Property(p => p.Day).HasConversion(date).HasColumnType("date");
+        details.HasIndex(d => d.Code).IsUnique();
+        details.Property(d => d.ProtectedFace).HasColumnType("longblob");
+        details.HasOne(d => d.Employee).WithOne().HasForeignKey<EmployeeDetails>(d => d.EmployeeId);
         var staff = model.Entity<Employee>().ToTable("hr_employees");
         staff.Property(e => e.UserId).HasMaxLength(255);
         staff.HasIndex(e => e.UserId).IsUnique();
@@ -101,6 +111,13 @@ public static class WhitehatApi
         services.AddSingleton(key);
         services.AddScoped<AccountLogin>();
         services.AddSingleton(TimeProvider.System);
+        var protection = services.AddDataProtection();
+        if (config["DataProtection:SharedDirectory"] is { Length: > 0 } directory)
+            protection.SetApplicationName("Whitehatone").PersistKeysToFileSystem(new DirectoryInfo(directory));
+        if (string.Equals(config["Face:Provider"], "AWS", StringComparison.OrdinalIgnoreCase))
+            services.AddSingleton<IFaceVerifier, FaceVerifier>();
+        else
+            services.AddSingleton<IFaceVerifier, LocalFaceVerifier>();
         services.AddScoped<Attendance>();
         services.AddDbContext<Accounts>(o => o.UseMySQL(connection));
         services.AddIdentityCore<IdentityUser>(o =>

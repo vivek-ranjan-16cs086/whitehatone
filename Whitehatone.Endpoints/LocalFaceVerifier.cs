@@ -1,0 +1,111 @@
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using OpenCvSharp;
+using OpenCvSharp.Dnn;
+
+namespace Whitehatone.Endpoints;
+
+public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProvider keys,
+    ILogger<LocalFaceVerifier> logger) : IFaceVerifier, IDisposable
+{
+    private static readonly string Models = Path.Combine(AppContext.BaseDirectory, "FaceModels");
+    private static readonly string DetectorFile = Path.Combine(Models, "face_detection_yunet_2023mar.onnx");
+    private static readonly string EncoderFile = Path.Combine(Models, "face_recognition_sface_2021dec.onnx");
+    private static readonly Size Input = new(640, 640);
+    private static readonly Size Crop = new(112, 112);
+    private readonly SemaphoreSlim gate = new(1, 1);
+    private FaceDetectorYN? detector;
+    private Net? encoder;
+
+    public bool Enabled => config.GetValue("Face:Enabled", true) &&
+        string.Equals(config["Face:Provider"] ?? "Local", "Local", StringComparison.OrdinalIgnoreCase) &&
+        OperatingSystem.IsWindows() && Environment.Is64BitProcess && File.Exists(DetectorFile) && File.Exists(EncoderFile);
+
+    private IDataProtector Protector(string account) => keys.CreateProtector("EmployeeFace.v1", account);
+
+    public async Task<byte[]> Enroll(string account, byte[] image)
+    {
+        await Match(account, null, image);
+        return Protector(account).Protect(image);
+    }
+
+    public Task Verify(string account, byte[] reference, byte[]? image) => Match(account, reference, image);
+
+    private async Task Match(string account, byte[]? reference, byte[]? image)
+    {
+        if (!Enabled) throw new AttendanceError("Local face verification requires a configured 64-bit Windows host.");
+        if (image is not { Length: > 3 and <= 2097152 })
+            throw new AttendanceError("Capture a JPEG or PNG photo up to 2 MB.");
+        if (!await gate.WaitAsync(TimeSpan.FromSeconds(8)))
+            throw new AttendanceError("The camera service is busy. Please try again.");
+        try
+        {
+            using var live = Encode(image);
+            if (reference == null) return;
+            var bytes = Protector(account).Unprotect(reference);
+            try
+            {
+                using var enrolled = Encode(bytes);
+                var similarity = live.Dot(enrolled) / (live.Norm() * enrolled.Norm());
+                if (!double.IsFinite(similarity) || similarity < 0.50)
+                    throw new AttendanceError("Face could not be verified. Retry in good light or contact HR.");
+            }
+            finally { CryptographicOperations.ZeroMemory(bytes); }
+        }
+        catch (Exception ex) when (ex is OpenCVException or OpenCvSharpException or DllNotFoundException
+            or TypeInitializationException or BadImageFormatException or CryptographicException or IOException)
+        {
+            logger.LogError(ex, "Local face matching unavailable");
+            throw new AttendanceError("Could not verify the photo. Retry or contact HR.");
+        }
+        finally { gate.Release(); }
+    }
+
+    private Mat Encode(byte[] bytes)
+    {
+        if (!(bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 }) ||
+            bytes.AsSpan().StartsWith(new byte[] { 137,80,78,71,13,10,26,10 })))
+            throw new AttendanceError("Use a JPEG or PNG portrait.");
+        using var original = Cv2.ImDecode(bytes, ImreadModes.Color);
+        if (original.Empty() || original.Total() > 16000000)
+            throw new AttendanceError("Use a clear JPEG or PNG up to 16 megapixels.");
+        detector ??= FaceDetectorYN.Create(DetectorFile, "", Input, 0.85f);
+        encoder ??= CvDnn.ReadNetFromOnnx(EncoderFile) ?? throw new AttendanceError("Face model unavailable.");
+        var scale = 640.0 / Math.Max(original.Cols, original.Rows);
+        using var scaled = new Mat();
+        Cv2.Resize(original, scaled, new Size(Math.Max(1, (int)(original.Cols * scale)),
+            Math.Max(1, (int)(original.Rows * scale))));
+        using var padded = new Mat();
+        Cv2.CopyMakeBorder(scaled, padded, 0, 640 - scaled.Rows, 0, 640 - scaled.Cols, BorderTypes.Constant);
+        using var faces = new Mat();
+        detector.Detect(padded, faces);
+        if (faces.Rows != 1 || faces.At<float>(0, 2) < 65)
+            throw new AttendanceError("Center one face in the frame and move closer in good lighting.");
+
+        // YuNet landmarks in SFace order: eyes, nose and mouth corners.
+        var landmarks = new Point2f[5];
+        for (var i = 0; i < landmarks.Length; i++)
+            landmarks[i] = new Point2f(faces.At<float>(0, 4 + i * 2), faces.At<float>(0, 5 + i * 2));
+        Point2f[] target = [new(38.2946f,51.6963f), new(73.5318f,51.5014f), new(56.0252f,71.7366f),
+            new(41.5493f,92.3655f), new(70.7299f,92.2041f)];
+        using var sourcePoints = Mat.FromArray(landmarks);
+        using var targetPoints = Mat.FromArray(target);
+        using var transform = Cv2.EstimateAffinePartial2D(sourcePoints, targetPoints);
+        if (transform == null || transform.Empty()) throw new AttendanceError("Look directly at the camera and retry.");
+        using var aligned = new Mat();
+        Cv2.WarpAffine(padded, aligned, transform, Crop);
+        using var blob = CvDnn.BlobFromImage(aligned, 1, Crop, default, true, false);
+        encoder.SetInput(blob);
+        using var output = encoder.Forward();
+        return output.Clone();
+    }
+
+    public void Dispose()
+    {
+        detector?.Dispose();
+        encoder?.Dispose();
+        gate.Dispose();
+    }
+}

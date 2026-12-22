@@ -60,7 +60,7 @@ internal static class AttendanceApi
         self.MapPost("/punches", ([FromServices] Attendance service, ClaimsPrincipal user, PunchRequest input) =>
             service.Record(user.FindFirstValue("sub")!, input))
             .WithSummary("Check in (true) or out (false) with current GPS")
-            .WithDescription("Send decimal degrees and a fresh UUID per action. Reuse the UUID on retry. Server time is authoritative.")
+            .WithDescription("Send decimal degrees and a fresh UUID per action. Reuse the UUID on retry. Server time is authoritative. If the profile has faceRequired=true, include faceImage as base64 JPEG or PNG (2 MB maximum decoded).")
             .ProducesProblem(400).Produces(401);
 
         var hr = group.MapGroup("/admin").WithTags("HR administration")
@@ -96,7 +96,7 @@ internal sealed class AttendanceExamples : ISchemaFilter
         var type = context.Type;
         if (definition.Properties != null && type.Namespace == typeof(Attendance).Namespace)
             definition.Required = definition.Properties.Keys
-                .Where(name => name is not ("id" or "invite" or "valid")).ToHashSet();
+                .Where(name => name is not ("id" or "invite" or "valid" or "faceImage" or "jobRoleId")).ToHashSet();
         if (type == typeof(PunchRequest))
             definition.Example = JsonNode.Parse("""{"checkIn":true,"latitude":22.5726,"longitude":88.3639,"requestId":"6b7117c7-4aa8-42b1-a901-c2418907e450"}""");
         else if (type == typeof(Office))

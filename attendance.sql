@@ -81,3 +81,21 @@ SELECT defaults.Id, defaults.Name FROM (
 ) AS defaults
 LEFT JOIN hr_job_roles AS existing ON TRUE
 WHERE existing.Id IS NULL;
+
+-- Optional staff details and protected enrollment reference.
+CREATE TABLE IF NOT EXISTS hr_employee_details (
+    EmployeeId int NOT NULL PRIMARY KEY,
+    Code varchar(40) NULL UNIQUE,
+    Mobile varchar(32) NULL,
+    Manager varchar(100) NULL,
+    EmploymentType varchar(50) NULL,
+    Joined date NULL,
+    BirthDate date NULL,
+    Address varchar(300) NULL,
+    EmergencyContact varchar(100) NULL,
+    EmergencyPhone varchar(32) NULL,
+    ProtectedFace longblob NULL,
+    EnrolledUtc datetime(6) NULL,
+    EnrolledBy longtext NULL,
+    FOREIGN KEY (EmployeeId) REFERENCES hr_employees(Id) ON DELETE CASCADE
+);

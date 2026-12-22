@@ -37,28 +37,38 @@ public class StaffController(Attendance service) : Controller
         ViewBag.Offices = roster.Offices;
         ViewBag.Shifts = roster.Shifts;
         ViewBag.JobRoles = await service.JobRoles();
+        ViewBag.FaceEnabled = service.FaceEnabled;
+        var details = employee.Id > 0 ? await service.Details(employee.Id) : null;
+        ViewBag.Details = details;
         return View("EmployeeForm", employee);
     }
 
     [HttpPost("employees/add")]
-    public Task<IActionResult> CreateEmployee([FromForm] Employee input) => SaveEmployee(null, input);
+    public Task<IActionResult> CreateEmployee([FromForm] Employee input, [FromForm] EmployeeInput profile, IFormFile? photo)
+        => SaveEmployee(null, input, profile, photo);
 
     [HttpPost("employees/{id:int}/edit")]
-    public Task<IActionResult> UpdateEmployee([FromRoute] int id, [FromForm] Employee input) => SaveEmployee(id, input);
+    public Task<IActionResult> UpdateEmployee([FromRoute] int id, [FromForm] Employee input, [FromForm] EmployeeInput profile, IFormFile? photo)
+        => SaveEmployee(id, input, profile, photo);
 
-    private async Task<IActionResult> SaveEmployee(int? id, Employee input)
+    private async Task<IActionResult> SaveEmployee(int? id, Employee input, EmployeeInput profile, IFormFile? photo)
     {
         if (id is <= 0) return NotFound();
         if (ModelState.IsValid)
         {
             try
             {
-                await service.SaveEmployee(id, input);
+                if (photo?.Length > 2097152) throw new AttendanceError("Choose a photo up to 2 MB.");
+                using var buffer = new MemoryStream();
+                if (photo != null) await photo.CopyToAsync(buffer);
+                await service.SaveEmployee(id, input, profile, photo == null ? null : buffer.ToArray(),
+                    User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value);
                 TempData["Saved"] = id == null ? "Employee added." : "Employee updated.";
                 return RedirectToAction(nameof(Employees));
             }
             catch (AttendanceError ex) { ModelState.AddModelError("", ex.Message); }
         }
+        ViewBag.Submitted = profile;
         return await Editor(input with { Id = id ?? 0 });
     }
 

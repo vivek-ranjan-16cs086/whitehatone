@@ -1,7 +1,22 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
 
+if (args is ["--face-check", var firstFile, var secondFile, var differentFile])
+{
+    using var logger = Microsoft.Extensions.Logging.LoggerFactory.Create(b => b.AddConsole());
+    using var matcher = new LocalFaceVerifier(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(),
+        new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), logger.CreateLogger<LocalFaceVerifier>());
+    var reference = await matcher.Enroll("sample", File.ReadAllBytes(firstFile));
+    await matcher.Verify("sample", reference, File.ReadAllBytes(secondFile));
+    Console.WriteLine("Same-person comparison passed.");
+    await Reject(() => matcher.Verify("sample", reference, File.ReadAllBytes(differentFile)));
+    using var blank = new OpenCvSharp.Mat(400,400,OpenCvSharp.MatType.CV_8UC3,OpenCvSharp.Scalar.Black);
+    await Reject(() => matcher.Verify("sample", reference, blank.ToBytes(".jpg")));
+    Console.WriteLine("Different-person and no-face rejection passed.");
+    return;
+}
 if (args.Contains("--schema"))
 {
     Console.Write(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "attendance.sql")));
@@ -59,6 +74,25 @@ await Punch(true);
 clock.Advance(600);
 if ((await service.History("one",service.Today.AddDays(-1),service.Today))[0].Status != "Missing checkout")
     throw new Exception("Overnight");
+var faces = new Attendance(db, clock, new TestFaces());
+var staff = (await faces.Directory()).Employees.Single();
+var info = new EmployeeInput { Code = "A-01", Mobile = "1234567890" };
+await Reject(() => faces.SaveEmployee(staff.Id, staff, info, [1], "admin"));
+db.ChangeTracker.Clear();
+info.Consent = true;
+await faces.SaveEmployee(staff.Id, staff, info, [1], "admin");
+db.ChangeTracker.Clear();
+if (!(await faces.Profile("one")).FaceRequired || (await faces.Details(staff.Id))?.Code != "A-01")
+    throw new Exception("Face enrollment");
+var punch = new PunchRequest(true, 20, 80, Guid.NewGuid());
+await Reject(() => faces.Record("one", punch));
+await Reject(() => faces.Record("one", punch with { FaceImage = [2] }));
+await Reject(() => service.Record("one", punch with { FaceImage = [1] }));
+await faces.Record("one", punch with { FaceImage = [1] });
+await Reject(() => faces.Record("one", punch with { CheckIn = false, RequestId = Guid.NewGuid() }));
+staff = (await faces.Directory()).Employees.Single();
+await faces.SaveEmployee(staff.Id, staff, new EmployeeInput { RemoveFace = true });
+if ((await faces.Profile("one")).FaceRequired) throw new Exception("Face removal");
 await HttpChecks.Run();
 Console.WriteLine("Attendance checks passed.");
 
@@ -67,4 +101,12 @@ sealed class TestClock : TimeProvider
     private DateTimeOffset now = new(2026,12,21,5,11,0,TimeSpan.Zero);
     public override DateTimeOffset GetUtcNow() => now;
     public void Advance(int minutes) => now = now.AddMinutes(minutes);
+}
+
+sealed class TestFaces : IFaceVerifier
+{
+    public bool Enabled => true;
+    public Task<byte[]> Enroll(string account, byte[] image) => Task.FromResult(image);
+    public Task Verify(string account, byte[] reference, byte[]? image) =>
+        image != null && reference.SequenceEqual(image) ? Task.CompletedTask : throw new AttendanceError("No match");
 }

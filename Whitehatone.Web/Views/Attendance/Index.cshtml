@@ -1,3 +1,4 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration FaceConfig
 @model MyAttendance
 @{ ViewData["Title"] = "My attendance"; }
 <partial name="_Title" />
@@ -12,7 +13,15 @@
     </div>
     <section>
         <div class="heading"><h2>@Model.Employee.Name · @Model.Office.Name</h2></div>
+        @if (Model.FaceRequired)
+        {
+            <div class="face-field filters">
+                <span>Face verification required. Capture a new photo for this punch. @(string.Equals(FaceConfig["Face:Provider"], "AWS", StringComparison.OrdinalIgnoreCase) ? "Photos are sent to AWS Rekognition." : "Photos are compared on the attendance server.")</span>
+                <partial name="_FaceCamera" />
+            </div>
+        }
         <form asp-action="Punch" method="post" id="gps" class="filters">
+            @if (Model.FaceRequired) { <input type="hidden" name="FaceImage"> }
             <input type="hidden" name="CheckIn" value="@(nextIn ? "true" : "false")">
             <input type="hidden" name="RequestId" value="@Guid.NewGuid()">
             <input type="hidden" name="Latitude"><input type="hidden" name="Longitude">

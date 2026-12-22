@@ -3,6 +3,11 @@ form.addEventListener("submit", event => {
     event.preventDefault();
     const message = form.querySelector("p");
     const button = form.querySelector("button");
+    if (form.elements.FaceImage && !form.elements.FaceImage.value) {
+        message.textContent = "Capture your photo first.";
+        document.getElementById("start-camera").click();
+        return;
+    }
     if (!navigator.geolocation) {
         message.textContent = "Location requires HTTPS and a supported browser.";
         return;

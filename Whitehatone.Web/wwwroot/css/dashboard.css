@@ -124,20 +124,6 @@ article svg{width:17px;height:17px}
 h2{font-size:15px;font-weight:700}
 td,th{padding:13px}footer{gap:5px}footer select{padding:0 3px}
 }
-@media(max-width:660px){
-
- #activity {
-thead tr{display:flex;justify-content:flex-end;background:#f5f6f9}
-thead th:not(:last-child){display:none}
-table,thead,tbody{display:block}tbody tr[hidden]{display:none}
-tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:14px;border-bottom:1px solid var(--line)}
-td{display:block;border:0;padding:0;overflow-wrap:anywhere;white-space:normal}
-td:first-child,td:last-child{grid-column:1/-1}
-td:nth-child(4){grid-column:1/-1}
-td:nth-child(4)::before{content:"IP address · "}
-td:nth-child(4),td:last-child{font-size:12px;color:var(--muted)}
-}
-}
 .hr,.hero + .notice{margin-top:18px}
 .hr .scroll{padding-block:12px}
 .hr table{min-width:640px}

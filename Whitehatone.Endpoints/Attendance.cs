@@ -29,7 +29,7 @@ public sealed record Employee(string Email, string Name, string Department, stri
     [ConcurrencyCheck, System.Text.Json.Serialization.JsonIgnore] public int Revision { get; set; }
 }
 
-public sealed record PunchRequest(bool CheckIn, double Latitude, double Longitude, Guid RequestId);
+public sealed record PunchRequest(bool CheckIn, double Latitude, double Longitude, Guid RequestId, byte[]? FaceImage = null);
 public sealed record Punch(int EmployeeId, DateOnly Day, bool CheckIn, DateTimeOffset At,
     int DistanceMeters, Guid RequestId, int OfficeId, int ShiftId)
 {
@@ -37,11 +37,11 @@ public sealed record Punch(int EmployeeId, DateOnly Day, bool CheckIn, DateTimeO
 }
 public sealed record DayReport(int EmployeeId, DateOnly Day, int WorkedMinutes, bool Late,
     string Status, Punch[] Punches);
-public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift, DayReport Today);
+public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift, DayReport Today, bool FaceRequired = false);
 public sealed record Roster(Employee[] Employees, Office[] Offices, Shift[] Shifts);
 public sealed class AttendanceError(string message) : Exception(message);
 
-public sealed class Attendance(Accounts db, TimeProvider clock)
+public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null)
 {
     public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Offset).DateTime);
     private static readonly TimeSpan Offset = TimeSpan.FromMinutes(330);
@@ -117,7 +117,12 @@ public sealed class Attendance(Accounts db, TimeProvider clock)
 
     public Task AddEmployee(Employee employee) => SaveEmployee(null, employee);
 
-    public async Task SaveEmployee(int? id, Employee employee)
+    public bool FaceEnabled => verifier?.Enabled == true;
+    public Task<EmployeeDetails?> Details(int id) => db.Set<EmployeeDetails>().AsNoTracking()
+        .SingleOrDefaultAsync(d => d.EmployeeId == id);
+
+    public async Task SaveEmployee(int? id, Employee employee, EmployeeInput? profile = null,
+        byte[]? photo = null, string? actor = null)
     {
         Require(Text(employee.Name) && Text(employee.Department) && Text(employee.Designation)
             && new EmailAddressAttribute().IsValid(employee.Email) && !string.IsNullOrWhiteSpace(employee.Email),
@@ -128,22 +133,55 @@ public sealed class Attendance(Accounts db, TimeProvider clock)
             "Choose an existing job role.");
         var values = employee with { Name = employee.Name.Trim(), Department = employee.Department.Trim(),
             Designation = employee.Designation.Trim() };
+        Employee saved;
         if (id == null)
         {
             var email = employee.Email.Trim().ToUpperInvariant();
             var user = await db.Users.SingleOrDefaultAsync(u => u.NormalizedEmail == email);
             if (user == null) throw new AttendanceError("Register this account first.");
             Require(!await db.Set<Employee>().AnyAsync(e => e.UserId == user.Id), "Employee already registered.");
-            db.Add(values with { Id = 0, Email = user.Email ?? employee.Email.Trim(), UserId = user.Id, Revision = 0 });
+            saved = values with { Id = 0, Email = user.Email ?? employee.Email.Trim(), UserId = user.Id, Revision = 0 };
         }
         else
         {
             var current = await db.Set<Employee>().FindAsync(id.Value) ?? throw new AttendanceError("Employee not found.");
             Require(current.Email == employee.Email, "The linked account cannot be changed.");
             Require(current.Revision == employee.Revision, "Employee changed. Reload the page and try again.");
-            db.Entry(current).CurrentValues.SetValues(values with { Id = current.Id, UserId = current.UserId,
-                Revision = current.Revision + 1 });
+            saved = current;
         }
+        if (id == null) db.Add(saved);
+        if (profile != null)
+        {
+            Require(profile.BirthDate == null || profile.BirthDate <= Today, "Birth date cannot be in the future.");
+            Require(profile.Joined == null || profile.BirthDate == null || profile.Joined > profile.BirthDate,
+                "Joining date must be after birth date.");
+            var details = id.HasValue ? await db.Set<EmployeeDetails>().FindAsync(id.Value) : null;
+            if (details == null)
+            {
+                details = new EmployeeDetails { Employee = saved };
+                db.Add(details);
+            }
+            db.Entry(details).CurrentValues.SetValues(profile);
+            details.Code = string.IsNullOrWhiteSpace(profile.Code) ? null : profile.Code.Trim().ToUpperInvariant();
+            if (photo != null)
+            {
+                Require(!profile.RemoveFace && profile.Consent && !string.IsNullOrEmpty(actor),
+                    "Confirm employee consent and clear the removal option before enrolling.");
+                if (verifier == null) throw new AttendanceError("Face provider not configured.");
+                details.ProtectedFace = await verifier.Enroll(saved.UserId, photo);
+                details.EnrolledUtc = clock.GetUtcNow().UtcDateTime;
+                details.EnrolledBy = actor;
+            }
+            else if (profile.RemoveFace)
+            {
+                details.ProtectedFace = null;
+                details.EnrolledUtc = null;
+                details.EnrolledBy = null;
+            }
+        }
+
+        if (id != null) db.Entry(saved).CurrentValues.SetValues(values with { Id = saved.Id, UserId = saved.UserId,
+            Revision = saved.Revision + 1 });
         await Save();
     }
 
@@ -164,7 +202,8 @@ public sealed class Attendance(Accounts db, TimeProvider clock)
         var e = await Find(userId);
         var today = Today;
         return new(e, (await db.Set<Office>().FindAsync(e.OfficeId))!,
-            (await db.Set<Shift>().FindAsync(e.ShiftId))!, (await Reports(today, today, e.Id)).Single());
+            (await db.Set<Shift>().FindAsync(e.ShiftId))!, (await Reports(today, today, e.Id)).Single(),
+            await db.Set<EmployeeDetails>().AnyAsync(d => d.EmployeeId == e.Id && d.ProtectedFace != null));
     }
 
     public async Task<DayReport[]> History(string userId, DateOnly from, DateOnly to) =>
@@ -232,6 +271,13 @@ public sealed class Attendance(Accounts db, TimeProvider clock)
             .OrderByDescending(p => p.Id).FirstOrDefaultAsync();
         Require(input.CheckIn != (last?.CheckIn ?? false), "Punches must alternate, starting with check-in.");
         Require(!input.CheckIn || last == null || shift.MultiplePunches, "Only one session allowed today.");
+        var face = await db.Set<EmployeeDetails>().Where(d => d.EmployeeId == e.Id)
+            .Select(d => d.ProtectedFace).SingleOrDefaultAsync();
+        if (face != null)
+        {
+            if (verifier == null) throw new AttendanceError("Face verification unavailable. Contact HR.");
+            await verifier.Verify(userId, face, input.FaceImage);
+        }
         e.Revision++;
         db.Add(new Punch(e.Id, day, input.CheckIn, now, (int)Math.Round(distance), input.RequestId, office.Id, shift.Id));
         await Save();

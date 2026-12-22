@@ -111,10 +111,11 @@ static class HttpChecks
         await Post(rolesPath + "/add", new() { ["Name"] = "Operations" });
         await http.GetStringAsync(rolesPath + "/4/edit");
         if (!(await http.GetStringAsync(directory + "/add")).Contains("Operations")) throw new Exception("Role choices");
-        var input = new Dictionary<string,string> { ["Email"]="employee@example.org", ["Name"]="Tester",
+        var input = new Dictionary<string,string> { ["Email"]="employee@example.org", ["Name"]="Tester", ["Code"]="EMP-19", ["Joined"]="2025-01-01",
             ["Department"]="IT", ["Designation"]="Dev", ["OfficeId"]="1", ["ShiftId"]="1", ["JobRoleId"]="3" };
         await Post(directory + "/add", input);
-        if (!(await http.GetStringAsync(directory + "/1/edit")).Contains("Tester")) throw new Exception("Edit form");
+        var editor = await http.GetStringAsync(directory + "/1/edit");
+        if (!editor.Contains("Tester") || !editor.Contains("EMP-19") || !editor.Contains("2025-01-01")) throw new Exception("Edit form");
         input["Name"] = "Updated employee";
         input["JobRoleId"] = "4";
         input["Revision"] = "0";

@@ -109,3 +109,50 @@ Registration remains disabled unless Registration__Invite is configured separate
 CI tests the application against temporary MySQL. Deployments compare file hashes
 and delete only matching previously deployed files absent from the package. Use the
 manual verification option after changing published files directly on the server.
+
+## Employee profiles and face verification
+
+Run the complete attendance.sql in the existing Identity database before updating either host.
+The hr_employee_details table stores HR contact information, employee codes, dates and
+optional face enrollment. Existing accounts start without enrollment. In Operations,
+open Employees and add or edit an employee using their registered email.
+
+Local face matching is the default on Windows x64. No AWS account is required.
+Enrollment is optional. Set Face__Enabled=false to disable verification, which blocks
+punches for already enrolled employees. The server must support OpenCvSharpExtern,
+the Visual C++ x64 runtime and native inference. Publish the FaceModels directory
+with the application. Use HTTPS for browser camera access. In the employee editor,
+choose Open camera, capture the employee with consent, confirm consent and save.
+On My attendance, take a new photo for each punch and grant location access.
+
+For separate Web and API processes configure both hosts with the
+same durable ASP.NET Core Data Protection key ring and application name.
+Set DataProtection__SharedDirectory to the same private writable directory outside
+the web root on both hosts to opt into the shared Whitehatone key ring. Switching
+rings can sign out existing users. Restrict filesystem access, encrypt the storage and
+back up the keys separately from the database. A single combined host also needs
+persistent keys across deployments. Losing keys requires re-enrollment.
+
+Only for AWS deployments, explicitly set Face__Provider=AWS, Face__Region to the
+chosen region and Face__Enabled=true on both hosts.
+Use the AWS SDK credential chain with permission for rekognition:DetectFaces and
+rekognition:CompareFaces. Keep credentials on the server. Verify configuration with
+consenting test users before enabling production enrollment. Do not log request bodies.
+
+HR confirms recorded consent before uploading a reference JPEG or PNG up to 2 MB.
+The application stores an encrypted reference, enrollment timestamp and administrator ID.
+Use Remove enrollment and save to clear that record. Check your retention and backup
+procedures separately. Only the AWS provider sends images to AWS.
+The application does not save the submitted punch photo in the attendance database.
+
+For enrolled employees, both check-in and check-out require a match. The API profile
+returns faceRequired. Send faceImage as base64 without a data URL prefix in the punch JSON.
+A failed provider or missing reference decryption key blocks verification. Provide a
+human review and alternate attendance process for failed matches. Do not automatically
+make payroll or disciplinary decisions from a failed match. Evaluate thresholds locally before use. OpenCV uses a cosine threshold of 0.50.
+AWS uses 99 percent similarity. Neither matcher detects replay or proves liveness.
+The local models and licenses come from [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models).
+To test with authorized photos on Windows, run
+`dotnet run --project AttendanceChecks -- --face-check reference.jpg same-person.jpg other-person.jpg`.
+See [CompareFaces](https://docs.aws.amazon.com/rekognition/latest/APIReference/API_CompareFaces.html)
+and [Face Liveness](https://docs.aws.amazon.com/rekognition/latest/dg/face-liveness.html).
