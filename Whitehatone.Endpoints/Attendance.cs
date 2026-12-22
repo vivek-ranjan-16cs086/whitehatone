@@ -199,6 +199,27 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         await db.Set<Employee>().SingleOrDefaultAsync(e => e.UserId == userId)
         ?? throw new AttendanceError("Ask HR to link your account to an employee.");
 
+    public async Task EnrollSelf(string userId, byte[]? image, bool consent)
+    {
+        if (!FaceEnabled) throw new AttendanceError("Face enrollment is unavailable on this site.");
+        if (!consent || image is not { Length: > 0 and <= 2097152 })
+            throw new AttendanceError("Capture your face and confirm consent.");
+        var employee = await Find(userId);
+        var details = await db.Set<EmployeeDetails>().FindAsync(employee.Id);
+        if (details?.ProtectedFace != null) throw new AttendanceError("Your face is already enrolled.");
+        var template = await verifier!.Enroll(userId, image);
+        if (details == null)
+        {
+            details = new EmployeeDetails { Employee = employee };
+            db.Add(details);
+        }
+        details.ProtectedFace = template;
+        details.EnrolledBy = userId;
+        details.EnrolledUtc = clock.GetUtcNow().UtcDateTime;
+        employee.Revision++;
+        await Save();
+    }
+
     public async Task<MyAttendance> Profile(string userId)
     {
         var e = await Find(userId);

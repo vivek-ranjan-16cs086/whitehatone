@@ -2,6 +2,37 @@ using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
+using OpenCvSharp;
+using OpenCvSharp.Dnn;
+
+if (args is ["--liveness-check", var modelPath, var livePath, var spoofPath])
+{
+    using var network = CvDnn.ReadNetFromOnnx(modelPath) ?? throw new InvalidOperationException("Model unavailable.");
+    foreach (var (path, expectedLive) in new[] { (livePath, true), (spoofPath, false) })
+    {
+        using var frame = Cv2.ImRead(path);
+        using var detector = FaceDetectorYN.Create(Path.Combine(AppContext.BaseDirectory, "FaceModels", "face_detection_yunet_2023mar.onnx"), "", frame.Size());
+        using var detections = new Mat();
+        detector.Detect(frame, detections);
+        if (detections.Rows != 1) throw new InvalidOperationException("Expected one face in fixture.");
+        var width = detections.At<float>(0, 2);
+        var height = detections.At<float>(0, 3);
+        var scale = Math.Min(2.7, Math.Min(frame.Width / width, frame.Height / height));
+        var w = (int)(width * scale);
+        var h = (int)(height * scale);
+        var x = Math.Clamp((int)(detections.At<float>(0, 0) + (width - w) / 2), 0, frame.Width - w);
+        var y = Math.Clamp((int)(detections.At<float>(0, 1) + (height - h) / 2), 0, frame.Height - h);
+        using var crop = new Mat(frame, new Rect(x, y, w, h));
+        using var blob = CvDnn.BlobFromImage(crop, 1.0, new Size(80, 80));
+        network.SetInput(blob);
+        using var output = network.Forward();
+        output.GetArray(out float[] scores);
+        Console.WriteLine($"{Path.GetFileName(path)}: {string.Join(", ", scores)}");
+        if (scores.Length != 3 || (Array.IndexOf(scores, scores.Max()) == 1) != expectedLive)
+            throw new InvalidOperationException("Upstream live class did not match the fixture label.");
+    }
+    return;
+}
 
 if (args is ["--face-check", var firstFile, var secondFile, var differentFile])
 {

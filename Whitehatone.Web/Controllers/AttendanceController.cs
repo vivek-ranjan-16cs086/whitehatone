@@ -20,6 +20,7 @@ public class AttendanceController(Attendance service) : Controller
         try
         {
             var profile = await service.Profile(Account);
+            ViewBag.FaceEnabled = service.FaceEnabled;
             ViewBag.History = await service.History(Account, service.Today.AddDays(-6), service.Today);
             return View(profile);
         }
@@ -71,6 +72,10 @@ public class AttendanceController(Attendance service) : Controller
             ModelState.AddModelError("", "Missing location or action.");
         return Submit(() => service.Record(Account, request), nameof(Index));
     }
+
+    [HttpPost("enroll"), RequestSizeLimit(3100000)]
+    public Task<IActionResult> Enroll([FromForm] byte[]? faceImage, [FromForm] bool consent) =>
+        Submit(() => service.EnrollSelf(Account, faceImage, consent), nameof(Index));
 
     [HttpPost("office"), Authorize(Roles = Admin)]
     public Task<IActionResult> Office([FromForm] Office office) => Submit(() => service.AddOffice(office));

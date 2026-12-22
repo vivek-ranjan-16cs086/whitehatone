@@ -6,7 +6,7 @@
     const cancel = document.getElementById("cancel-camera");
     const status = document.getElementById("camera-status");
     const file = document.querySelector(".employee-form input[name=photo]");
-    const target = file || document.querySelector("#gps input[name=FaceImage]");
+    const target = file || document.querySelector("#gps input[name=FaceImage], #self-enrollment input[name=FaceImage]");
     let generation = 0;
     function stop() {
         generation++;
@@ -78,6 +78,6 @@
         canvas.hidden = false;
         start.textContent = "Retake photo";
         cancel.textContent = "Discard";
-        status.textContent = file ? "Photo ready. Confirm consent and save to enroll." : "Photo ready. Submit attendance below.";
+        status.textContent = file || target.form.id === "self-enrollment" ? "Photo ready. Confirm consent and save to enroll." : "Photo ready. Submit attendance below.";
     };
 })();
