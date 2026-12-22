@@ -167,10 +167,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             {
                 Require(!profile.RemoveFace && profile.Consent && !string.IsNullOrEmpty(actor),
                     "Confirm employee consent and clear the removal option before enrolling.");
-                if (verifier == null) throw new AttendanceError("Face provider not configured.");
-                details.ProtectedFace = await verifier.Enroll(saved.UserId, photo);
-                details.EnrolledUtc = clock.GetUtcNow().UtcDateTime;
-                details.EnrolledBy = actor;
+                throw new AttendanceError("Still-image enrollment is disabled. Live enrollment is required.");
             }
             else if (profile.RemoveFace)
             {
@@ -273,14 +270,14 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         Require(!input.CheckIn || last == null || shift.MultiplePunches, "Only one session allowed today.");
         var face = await db.Set<EmployeeDetails>().Where(d => d.EmployeeId == e.Id)
             .Select(d => d.ProtectedFace).SingleOrDefaultAsync();
-        if (face != null)
-        {
-            if (verifier == null) throw new AttendanceError("Face verification unavailable. Contact HR.");
-            await verifier.Verify(userId, face, input.FaceImage);
-        }
+        if (face == null) throw new AttendanceError("Complete live face enrollment before recording attendance.");
+        await RequireLiveAttendance(userId, face, input);
         e.Revision++;
         db.Add(new Punch(e.Id, day, input.CheckIn, now, (int)Math.Round(distance), input.RequestId, office.Id, shift.Id));
         await Save();
         return (await Reports(day, day, e.Id)).Single();
     }
+
+    private static Task RequireLiveAttendance(string userId, byte[] face, PunchRequest input) =>
+        throw new AttendanceError("Attendance requires live identity verification. Still images are unsupported.");
 }
