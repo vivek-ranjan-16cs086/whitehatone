@@ -15,7 +15,7 @@
     }
     @if (activityOnly)
     {
-        <div class="hero"><h1>Activity log</h1><a class="primary" href="/dashboard">Dashboard</a></div>
+        <div class="hero activity-bar"><h1>Activity log</h1><a class="primary" href="/dashboard">Dashboard</a></div>
     }
     else
     {
@@ -37,15 +37,13 @@
                 <button id="copy">Copy</button>
                 <button id="print">Print</button>
                 <button id="export">CSV</button>
-                <button popovertarget="columns">Column visibility ▾</button>
+                <button popovertarget="columns">Column visibility<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#down"/></svg></button>
             </div>
             <div id="columns" popover></div>
-            <select id="type" aria-label="Activity type"><option value="">All activity</option><option>Signed in</option><option>Signed out</option><option>Password changed</option></select>
-            <label class="range">From <input type="date" id="activity-from"></label>
-            <label class="range">To <input type="date" id="activity-to"></label>
-            <button id="clear-dates">Reset dates</button>
-            <label><input type="search" maxlength="150" placeholder="Search recent activities…" aria-label="Search recent activities"></label>
-            <button id="clear" hidden>Reset</button>
+            <div class="activity-search">
+                <input type="date" id="activity-date" aria-label="Activity date">
+                <input type="search" maxlength="150" placeholder="Search recent activities…" aria-label="Search recent activities">
+            </div>
         </div>
         <div class="scroll">
         <table><thead><tr>

@@ -4,19 +4,19 @@
     const find = selector => panel.querySelector(selector);
     const body = find("tbody"), headers = [...panel.querySelectorAll("th")];
     const keys = ["action", "browser", "platform", "address", "time"];
-    const from = find("#activity-from"), to = find("#activity-to");
-    const search = find("input[type=search]"), type = find("#type"), size = find("#size");
+    const date = find("#activity-date");
+    const search = find("input[type=search]"), size = find("#size");
     const prev = find("#prev"), next = find("#next"), retry = find("#retry");
     const copy = find("#copy"), csv = find("#export"), print = find("#print");
     const status = find("#empty"), count = find("#count");
     let start = 0, sort = "time", direction = "desc", draw = 0, controller, timer;
 
     function params() {
-        const query = new URLSearchParams({ sort, direction, search: search.value.trim(), type: type.value });
+        const query = new URLSearchParams({ sort, direction, search: search.value.trim() });
         // Send local midnights as UTC instants, including the entire final day.
-        if (from.value) query.set("from", new Date(from.value + "T00:00:00").toISOString());
-        if (to.value) {
-            const end = new Date(to.value + "T00:00:00");
+        if (date.value) {
+            const end = new Date(date.value + "T00:00:00");
+            query.set("from", end.toISOString());
             end.setDate(end.getDate() + 1);
             query.set("to", end.toISOString());
         }
@@ -52,17 +52,13 @@
         clearTimeout(timer);
         controller?.abort();
         const current = ++draw;
-        from.max = to.value;
-        to.min = from.value;
-        find("#clear").hidden = !(search.value || type.value || from.value || to.value);
-        find("#clear-dates").disabled = !(from.value || to.value);
         prev.disabled = next.disabled = copy.disabled = print.disabled = csv.disabled = true;
         retry.hidden = true;
         count.textContent = "";
         body.replaceChildren();
         status.hidden = false;
-        if (!from.validity.valid || !to.validity.valid) {
-            status.textContent = "Select a valid date range.";
+        if (!date.validity.valid) {
+            status.textContent = "Select a valid date.";
             return;
         }
         status.textContent = "Loading activities…";
@@ -103,12 +99,10 @@
     }
 
     search.oninput = () => reload(true, 300);
-    for (const field of [type, size, from, to]) field.onchange = () => reload();
+    for (const field of [size, date]) field.onchange = () => reload();
     prev.onclick = () => { start = Math.max(0, start - Number(size.value)); reload(false); };
     next.onclick = () => { start += Number(size.value); reload(false); };
     retry.onclick = () => reload(false);
-    find("#clear-dates").onclick = () => { from.value = to.value = ""; reload(); };
-    find("#clear").onclick = () => { search.value = type.value = from.value = to.value = ""; reload(); };
 
     headers.forEach((th, i) => {
         th.firstElementChild.onclick = () => {
