@@ -85,11 +85,21 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
             }
             finally { CryptographicOperations.ZeroMemory(bytes); }
         }
-        catch (Exception ex) when (ex is OpenCVException or OpenCvSharpException or DllNotFoundException
-            or TypeInitializationException or BadImageFormatException or CryptographicException or IOException)
+        catch (CryptographicException ex)
+        {
+            logger.LogError(ex, "Face enrollment protection unavailable");
+            throw new AttendanceError(reference == null ? "The server could not secure your enrollment. Contact HR."
+                : "This server cannot open your saved enrollment. Ask HR to check the site's data protection keys or renew your face enrollment.");
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or TypeInitializationException or BadImageFormatException or IOException)
         {
             logger.LogError(ex, "Local face matching unavailable");
-            throw new AttendanceError("Could not verify the photo. Retry or contact HR.");
+            throw new AttendanceError("The face recognition service is unavailable. Ask HR to check the server installation.");
+        }
+        catch (Exception ex) when (ex is OpenCVException or OpenCvSharpException)
+        {
+            logger.LogError(ex, "Face recognition image processing failed");
+            throw new AttendanceError("The server could not process the face image. Retry with a clear, front-facing photo. If this repeats, ask HR to check the face recognition logs.");
         }
         finally { gate.Release(); }
     }

@@ -12,6 +12,23 @@
             list.querySelector('[data-check="' + key + '"]').textContent = label + " — " + mark;
         }
     }
+    // Score the center of the preview, where the employee is prompted to look.
+    function frameQuality(context, width, height) {
+        const w = Math.max(2, Math.floor(width / 3));
+        const h = Math.max(2, Math.floor(height / 2));
+        const {data} = context.getImageData(Math.floor((width - w) / 2), Math.floor((height - h) / 2), w, h);
+        let detail = 0, exposed = 0;
+        for (let y = 1; y < h; y += 2) {
+            for (let x = 1; x < w; x += 2) {
+                const i = 4 * (y * w + x) + 1;
+                if (data[i] > 12 && data[i] < 245) {
+                    exposed++;
+                    detail += Math.abs(data[i] - data[i - 4]) + Math.abs(data[i] - data[i - 4 * w]);
+                }
+            }
+        }
+        return exposed ? detail / (w * h) : 0;
+    }
     async function capture() {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera unavailable. Open the site over HTTPS with a supported browser.");
         let stream;
@@ -29,9 +46,22 @@
             const canvas = document.createElement("canvas");
             canvas.width = Math.round(video.videoWidth * scale);
             canvas.height = Math.round(video.videoHeight * scale);
-            canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-            return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+            const context = canvas.getContext("2d", {willReadFrequently: true});
+            let bestScore = 0, bestPhoto;
+            message.textContent = "Hold still while the camera selects a clear frame…";
+            for (let frame = 0; frame < 5; frame++) {
+                if (frame) await new Promise(resolve => setTimeout(resolve, 150));
+                context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const score = frameQuality(context, canvas.width, canvas.height);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestPhoto = canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+                }
+            }
+            if (bestPhoto) return bestPhoto;
+            throw new RangeError("The preview is blank or poorly lit. Check the lens and face a light source.");
         } catch (error) {
+            if (error instanceof RangeError) throw error;
             throw new Error(error.name === "NotAllowedError" ? "Camera access was denied. Allow access and retry."
                 : "The camera could not capture a photo. Check that it is connected and available.");
         } finally {
