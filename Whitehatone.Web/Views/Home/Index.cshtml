@@ -5,23 +5,34 @@
     ViewData["IsLogin"] = true;
     bool available = ViewBag.Available;
 }
+<div class="login-brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="5" fill="#1934ab"/><path d="M7 11l5 15 6-12 6 12 5-15" stroke="#fff" stroke-width="3.4" fill="none" stroke-linejoin="round"/></svg><span>Whitehat<span>one</span></span></div>
 <section>
     <form class="login" method="post" action="/login" asp-antiforgery="true">
-        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="5" fill="#2756a8"/><path d="M7 11l5 15 6-12 6 12 5-15" stroke="#fff" stroke-width="3.4" fill="none" stroke-linejoin="round"/></svg>
-        <h1>Welcome back</h1>
+        <h1>Log in to the Whitehatone dashboard</h1>
         @if (TempData["AccountMessage"] is string message) { <p class="notice success" role="status">@message</p> }
-        <p>Sign in to your Whitehatone workspace.</p>
+
         @if (!available)
         {
             <p class="notice" role="status">Sign-in is temporarily unavailable. Please contact your administrator.</p>
         }
         <div asp-validation-summary="ModelOnly" role="alert"></div>
-        <label asp-for="Email">Email address</label>
-        <input asp-for="Email" autocomplete="username" placeholder="you@company.com" required disabled="@(!available)">
-        <span asp-validation-for="Email"></span>
-        <label asp-for="Password"></label>
-        <input asp-for="Password" autocomplete="current-password" placeholder="Enter your password" required disabled="@(!available)">
-        <span asp-validation-for="Password"></span>
-        <button disabled="@(!available)">Sign in <span aria-hidden="true">→</span></button>
+        <input asp-for="Email" aria-label="Email address" aria-describedby="email-error" autocomplete="username" placeholder="Your email address" required disabled="@(!available)">
+        <span id="email-error" asp-validation-for="Email" aria-live="polite"></span>
+        <div id="password-step">
+            <input asp-for="Password" aria-label="Password" aria-describedby="password-error" autocomplete="current-password" placeholder="Your password" required disabled="@(!available)">
+            <span id="password-error" asp-validation-for="Password"></span>
+        </div>
+        <button type="submit" disabled="@(!available)">Sign in</button>
+        <details>
+            <summary>Forgot password?</summary>
+            <p>Contact your Whitehatone administrator to reset your password.</p>
+        </details>
     </form>
 </section>
+<footer><a href="@Url.Action("Privacy", "Home")">Privacy Policy</a>
+    <div>Whitehatone &middot; All rights reserved &copy; @DateTime.UtcNow.Year</div>
+</footer>
+@if (available && ViewData.ModelState.IsValid)
+{
+    <script src="~/js/login.js" asp-append-version="true" defer></script>
+}
