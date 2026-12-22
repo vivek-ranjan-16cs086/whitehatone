@@ -9,6 +9,16 @@ builder.AddWhitehatApi();
 builder.Services.AddAuthentication().AddCookie("Web", options =>
 {
     options.Events.OnValidatePrincipal = Whitehatone.Web.Models.WebSession.Validate;
+    var redirectToLogin = options.Events.OnRedirectToLogin;
+    options.Events.OnRedirectToLogin = context =>
+    {
+        if (context.Request.Path == "/attendance/punch" && context.Request.Headers.Accept == "application/json")
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        }
+        return redirectToLogin(context);
+    };
     options.LoginPath = "/";
     options.Cookie.Name = "Whitehatone.Session";
     options.Cookie.HttpOnly = true;

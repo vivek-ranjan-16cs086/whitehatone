@@ -41,6 +41,12 @@ public sealed record DayReport(int EmployeeId, DateOnly Day, int WorkedMinutes, 
 public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift, DayReport Today, bool FaceRequired = false);
 public sealed record Roster(Employee[] Employees, Office[] Offices, Shift[] Shifts);
 public sealed class AttendanceError(string message) : Exception(message);
+public sealed class PunchChecks
+{
+    public bool? Location { get; internal set; }
+    public bool? Time { get; internal set; }
+    public bool? Face { get; internal set; }
+}
 
 public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null)
 {
@@ -268,7 +274,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         return new(id, day, minutes, late, status, logs);
     }
 
-    public async Task<DayReport> Record(string userId, PunchRequest input)
+    public async Task<DayReport> Record(string userId, PunchRequest input, PunchChecks? checks = null)
     {
         Require(input.RequestId != Guid.Empty && Coordinates(input.Latitude, input.Longitude),
             "Supply a request UUID and valid coordinates.");
@@ -279,6 +285,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         if (prior != null)
         {
             Require(prior.CheckIn == input.CheckIn, "Request ID already used for another action.");
+            if (checks != null) checks.Location = checks.Time = checks.Face = true;
             return (await Reports(prior.Day, prior.Day, e.Id)).Single();
         }
         var office = (await db.Set<Office>().FindAsync(e.OfficeId))!;
@@ -288,16 +295,21 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             + Math.Cos(input.Latitude * rad) * Math.Cos(office.Latitude * rad)
             * Math.Pow(Math.Sin((input.Longitude - office.Longitude) * rad / 2), 2);
         var distance = 12742000 * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
-        Require(distance <= office.RadiusMeters, "Outside the assigned office radius.");
+        if (checks != null) checks.Location = distance <= office.RadiusMeters;
+        Require(distance <= office.RadiusMeters, $"Outside the assigned office radius ({Math.Round(distance)} m away, limit {office.RadiusMeters} m).");
         var last = await db.Set<Punch>().Where(p => p.EmployeeId == e.Id && p.Day == day)
             .OrderByDescending(p => p.Id).FirstOrDefaultAsync();
+        if (checks != null) checks.Time = false;
         Require(input.CheckIn != (last?.CheckIn ?? false), "Punches must alternate, starting with check-in.");
         Require(!input.CheckIn || last == null || shift.MultiplePunches, "Only one session allowed today.");
+        if (checks != null) checks.Time = true;
         var face = await db.Set<EmployeeDetails>().Where(d => d.EmployeeId == e.Id)
             .Select(d => d.ProtectedFace).SingleOrDefaultAsync();
         if (face == null) throw new AttendanceError("Complete live face enrollment before recording attendance.");
         if (!FaceEnabled) throw new AttendanceError("Attendance requires live identity verification.");
-        await verifier!.Verify(userId, face, input.FaceImage);
+        try { await verifier!.Verify(userId, face, input.FaceImage); }
+        catch (AttendanceError) { if (checks != null) checks.Face = false; throw; }
+        if (checks != null) checks.Face = true;
         e.Revision++;
         db.Add(new Punch(e.Id, day, input.CheckIn, now, (int)Math.Round(distance), input.RequestId, office.Id, shift.Id));
         await Save();

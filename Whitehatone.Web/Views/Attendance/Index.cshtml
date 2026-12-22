@@ -30,8 +30,8 @@
         else
         {
             <div class="face-field filters">
-                <span>Face verification required. Capture a new photo for this punch. @(string.Equals(FaceConfig["Face:Provider"], "AWS", StringComparison.OrdinalIgnoreCase) ? "Photos are sent to AWS Rekognition." : "Photos are compared on the attendance server.")</span>
-                <partial name="_FaceCamera" />
+                <span>Face the camera when you clock in or out. Your photo is captured automatically. @(string.Equals(FaceConfig["Face:Provider"], "AWS", StringComparison.OrdinalIgnoreCase) ? "Photos are sent to AWS Rekognition." : "Photos are compared on the attendance server.")</span>
+                <video id="punch-preview" width="240" autoplay muted playsinline hidden></video>
             </div>
         <form asp-action="Punch" method="post" id="gps" class="filters">
             @if (Model.FaceRequired) { <input type="hidden" name="FaceImage"> }
@@ -40,6 +40,9 @@
             <input type="hidden" name="Latitude"><input type="hidden" name="Longitude">
             <button class="primary" disabled="@(nextIn && day.Punches.Length > 0 && !Model.Shift.MultiplePunches)">@(nextIn ? "Clock in" : "Clock out")</button>
             <p role="status">Allow location access within @Model.Office.RadiusMeters metres of this office.</p>
+            <ul aria-live="polite" hidden id="punch-checks">
+                <li data-check="face"></li><li data-check="location"></li><li data-check="time"></li>
+            </ul>
         </form>
         <script src="~/js/attendance.js" asp-append-version="true" defer></script>
         }

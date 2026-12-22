@@ -73,17 +73,19 @@ public class AttendanceController(Attendance service) : Controller
         var success = request.CheckIn ? "You are clocked in." : "You are clocked out.";
         var action = request.CheckIn ? "Clock-in" : "Clock-out";
         var json = Request.Headers.Accept.ToString() == "application/json";
+        var checks = new PunchChecks();
         try
         {
             if (!ModelState.IsValid) throw new AttendanceError("Check the required fields and number formats.");
-            await service.Record(Account, request);
-            TempData["Saved"] = success;
+            var day = await service.Record(Account, request, checks);
+            var punch = day.Punches.Single(p => p.RequestId == request.RequestId);
+            TempData["Saved"] = $"{success} ✓ Face matched · ✓ Within office radius · ✓ Recorded at {punch.At.ToOffset(TimeSpan.FromMinutes(330)):HH:mm:ss} IST.";
             if (json) return Ok(new { message = success });
         }
         catch (AttendanceError e)
         {
             var message = $"{action} failed. {e.Message}";
-            if (json) return BadRequest(new { message });
+            if (json) return BadRequest(new { message, checks });
             TempData["Error"] = message;
         }
         return RedirectToAction(nameof(Index));
