@@ -69,6 +69,13 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
         return View(history.For(id));
     }
 
+    [HttpGet("/dashboard/activity"), Authorize(AuthenticationSchemes = "Web")]
+    public IActionResult ActivityLog()
+    {
+        ViewData["ActivityOnly"] = true;
+        return View("Dashboard", history.For(User.FindFirstValue(ClaimTypes.NameIdentifier)!));
+    }
+
     [HttpPost("/logout"), ValidateAntiForgeryToken, Authorize(AuthenticationSchemes = "Web")]
     public async Task<IActionResult> Logout()
     {

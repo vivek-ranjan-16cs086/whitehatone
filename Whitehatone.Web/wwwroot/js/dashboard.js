@@ -1,6 +1,6 @@
 "use strict";
 const $ = selector => document.querySelector(selector);
-const menu = $("details");
+const menu = $("header details");
 const mobile = matchMedia("(max-width:900px)");
 function navigation(toggle = false) {
     const mode = mobile.matches ? "open" : "expanded";
@@ -28,14 +28,14 @@ document.addEventListener("keydown", event => {
         navigation();
     }
 });
-function section() {
-    const hash = location.hash === "#activity" ? "#activity" : "#overview";
-    document.querySelectorAll("nav a").forEach(link => link.classList.toggle("selected", link.pathname === location.pathname && (location.pathname === "/dashboard" ? link.hash === hash : link.hash === location.hash)));
-    navigation();
-}
-window.onhashchange = section;
-document.querySelectorAll("nav a").forEach(link => link.onclick = () => navigation());
-section();
+const currentPath = location.pathname.replace(/\/$/, "").toLowerCase();
+document.querySelectorAll("nav a").forEach(link => {
+    if (link.pathname === currentPath) {
+        link.classList.add("selected");
+        link.setAttribute("aria-current", "page");
+    }
+    link.onclick = () => navigation();
+});
 if ($("#activity")) {
 
 const rows = Array.from($("tbody").rows);

@@ -68,6 +68,11 @@ static class HttpChecks
             if (!result.IsSuccessStatusCode || body.Contains("notice error")) throw new Exception(path + body[^Math.Min(body.Length,3000)..]);
         }
         await Post("/login", new() { ["Email"]=email, ["Password"]=password });
+        var activity = await http.GetStringAsync("/dashboard/activity");
+        if (!activity.Contains("<h1>Activity log</h1>") || activity.Contains("/dashboard#") ||
+            activity.Contains("/attendance/manage#")) throw new Exception("Dashboard navigation");
+        if (!(await http.GetStringAsync("/attendance/shifts")).Contains("id=\"shifts\""))
+            throw new Exception("Shift navigation");
         await Post("/attendance/office", new() { ["Name"]="HQ", ["Latitude"]="20", ["Longitude"]="80", ["RadiusMeters"]="100" });
         await Post("/attendance/shift", new() { ["Name"]="Day", ["Start"]="10:30", ["GraceMinutes"]="10", ["HalfDayMinutes"]="240", ["FullDayMinutes"]="480", ["MultiplePunches"]="true" });
         await Post("/attendance/employee", new() { ["Email"]="employee@example.org", ["Name"]="Tester", ["Department"]="IT", ["Designation"]="Dev", ["OfficeId"]="1", ["ShiftId"]="1" });
@@ -116,7 +121,9 @@ static class HttpChecks
         }
         if (!(await Change("incorrect")).Contains("validation-summary-errors")) throw new Exception("Current password");
         if (!(await Change(password)).Contains("Password changed.")) throw new Exception("Password update");
-        if (!(await other.GetStringAsync("/dashboard")).Contains("Welcome back")) throw new Exception("Session invalidation");
+        using var expired = await other.GetAsync("/dashboard");
+        if (expired.RequestMessage?.RequestUri?.AbsolutePath != "/" ||
+            !(await expired.Content.ReadAsStringAsync()).Contains("action=\"/login\"")) throw new Exception("Session invalidation");
         await Post("/login", new() { ["Email"]=email, ["Password"]=next });
         if (!(await http.GetStringAsync("/dashboard")).Contains("Example User")) throw new Exception("New login");
     }

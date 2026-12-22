@@ -1,19 +1,11 @@
 @model Roster
-@{ ViewData["Title"] = "Workforce setup"; }
+@{
+    var shiftsOnly = ViewData["ShiftsOnly"] is true;
+    ViewData["Title"] = shiftsOnly ? "Shifts & policies" : "Employees & offices";
+}
 <partial name="_Title" />
-<section class="hr">
-    <div class="heading"><h2>Office locations</h2></div>
-    <form class="editor" asp-action="Office" method="post">
-        <label>Office name<input name="Name" maxlength="100" required></label>
-        <label>Latitude<input name="Latitude" type="number" min="-90" max="90" step="any" required></label>
-        <label>Longitude<input name="Longitude" type="number" min="-180" max="180" step="any" required></label>
-        <label>Radius (metres)<input name="RadiusMeters" type="number" min="1" max="10000" value="100" required></label>
-        <button class="primary">Add office</button>
-    </form>
-    @foreach(var o in Model.Offices) {
-        <p>@o.Name · @o.Latitude, @o.Longitude · @o.RadiusMeters m</p>
-    }
-</section>
+@if (shiftsOnly)
+{
 <section class="hr" id="shifts">
     <div class="heading"><h2>Shifts &amp; attendance policies</h2></div>
     <form class="editor" asp-action="Shift" method="post">
@@ -27,6 +19,22 @@
     </form>
     @foreach(var s in Model.Shifts) {
         <p>@s.Name · @s.Start.ToString("HH:mm") · @s.GraceMinutes min grace · Half / full day @s.HalfDayMinutes / @s.FullDayMinutes min · @(s.MultiplePunches ? "Multiple sessions" : "Single session")</p>
+    }
+</section>
+}
+else
+{
+<section class="hr">
+    <div class="heading"><h2>Office locations</h2></div>
+    <form class="editor" asp-action="Office" method="post">
+        <label>Office name<input name="Name" maxlength="100" required></label>
+        <label>Latitude<input name="Latitude" type="number" min="-90" max="90" step="any" required></label>
+        <label>Longitude<input name="Longitude" type="number" min="-180" max="180" step="any" required></label>
+        <label>Radius (metres)<input name="RadiusMeters" type="number" min="1" max="10000" value="100" required></label>
+        <button class="primary">Add office</button>
+    </form>
+    @foreach(var o in Model.Offices) {
+        <p>@o.Name · @o.Latitude, @o.Longitude · @o.RadiusMeters m</p>
     }
 </section>
 <section class="hr">
@@ -57,3 +65,4 @@
     }
     </tbody></table></div>
 </section>
+}

@@ -42,21 +42,27 @@
 <aside id="rail">
     <div class="identity"><span class="avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span><div>@(account.Name ?? role)<div class="online"><i></i>Online</div></div></div>
     <nav>
-        <small>General</small>
-        <a href="/dashboard#overview"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Dashboard</a>
-        <a href="/dashboard#activity"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pulse"/></svg>Activity log</a>
-        <small>Operations</small>
-        <a href="/attendance"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg><span class="short-label">Attendance</span><span class="full-label">My attendance</span></a>
-        @if (User.IsInRole("SuperAdmin") || User.IsInRole("HR"))
-        {
-            <a href="/attendance/manage"><svg viewBox="0 0 24 24"><use href="#team"/></svg><span class="short-label">Employees</span><span class="full-label">Employees &amp; offices</span></a>
-            <a href="/attendance/manage#shifts"><svg viewBox="0 0 24 24"><use href="#clock"/></svg><span class="short-label">Shifts</span><span class="full-label">Shifts &amp; policies</span></a>
-            <a href="/attendance/reports"><svg viewBox="0 0 24 24"><use href="#report"/></svg><span class="short-label">Reports</span><span class="full-label">Attendance reports</span></a>
-        }
-        <small>Account</small>
-        <a href="/account/profile"><svg viewBox="0 0 24 24"><use href="#person"/></svg>Edit profile</a>
-        <a href="/account/photo"><svg viewBox="0 0 24 24"><use href="#camera"/></svg>Profile photo</a>
-        <a href="/account/password"><svg viewBox="0 0 24 24"><use href="#shield"/></svg>Change password</a>
+        <details open="@(Context.Request.Path.StartsWithSegments("/dashboard"))">
+            <summary>General</summary>
+            <a href="/dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Dashboard</a>
+            <a href="/dashboard/activity"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#pulse"/></svg>Activity log</a>
+        </details>
+        <details open="@(Context.Request.Path.StartsWithSegments("/attendance"))">
+            <summary>Operations</summary>
+            <a href="/attendance"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg><span class="short-label">Attendance</span><span class="full-label">My attendance</span></a>
+            @if (User.IsInRole("SuperAdmin") || User.IsInRole("HR"))
+            {
+                <a href="/attendance/manage"><svg viewBox="0 0 24 24"><use href="#team"/></svg><span class="short-label">Employees</span><span class="full-label">Employees &amp; offices</span></a>
+                <a href="/attendance/shifts"><svg viewBox="0 0 24 24"><use href="#clock"/></svg><span class="short-label">Shifts</span><span class="full-label">Shifts &amp; policies</span></a>
+                <a href="/attendance/reports"><svg viewBox="0 0 24 24"><use href="#report"/></svg><span class="short-label">Reports</span><span class="full-label">Attendance reports</span></a>
+            }
+        </details>
+        <details open="@(Context.Request.Path.StartsWithSegments("/account"))">
+            <summary>Account</summary>
+            <a href="/account/profile"><svg viewBox="0 0 24 24"><use href="#person"/></svg>Edit profile</a>
+            <a href="/account/photo"><svg viewBox="0 0 24 24"><use href="#camera"/></svg>Profile photo</a>
+            <a href="/account/password"><svg viewBox="0 0 24 24"><use href="#shield"/></svg>Change password</a>
+        </details>
     </nav>
     <div class="bottom">
 

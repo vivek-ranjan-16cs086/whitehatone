@@ -1,6 +1,7 @@
 @model WebActivity[]
 @{
     Layout = "_Dashboard";
+    var activityOnly = ViewData["ActivityOnly"] is true;
     var stats = new[] {
         ("Sign-ins", Model.Count(x=>x.Action=="Signed in"), "enter"),
         ("Sign-outs", Model.Count(x=>x.Action=="Signed out"), "exit"),
@@ -12,8 +13,15 @@
     {
         <p class="notice" role="status">You have successfully logged in!</p>
     }
-    <div class="hero"><h1>Dashboard Page</h1><a class="primary" href="#activity">Dashboard</a></div>
-    <a class="primary attendance-link" href="/attendance">+ Record attendance</a>
+    @if (activityOnly)
+    {
+        <div class="hero"><h1>Activity log</h1><a class="primary" href="/dashboard">Dashboard</a></div>
+    }
+    else
+    {
+        <div class="hero"><h1>Dashboard</h1><a class="primary" href="/dashboard/activity">Activity log</a></div>
+        <a class="primary attendance-link" href="/attendance">+ Record attendance</a>
+    }
     <section id="activity">
         <div class="heading"><h2>Recent Activities</h2></div>
         <div class="filters">
@@ -46,8 +54,11 @@
         <footer><span id="count" aria-live="polite"></span>
         <button id="prev" aria-label="Previous page">‹</button><button id="next" aria-label="Next page">›</button></footer>
     </section>
+    @if (!activityOnly)
+    {
     <div class="stats">
         @foreach(var (title,count,icon) in stats){
             <article><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#@icon"/></svg></span><div>@title<strong>@count</strong></div></article>
         }
     </div>
+    }

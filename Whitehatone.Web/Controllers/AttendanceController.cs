@@ -29,6 +29,13 @@ public class AttendanceController(Attendance service) : Controller
     [HttpGet("manage"), Authorize(Roles = Admin)]
     public async Task<IActionResult> Manage() => View(await service.Directory());
 
+    [HttpGet("shifts"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> Shifts()
+    {
+        ViewData["ShiftsOnly"] = true;
+        return View("Manage", await service.Directory());
+    }
+
     [HttpGet("reports"), Authorize(Roles = Admin)]
     public async Task<IActionResult> Reports(DateOnly? from, DateOnly? to, int? employeeId)
     {
@@ -69,7 +76,7 @@ public class AttendanceController(Attendance service) : Controller
     public Task<IActionResult> Office([FromForm] Office office) => Submit(() => service.AddOffice(office));
 
     [HttpPost("shift"), Authorize(Roles = Admin)]
-    public Task<IActionResult> Shift([FromForm] Shift shift) => Submit(() => service.AddShift(shift));
+    public Task<IActionResult> Shift([FromForm] Shift shift) => Submit(() => service.AddShift(shift), nameof(Shifts));
 
     [HttpPost("employee"), Authorize(Roles = Admin)]
     public Task<IActionResult> Employee([FromForm] Employee employee) => Submit(() => service.AddEmployee(employee));
