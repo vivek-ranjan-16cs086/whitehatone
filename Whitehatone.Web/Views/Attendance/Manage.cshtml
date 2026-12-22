@@ -18,9 +18,14 @@
         <label>Multiple sessions<select name="MultiplePunches"><option value="true">Allowed</option><option value="false">Single session</option></select></label>
         <button class="primary">Add shift</button>
     </form>
-    @foreach(var s in Model.Shifts) {
-        <p>@s.Name · @s.Start.ToString("HH:mm") · @s.GraceMinutes min grace · Half / full day @s.HalfDayMinutes / @s.FullDayMinutes min · @(s.MultiplePunches ? "Multiple sessions" : "Single session")</p>
-    }
+    <div class="scroll"><table>
+        <thead><tr><th>Shift</th><th>Start (IST)</th><th>Grace (min)</th><th>Half day (min)</th><th>Full day (min)</th><th>Sessions</th></tr></thead>
+        <tbody>
+        @foreach (var s in Model.Shifts) {
+            <tr><td>@s.Name</td><td>@s.Start.ToString("HH:mm")</td><td>@s.GraceMinutes</td><td>@s.HalfDayMinutes</td><td>@s.FullDayMinutes</td><td>@(s.MultiplePunches ? "Multiple" : "Single")</td></tr>
+        }
+        </tbody>
+    </table></div>
 </section>
 }
 else
@@ -44,8 +49,13 @@ else
         <button class="primary">Add office</button>
     </form>
     <script src="~/js/office-location.js" asp-append-version="true" defer></script>
-    @foreach(var o in Model.Offices) {
-        <p>@o.Name · @o.Latitude, @o.Longitude · @o.RadiusMeters m</p>
-    }
+    <div class="scroll"><table>
+        <thead><tr><th>Office</th><th>Latitude</th><th>Longitude</th><th>Radius (metres)</th></tr></thead>
+        <tbody>
+        @foreach (var o in Model.Offices) {
+            <tr><td>@o.Name</td><td>@o.Latitude</td><td>@o.Longitude</td><td>@o.RadiusMeters</td></tr>
+        }
+        </tbody>
+    </table></div>
 </section>
 }

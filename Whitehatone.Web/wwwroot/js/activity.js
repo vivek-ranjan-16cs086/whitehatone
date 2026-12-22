@@ -9,6 +9,7 @@
     const prev = find("#prev"), next = find("#next"), retry = find("#retry");
     const copy = find("#copy"), csv = find("#export"), print = find("#print");
     const status = find("#empty"), count = find("#count");
+    const pager = tablePager(find("footer"), page => { start = page * Number(size.value); reload(false); });
     let start = 0, sort = "time", direction = "desc", draw = 0, controller, timer;
 
     function params() {
@@ -55,6 +56,7 @@
         prev.disabled = next.disabled = copy.disabled = print.disabled = csv.disabled = true;
         retry.hidden = true;
         count.textContent = "";
+        pager.clear();
         body.replaceChildren();
         status.hidden = false;
         if (!date.validity.valid) {
@@ -85,7 +87,7 @@
             render(result.data);
             status.hidden = total > 0;
             status.textContent = "No matching activity.";
-            count.textContent = total ? (start + 1) + "–" + end + " of " + total : "0 results";
+            pager.show(start, Number(size.value), total);
             prev.disabled = start === 0;
             next.disabled = end >= total;
             copy.disabled = print.disabled = csv.disabled = !total;

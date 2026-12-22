@@ -14,12 +14,6 @@
             <a class="primary" asp-action="AddEmployee">+ Add employee</a>
         }
     </div>
-    @if (Model.Employees.Length == 0)
-    {
-        <p>No employees yet.</p>
-    }
-    else
-    {
         <div class="scroll"><table>
             <thead><tr><th>Employee</th><th>Job role</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th><th>Actions</th></tr></thead>
             <tbody>
@@ -41,5 +35,4 @@
             }
             </tbody>
         </table></div>
-    }
 </section>

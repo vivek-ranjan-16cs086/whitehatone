@@ -4,8 +4,8 @@
 <table><thead><tr><th>Day</th><th>Employee</th><th>Status</th><th>Worked</th><th>Punches (IST)</th></tr></thead>
 <tbody>
 @foreach (var day in Model.OrderByDescending(d => d.Day)) {
-    <tr><td>@day.Day.ToString("dd MMM yyyy")</td><td>@(names?[day.EmployeeId] ?? "You")</td>
-    <td>@day.Status @(day.Late ? "· Late" : "")</td><td>@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</td>
+    <tr><td data-value="@day.Day.DayNumber">@day.Day.ToString("dd MMM yyyy")</td><td>@(names?[day.EmployeeId] ?? "You")</td>
+    <td>@day.Status @(day.Late ? "· Late" : "")</td><td data-value="@day.WorkedMinutes">@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</td>
     <td>@string.Join(" · ",day.Punches.Select(p => (p.CheckIn ? "In " : "Out ") + p.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm")))</td></tr>
 }
 </tbody></table>
