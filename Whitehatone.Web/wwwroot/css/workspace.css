@@ -28,7 +28,7 @@ button:hover{background:#1e427e}
     justify-content: flex-start;
     min-height: 100vh;
     min-height: 100dvh;
-    padding: clamp(24px, 6vh, 48px) 16px 18px;
+    padding: clamp(24px, 6vh, 40px) 16px 10px;
     background: #f3f4f8;
     font-family: "Segoe UI", sans-serif;
     text-align: center;
@@ -38,25 +38,26 @@ button:hover{background:#1e427e}
     display: flex;
     align-items: center;
     gap: 7px;
-    margin-bottom: clamp(24px, 6vh, 44px);
-    font: 700 30px/1 Arial, sans-serif;
+    margin-bottom: clamp(24px, 6vh, 36px);
+    font: 700 25px/1 Arial, sans-serif;
     letter-spacing: -1.2px;
     color: #1934ab;
 }
+.login-brand svg { width: 30px; height: 30px; }
 .login-brand span span { color: #008bd3; }
 .login-page section {
-    width: min(452px, 100%);
+    width: min(378px, 100%);
     border: 0;
     border-radius: 10px;
     box-shadow: 0 5px 18px #20284416;
 }
 .login {
     width: 100%;
-    min-height: clamp(350px, 55vh, 444px);
-    padding: 38px clamp(22px, 6vw, 56px);
+    min-height: clamp(320px, 65vh, 420px);
+    padding: 32px clamp(20px, 6vw, 48px);
 }
-.login h1 { font-size: 19px; font-weight: 700; margin-bottom: 48px; }
-.login input { height: 52px; padding: 10px; font-size: 15px; border-color: #bbc1ce; }
+.login h1 { font-size: 16px; font-weight: 700; margin-bottom: 40px; }
+.login input { height: 44px; padding: 8px; font-size: 13px; border-color: #bbc1ce; }
 .login input:focus { outline: 2px solid #1934ab; outline-offset: -2px; }
 .login input[aria-invalid=true], .login input.input-validation-error {
     outline: 2px solid #ed443a;
@@ -71,12 +72,17 @@ button:hover{background:#1e427e}
     font-size: 12px;
     text-align: left;
 }
-.login button { background: #1934ab; padding: 9px; font-size: 16px; }
+.login button { background: #1934ab; padding: 6px; font-size: 14px; }
 .login button:hover:enabled { background: #102682; }
-.login details { margin-top: 50px; }
+.login details { margin-top: 40px; font-size: 13px; }
 .login summary { cursor: pointer; color: #576580; list-style: none; }
 .login summary::-webkit-details-marker { display: none; }
 .login summary:hover, .login-page a:hover { text-decoration: underline; }
-.login-page footer { margin-top: 18px; color: #40516b; font-size: 13px; }
+.login-page footer { margin-top: 14px; color: #40516b; font-size: 12px; }
 .login-page a { color: #626c7e; font-weight: 600; text-decoration: none; }
 .login-page footer div { margin-top: 10px; }
+
+@media (max-width: 600px) {
+    .login input { font-size: 16px; }
+    .login button { min-height: 44px; }
+}
