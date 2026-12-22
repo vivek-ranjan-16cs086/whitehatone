@@ -71,7 +71,7 @@
                 file.files = transfer.files;
             } catch {
                 reset();
-                status.textContent = "Use the photo upload field on this browser.";
+                status.textContent = "Try camera capture in a current browser.";
                 return;
             }
         } else target.value = encoded;

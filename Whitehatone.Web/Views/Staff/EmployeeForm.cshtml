@@ -63,9 +63,7 @@
                 }
                 @if (ViewBag.FaceEnabled)
                 {
-                    <label>Reference photo (JPEG or PNG, up to 2 MB)
-                        <input type="file" name="photo" accept="image/jpeg,image/png">
-                    </label>
+                    <input type="file" name="photo" accept="image/jpeg" hidden>
                     <partial name="_FaceCamera" />
                     <span>Enrollment stores a protected reference for check-in and check-out.
                         @(string.Equals(FaceConfig["Face:Provider"], "AWS", StringComparison.OrdinalIgnoreCase) ? "Photos are sent to AWS Rekognition." : "Photos are compared on the attendance server.")

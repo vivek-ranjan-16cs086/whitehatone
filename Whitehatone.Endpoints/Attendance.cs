@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Hosting;
+
 
 namespace Whitehatone.Endpoints;
 
@@ -42,7 +42,7 @@ public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift,
 public sealed record Roster(Employee[] Employees, Office[] Offices, Shift[] Shifts);
 public sealed class AttendanceError(string message) : Exception(message);
 
-public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null, IHostEnvironment? environment = null)
+public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null)
 {
     public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Offset).DateTime);
     private static readonly TimeSpan Offset = TimeSpan.FromMinutes(330);
@@ -118,8 +118,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
 
     public Task AddEmployee(Employee employee) => SaveEmployee(null, employee);
 
-    public bool FaceEnabled => environment?.IsDevelopment() == true && verifier is LocalFaceVerifier { Enabled: true }
-        && Environment.GetEnvironmentVariable("WHITEHAT_FACE_DEMO") == "1";
+    public bool FaceEnabled => verifier is LocalFaceVerifier { Enabled: true };
     public Task<EmployeeDetails?> Details(int id) => db.Set<EmployeeDetails>().AsNoTracking()
         .SingleOrDefaultAsync(d => d.EmployeeId == id);
 
