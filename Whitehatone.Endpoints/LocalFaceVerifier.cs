@@ -19,9 +19,22 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
     private FaceDetectorYN? detector;
     private Net? encoder;
 
-    public bool Enabled => config.GetValue("Face:Enabled", true) &&
-        string.Equals(config["Face:Provider"] ?? "Local", "Local", StringComparison.OrdinalIgnoreCase) &&
-        OperatingSystem.IsWindows() && Environment.Is64BitProcess && File.Exists(DetectorFile) && File.Exists(EncoderFile);
+    public string? UnavailableReason
+    {
+        get
+        {
+            if (!config.GetValue("Face:Enabled", true)) return "Face verification is disabled in the site settings.";
+            if (!string.Equals(config["Face:Provider"] ?? "Local", "Local", StringComparison.OrdinalIgnoreCase))
+                return "Select the Local face provider in the site settings.";
+            if (!OperatingSystem.IsWindows() || !Environment.Is64BitProcess)
+                return "The face matcher requires a 64-bit Windows application process.";
+            if (!File.Exists(DetectorFile) || !File.Exists(EncoderFile))
+                return "The face model files are missing from the deployment.";
+            return null;
+        }
+    }
+
+    public bool Enabled => UnavailableReason == null;
 
     private IDataProtector Protector(string account) => keys.CreateProtector("EmployeeFace.v1", account);
 
