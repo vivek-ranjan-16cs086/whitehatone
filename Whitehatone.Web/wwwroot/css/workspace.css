@@ -5,16 +5,12 @@ header{background:white;border-bottom:1px solid #dfe5ef;height:60px;padding:0 6%
 .brand{color:#2756a8;gap:11px;font-size:19px;font-weight:700}
 main{justify-content:center;min-height:calc(100svh - 60px);padding:28px 5% 9vh}
 section{width:min(920px,100%);border:1px solid #dfe5ef;background:white;overflow:hidden;box-shadow:0 22px 70px #133e3910}
-aside{width:44%;align-self:stretch;position:relative}
-aside svg{position:absolute;width:100%;height:100%}
-.login{flex:1;padding:clamp(32px,6vw,76px) clamp(24px,5vw,62px);min-width:0}
 h1{margin:0;font-size:21px;line-height:1.4;font-weight:400}
 p{color:#50617b;margin:10px 0 30px}
 label{display:block;font-weight:700;margin:20px 0 7px;font-size:14px}
 input,button{font:inherit;width:100%;padding:13px 16px;border:1px solid #cad6e9;color:inherit}
 button{background:#2756a8;color:white;cursor:pointer;font-weight:700;border-color:transparent}
-.login button{margin-top:28px}
-button span{float:right}
+
 button:hover{background:#1e427e}
 :focus-visible{outline:3px solid #7199db;outline-offset:2px}
 :disabled{cursor:not-allowed;opacity:.65}
@@ -24,5 +20,47 @@ button:hover{background:#1e427e}
 .dashboard{display:block;padding:7%;overflow-wrap:anywhere}
 .dashboard p{margin-bottom:0}
 .quiet{padding:8px 14px;font-size:14px}
-@media(max-width:700px){aside{display:none}header{height:72px}.brand{font-size:19px}main{min-height:calc(100svh - 72px)}}
+@media(max-width:700px){header{height:72px}.brand{font-size:19px}main{min-height:calc(100svh - 72px)}}
 .notice.success{background:#eaf7f1;color:#09574d}
+
+.login-page {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 24px 16px;
+    background: radial-gradient(ellipse at top, #dce9ff, transparent 65%), #f5f8fd;
+}
+.login-page section {
+    width: min(388px, 100%);
+    border-radius: 20px;
+    box-shadow: 0 18px 54px #183a7412, 0 3px 8px #183a7408;
+}
+.login {
+    width: 100%;
+    padding: 32px clamp(20px, 6vw, 34px);
+    --radius: 9px;
+}
+.login svg {
+    display: block;
+    margin: 0 auto 12px;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    box-shadow: 0 5px 12px #2756a833;
+}
+.login h1 { text-align: center; font-size: 24px; font-weight: 700; letter-spacing: -.6px; }
+.login p { text-align: center; margin: 5px 0 22px; }
+.login label { margin: 15px 0 6px; font-size: 13px; }
+.login input, .login button { padding: 11px 13px; }
+.login input:focus { border-color: #366dd5; outline: 3px solid #e2ecff; outline-offset: 0; }
+.login input.input-validation-error { border-color: #b34830; }
+.login button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 22px;
+    background: linear-gradient(110deg, #3069d2, #234fa6);
+    box-shadow: 0 4px 10px #2756a826;
+}
+.login button span { font-size: 18px; line-height: 1; }
+.login button:hover:enabled { background: #204b99; }

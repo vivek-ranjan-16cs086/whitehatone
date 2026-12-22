@@ -1,5 +1,6 @@
 @{
     Layout = null;
+    var isLogin = ViewData["IsLogin"] is true;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -11,13 +12,16 @@
     <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true">
 </head>
 <body>
-    <header>
+    @if (!isLogin)
+    {
+        <header>
         <div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="5" fill="#2756a8"/><path d="M7 11l5 15 6-12 6 12 5-15" stroke="#fff" stroke-width="3.4" fill="none" stroke-linejoin="round"/></svg>Whitehatone</div>
         @if (User.Identity?.IsAuthenticated == true)
         {
             <form method="post" action="/logout" asp-antiforgery="true"><button class="quiet">Sign out</button></form>
         }
-    </header>
-    <main>@RenderBody()</main>
+        </header>
+    }
+    <main class="@(isLogin ? "login-page" : null)">@RenderBody()</main>
 </body>
 </html>

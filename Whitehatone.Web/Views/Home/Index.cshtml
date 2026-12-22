@@ -2,23 +2,12 @@
 @{
     Layout = "_Workspace";
     ViewData["Title"] = "Sign in";
+    ViewData["IsLogin"] = true;
     bool available = ViewBag.Available;
 }
 <section>
-    <aside aria-hidden="true">
-        <svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice">
-            <rect width="400" height="500" fill="#182335"/>
-            <circle cx="277" cy="140" r="65" fill="#edf4ff"/>
-            <path fill="#2756a8" d="M0 135Q162 164 400 438V500H0Z"/>
-            <path fill="#779edc" d="M0 460Q210 210 400 208V500H0Z"/>
-            <path fill="#1d407c" d="M0 259Q192 278 400 510H0Z"/>
-            @for (var i=0; i<26; i++)
-            {
-                <path d="M-20 @(302+i*10) Q180 @(325+i*10) 430 @(560+i*10)" stroke="#adcaff" opacity=".6" fill="none"/>
-            }
-        </svg>
-    </aside>
     <form class="login" method="post" action="/login" asp-antiforgery="true">
+        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="5" fill="#2756a8"/><path d="M7 11l5 15 6-12 6 12 5-15" stroke="#fff" stroke-width="3.4" fill="none" stroke-linejoin="round"/></svg>
         <h1>Welcome back</h1>
         @if (TempData["AccountMessage"] is string message) { <p class="notice success" role="status">@message</p> }
         <p>Sign in to your Whitehatone workspace.</p>
