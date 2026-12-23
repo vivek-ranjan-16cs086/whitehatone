@@ -93,7 +93,10 @@ public class AttendanceController(Attendance service) : Controller
 
     [HttpPost("enroll"), RequestSizeLimit(3100000)]
     public Task<IActionResult> Enroll([FromForm] byte[]? faceImage, [FromForm] bool consent) =>
-        Submit(() => service.EnrollSelf(Account, faceImage, consent), nameof(Index), "Your face was registered successfully.");
+        Submit(() => {
+            EnrollmentCameraController.RequireCapture(HttpContext, "self", faceImage);
+            return service.EnrollSelf(Account, faceImage, consent);
+        }, nameof(Index), "Your face was registered successfully.");
 
     [HttpPost("office"), Authorize(Roles = Admin)]
     public Task<IActionResult> Office([FromForm] Office office) => Submit(() => service.AddOffice(office));

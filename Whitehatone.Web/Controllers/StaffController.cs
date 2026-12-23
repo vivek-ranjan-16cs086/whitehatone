@@ -96,7 +96,11 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
             {
                 if (photo?.Length > 2097152) throw new AttendanceError("Choose a photo up to 2 MB.");
                 using var buffer = new MemoryStream();
-                if (photo != null) await photo.CopyToAsync(buffer);
+                if (photo != null)
+                {
+                    await photo.CopyToAsync(buffer);
+                    EnrollmentCameraController.RequireCapture(HttpContext, input.Email.Trim().ToUpperInvariant(), buffer.ToArray());
+                }
                 await using var transaction = await accounts.Database.BeginTransactionAsync();
                 if (id == null && User.IsInRole("SuperAdmin"))
                 {

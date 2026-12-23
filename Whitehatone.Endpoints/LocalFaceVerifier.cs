@@ -109,7 +109,24 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         finally { gate.Release(); }
     }
 
-    private Mat Encode(byte[] bytes, bool requireLiveness = false)
+    public async Task<(double Yaw, double Width, double X, double Y, float[] Features)> MeasureEnrollmentFrame(byte[] frame)
+    {
+        if (!Enabled || frame.Length is < 4 or > 524288)
+            throw new AttendanceError("A local camera frame up to 512 KB is required.");
+        if (!await gate.WaitAsync(TimeSpan.FromSeconds(3)))
+            throw new AttendanceError("Camera verification is busy. Hold your position.");
+        try
+        {
+            (double Yaw, double Width, double X, double Y) pose = default;
+            using var embedding = Encode(frame, observe: (yaw, width, x, y) => pose = (yaw, width, x, y));
+            if (!embedding.GetArray(out float[] features) || features.Length != 128)
+                throw new AttendanceError("Face measurement unavailable.");
+            return (pose.Yaw, pose.Width, pose.X, pose.Y, features);
+        }
+        finally { gate.Release(); }
+    }
+
+    private Mat Encode(byte[] bytes, bool requireLiveness = false, Action<double,double,double,double>? observe = null)
     {
         if (!(bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 }) ||
             bytes.AsSpan().StartsWith(new byte[] { 137,80,78,71,13,10,26,10 })))
@@ -130,6 +147,15 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         if (faces.Rows < 1) throw new AttendanceError("No face detected. Center your face in the preview with light in front of you.");
         if (faces.Rows > 1) throw new AttendanceError("Multiple faces detected. Only your face should be in the preview.");
         if (faces.At<float>(0, 2) < 65) throw new AttendanceError("Your face is too far from the camera. Move closer and retry.");
+        if (observe != null)
+        {
+            var eyeLeft = faces.At<float>(0, 4);
+            var eyeRight = faces.At<float>(0, 6);
+            var yaw = (faces.At<float>(0, 8) - (eyeLeft + eyeRight) / 2) / Math.Max(1, eyeRight - eyeLeft);
+            observe(yaw, faces.At<float>(0, 2) / scaled.Width,
+                (faces.At<float>(0, 0) + faces.At<float>(0, 2) / 2) / scaled.Width,
+                (faces.At<float>(0, 1) + faces.At<float>(0, 3) / 2) / scaled.Height);
+        }
 
         // YuNet landmarks in SFace order: eyes, nose and mouth corners.
         if (requireLiveness)

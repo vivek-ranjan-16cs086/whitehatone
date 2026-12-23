@@ -10,6 +10,34 @@ catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode =
 
 static async Task RunChecks(string[] args)
 {
+    if (args is ["--stationary-enrollment-check", var portrait])
+    {
+        using var logger = LoggerFactory.Create(builder => builder.AddConsole());
+        using var local = new LocalFaceVerifier(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(),
+            new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), logger.CreateLogger<LocalFaceVerifier>());
+        using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+        var controller = new Whitehatone.Web.Controllers.EnrollmentCameraController(cache, local);
+        controller.ControllerContext.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                [new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, "camera-test")], "test"))
+        };
+        var bytes = File.ReadAllBytes(portrait);
+        async Task<System.Text.Json.JsonElement> Frame(string? ticket, int step)
+        {
+            var response = await controller.Frame(bytes, ticket, "self", step) as Microsoft.AspNetCore.Mvc.OkObjectResult;
+            return System.Text.Json.JsonSerializer.SerializeToElement(response?.Value);
+        }
+        var initialPose = await Frame(null, 0);
+        if (!initialPose.GetProperty("accepted").GetBoolean()) throw new Exception("Fixture must be centered and facing forward.");
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            await Task.Delay(850);
+            var next = await Frame(initialPose.GetProperty("ticket").GetString(), 1);
+            if (next.GetProperty("accepted").GetBoolean()) throw new Exception("Still portrait passed the turn step.");
+        }
+        Console.WriteLine("Stationary face stayed on the first turn prompt.");
+        return;
+    }
     if (args is ["--liveness-check", var modelPath, var livePath, var spoofPath])
     {
         using var network = new PassiveLiveness(modelPath);

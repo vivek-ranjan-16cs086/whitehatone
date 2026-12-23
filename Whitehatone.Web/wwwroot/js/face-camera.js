@@ -7,6 +7,8 @@
     const file = document.querySelector(".employee-form input[name=photo]");
     const target = file || document.querySelector("#gps input[name=FaceImage], #self-enrollment input[name=FaceImage]");
     let generation = 0;
+    const form = start.closest("form");
+    const ticket = form.elements.captureTicket;
     function stop() {
         generation++;
         video.srcObject?.getTracks().forEach(track => track.stop());
@@ -17,6 +19,7 @@
     function reset() {
         stop();
         target.value = "";
+        ticket.value = "";
         canvas.width = 0;
         canvas.hidden = cancel.hidden = true;
         status.textContent = "";
@@ -31,6 +34,15 @@
     cancel.onclick = reset;
     start.onclick = async () => {
         reset();
+        if (!form.querySelector('input[name="Consent"], input[name="consent"]')?.checked) {
+            status.textContent = "Confirm enrollment consent before opening the camera.";
+            return;
+        }
+        const subject = file ? form.elements.Email.value.trim().toUpperCase() : "self";
+        if (!subject) {
+            status.textContent = "Enter the employee login email before starting the camera.";
+            return;
+        }
         const token = generation;
         start.disabled = true;
         cancel.hidden = false;
@@ -53,25 +65,49 @@
                 "Face forward again and move a little closer. Keep your chin and forehead in view.",
                 "Look directly into the camera and hold still for your registration photo."
             ];
-            for (const [index, prompt] of prompts.entries()) {
-                status.textContent = `Step ${index + 1} of ${prompts.length}. ${prompt}`;
-                await new Promise(resolve => setTimeout(resolve, 3000));
+            const deadline = Date.now() + 110000;
+            for (let index = 0; index < prompts.length;) {
+                const prompt = `Step ${index + 1} of 5. ${prompts[index]}`;
+                status.textContent = prompt;
+                await new Promise(resolve => setTimeout(resolve, 850));
                 if (token !== generation) return;
+                if (Date.now() > deadline) throw new Error("Capture timed out. Open the camera and try again.");
+                const encoded = readFrame();
+                const data = new FormData();
+                data.append("frame", encoded);
+                data.append("step", String(index));
+                data.append("target", subject);
+                data.append("ticket", ticket.value);
+                data.append("__RequestVerificationToken", form.elements.__RequestVerificationToken.value);
+                const response = await fetch(ticket.dataset.frameUrl, {method:"POST", body:data});
+                if (token !== generation) return;
+                const result = await response.json();
+                if (token !== generation) return;
+                if (!response.ok) throw new Error(result.message || "Camera verification unavailable. Try again.");
+                if (result.accepted) {
+                    ticket.value = result.ticket;
+                    if (++index === prompts.length) capturePhoto(encoded);
+                } else if (result.message) {
+                    status.textContent = prompt + " " + result.message;
+                    await new Promise(resolve => setTimeout(resolve, 900));
+                    if (token !== generation) return;
+                }
             }
-            capturePhoto();
-        } catch {
+        } catch (error) {
             if (token !== generation) return;
             reset();
-            status.textContent = "Allow camera access over HTTPS or contact HR.";
+            status.textContent = error.name === "NotAllowedError" ? "Allow camera access to register your face." : error.message;
         }
     };
-    function capturePhoto() {
+    function readFrame() {
         if (!video.videoWidth || video.readyState < 2) throw new Error("Camera frame unavailable");
         const scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
         canvas.width = Math.round(video.videoWidth * scale);
         canvas.height = Math.round(video.videoHeight * scale);
         canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-        const encoded = canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+        return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+    }
+    function capturePhoto(encoded) {
         stop();
         if (file) {
             try {
