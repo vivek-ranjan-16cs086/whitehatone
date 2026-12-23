@@ -195,21 +195,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             }
             db.Entry(details).CurrentValues.SetValues(profile);
             details.Code = string.IsNullOrWhiteSpace(profile.Code) ? null : profile.Code.Trim().ToUpperInvariant();
-            if (photo != null)
-            {
-                Require(!profile.RemoveFace && profile.Consent && !string.IsNullOrEmpty(actor),
-                    "Confirm employee consent and clear the removal option before enrolling.");
-                if (!FaceEnabled) throw new AttendanceError("Live enrollment is required.");
-                details.ProtectedFace = await verifier!.Enroll(saved.UserId, photo);
-                details.EnrolledUtc = clock.GetUtcNow().UtcDateTime;
-                details.EnrolledBy = actor;
-            }
-            else if (profile.RemoveFace)
-            {
-                details.ProtectedFace = null;
-                details.EnrolledUtc = null;
-                details.EnrolledBy = null;
-            }
+            Require(photo == null && !profile.RemoveFace, "Use employee enrollment or the approved reset workflow.");
         }
 
         if (id != null) db.Entry(saved).CurrentValues.SetValues(values with { Id = saved.Id, UserId = saved.UserId,
@@ -244,11 +230,15 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             db.Add(details);
         }
         details.ProtectedFace = template;
+        Audit(employee.Id, userId, "Enrollment", null);
         details.EnrolledBy = userId;
         details.EnrolledUtc = clock.GetUtcNow().UtcDateTime;
         employee.Revision++;
         await Save();
     }
+
+    public Task<bool> PendingEnrollment(string userId) => db.Set<Employee>().AnyAsync(e => e.UserId == userId &&
+        !RemovedUsers.Contains(e.UserId) && !db.Set<EmployeeDetails>().Any(d => d.EmployeeId == e.Id && d.ProtectedFace != null));
 
     public async Task<MyAttendance> Profile(string userId)
     {
@@ -259,11 +249,30 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             await db.Set<EmployeeDetails>().AnyAsync(d => d.EmployeeId == e.Id && d.ProtectedFace != null));
     }
 
+    private void Audit(int employeeId, string actor, string action, string? reason) =>
+        db.Add(new FaceAudit { EmployeeId = employeeId, Actor = actor, Action = action, Reason = reason, AtUtc = clock.GetUtcNow().UtcDateTime });
+
+    public async Task ResetEnrollment(int id, string actor, string reason, int revision)
+    {
+        Require(!string.IsNullOrWhiteSpace(reason) && reason.Trim().Length <= 300, "Enter a reset reason (maximum 300 characters).");
+        var employee = await db.Set<Employee>().FindAsync(id) ?? throw new AttendanceError("Employee not found.");
+        Require(employee.UserId != actor && employee.Revision == revision, "Ask another authorized reviewer or refresh the employee record.");
+        var details = await db.Set<EmployeeDetails>().FindAsync(id);
+        if (details?.ProtectedFace == null) throw new AttendanceError("Enrollment already pending.");
+        Audit(id, actor, "Reset approved", reason.Trim());
+        details.ProtectedFace = null;
+        details.EnrolledBy = null;
+        details.EnrolledUtc = null;
+        employee.Revision++;
+        await Save();
+    }
+
     public async Task WithdrawConsent(string userId)
     {
         var employee = await Find(userId);
         var details = await db.Set<EmployeeDetails>().FindAsync(employee.Id);
         if (details?.ProtectedFace == null) return;
+        Audit(employee.Id, userId, "Consent withdrawn", null);
         details.ProtectedFace = null;
         details.EnrolledUtc = null;
         details.EnrolledBy = null;
@@ -375,7 +384,14 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         if (face == null) throw new AttendanceError("Complete live face enrollment before recording attendance.");
         if (!FaceEnabled) throw new AttendanceError("Attendance requires live identity verification.");
         try { await verifier!.Verify(userId, face, input.FaceImage); }
-        catch (FaceMismatchError) { if (checks != null) checks.Face = false; throw; }
+        catch (AttendanceError error)
+        {
+            if (checks != null) checks.Face = false;
+            Audit(e.Id, userId, "Verification rejected", error.GetType().Name);
+            await Save();
+            throw;
+        }
+        Audit(e.Id, userId, input.CheckIn ? "Clock-in verified" : "Clock-out verified", null);
         if (checks != null) checks.Face = true;
         e.Revision++;
         db.Add(new Punch(e.Id, day, input.CheckIn, now, (int)Math.Round(distance), input.RequestId, office.Id, shift.Id));

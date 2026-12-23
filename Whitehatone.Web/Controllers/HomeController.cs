@@ -50,6 +50,8 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
                 await HttpContext.SignInAsync("Web", new ClaimsPrincipal(identity));
                 history.Record(user.Id, "Signed in", HttpContext);
                 TempData["SignedIn"] = true;
+                if (await HttpContext.RequestServices.GetRequiredService<Attendance>().PendingEnrollment(user.Id))
+                    return RedirectToAction("Registration", "Attendance");
                 return RedirectToAction(nameof(Dashboard));
             }
             ModelState.AddModelError("", "The email or password is incorrect.");
@@ -63,9 +65,12 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
     }
 
     [HttpGet("/dashboard"), Authorize(AuthenticationSchemes = "Web")]
-    public IActionResult Dashboard()
+    public async Task<IActionResult> Dashboard()
     {
         var id = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        if (!User.IsInRole("HR") && !User.IsInRole("SuperAdmin") &&
+            await HttpContext.RequestServices.GetRequiredService<Attendance>().PendingEnrollment(id))
+            return RedirectToAction("Registration", "Attendance");
         return View(history.For(id));
     }
 

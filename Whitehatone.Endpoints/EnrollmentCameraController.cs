@@ -1,3 +1,7 @@
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
@@ -5,9 +9,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using Whitehatone.Endpoints;
 
-namespace Whitehatone.Web.Controllers;
+namespace Whitehatone.Endpoints;
 
-[Authorize(AuthenticationSchemes = "Web")]
+
 [AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("attendance/enrollment-camera")]
@@ -27,13 +31,13 @@ public sealed class EnrollmentCameraController(IMemoryCache cache, IFaceVerifier
         public byte[]? Digest;
     }
 
-    [HttpPost, RequestSizeLimit(800000)]
+    [HttpPost, RequestSizeLimit(800000), Authorize(AuthenticationSchemes = "Web")]
     public async Task<IActionResult> Frame(byte[]? frame, string? ticket, string target, int step)
     {
-        var actor = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var actor = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub")!;
         if (string.IsNullOrWhiteSpace(target) || target.Length > 256 || frame == null || verifier is not LocalFaceVerifier local)
             return BadRequest(new { message = "Live camera verification is unavailable." });
-        if (target != "self" && !User.IsInRole("HR") && !User.IsInRole("SuperAdmin")) return Forbid();
+        if (target != "self") return Forbid();
         Capture? capture = null;
         if (ticket != null && (!cache.TryGetValue("camera:" + ticket, out capture) || capture == null ||
             capture.Actor != actor || capture.Target != target))
@@ -98,7 +102,24 @@ public sealed class EnrollmentCameraController(IMemoryCache cache, IFaceVerifier
         }
     }
 
-    internal static void RequireCapture(HttpContext context, string target, byte[]? frame)
+    [HttpPost("/api/v1/attendance/me/enrollment/frames"), Authorize(AuthenticationSchemes = "Bearer"), IgnoreAntiforgeryToken, RequestSizeLimit(800000)]
+    public Task<IActionResult> MobileFrame([FromForm] byte[] frame, [FromForm] string? ticket, [FromForm] int step) =>
+        Frame(frame, ticket, "self", step);
+
+    [HttpPost("/api/v1/attendance/me/enrollment"), Authorize(AuthenticationSchemes = "Bearer"), IgnoreAntiforgeryToken, RequestSizeLimit(800000)]
+    public async Task<IActionResult> MobileEnroll([FromServices] Attendance attendance, [FromForm] byte[] faceImage, [FromForm] bool consent)
+    {
+        try
+        {
+            RequireCapture(HttpContext, "self", faceImage);
+            await attendance.EnrollSelf(User.FindFirstValue("sub")!, faceImage, consent);
+            return NoContent();
+        }
+        catch (AttendanceError e) { return BadRequest(new { message = e.Message }); }
+    }
+
+    [NonAction]
+    public static void RequireCapture(HttpContext context, string target, byte[]? frame)
     {
         var cache = context.RequestServices.GetRequiredService<IMemoryCache>();
         var key = "camera:" + context.Request.Form["captureTicket"].ToString();
@@ -106,7 +127,7 @@ public sealed class EnrollmentCameraController(IMemoryCache cache, IFaceVerifier
         {
             lock (capture)
             {
-                if (capture.Actor == context.User.FindFirstValue(ClaimTypes.NameIdentifier) && capture.Target == target &&
+                if (capture.Actor == (context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.User.FindFirstValue("sub")) && capture.Target == target &&
                     frame != null && capture.Digest != null && SHA256.HashData(frame).SequenceEqual(capture.Digest))
                 {
                     capture.Digest = null;

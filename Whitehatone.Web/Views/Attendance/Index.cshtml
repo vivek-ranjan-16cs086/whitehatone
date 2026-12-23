@@ -17,17 +17,7 @@
         {
             <p>Face verification is unavailable on this site. Contact your administrator before recording attendance.</p>
         }
-        else if (!Model.FaceRequired)
-        {
-            <form asp-action="Enroll" method="post" id="self-enrollment" class="filters">
-                <h2>Register your face</h2>
-                <partial name="_FaceCamera" />
-                <input type="hidden" name="FaceImage">
-                <label><input type="checkbox" name="consent" value="true" required> I consent to storing my facial template for attendance.</label>
-                <button class="primary">Register face</button>
-            </form>
-        }
-        else if (!FaceConfig.GetValue<bool>("Face:LivenessValidated") && !FaceConfig.GetValue<bool>("Face:AllowPhotoMatching"))
+        else if (!FaceConfig.GetValue<bool>("Face:LivenessValidated"))
         {
             <p role="status">Your face is registered. Automatic clock-in and clock-out are paused while this site validates its liveness checks. Ask HR to record your attendance manually.</p>
         }
@@ -52,15 +42,7 @@
         <script src="~/js/attendance.js" asp-append-version="true" defer></script>
         }
         <p>If face verification fails or you decline enrollment, contact HR to record manual attendance.</p>
-        @if (Model.FaceRequired)
-        {
-            <details><summary>Withdraw biometric consent</summary>
-                <form asp-action="WithdrawConsent" method="post">
-                    <p>This deletes your saved face enrollment. Your attendance history is retained.</p>
-                    <button>Withdraw consent and delete enrollment</button>
-                </form>
-            </details>
-        }
+
     </section>
     <section class="hr">
         <div class="heading"><h2>Last seven days</h2></div>

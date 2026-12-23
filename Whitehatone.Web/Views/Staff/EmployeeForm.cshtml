@@ -27,7 +27,7 @@
             <label>Employee code<input name="Code" value="@(submitted == null ? details.Code : submitted.Code)" maxlength="40"></label>
             <label>Full name<input asp-for="Name" maxlength="100" required></label>
             <label>Login email<input asp-for="Email" type="email" readonly="@editing" maxlength="254" required></label>
-            @if (!editing && User.IsInRole("SuperAdmin"))
+            @if (!editing)
             {
                 <label>Initial password for a new login<input name="initialPassword" type="password" autocomplete="new-password">
                     <small>Leave blank when linking an existing account.</small>
@@ -55,30 +55,18 @@
                 <option value="">Select shift</option>
             </select></label>
             <h2>Face verification</h2>
-            <div class="face-field">
-                @if (details.EnrolledUtc.HasValue)
-                {
-                    <strong>Enrolled on @details.EnrolledUtc.Value.ToString("dd MMM yyyy") UTC</strong>
-                    <label><input type="checkbox" name="RemoveFace" value="true"> Remove enrollment and delete the reference photo</label>
-                }
-                @if (ViewBag.FaceEnabled)
-                {
-                    <input type="file" name="photo" accept="image/jpeg" hidden>
-                    <partial name="_FaceCamera" />
-                    <span>Enrollment stores a protected reference for check-in and check-out.
-                        @(string.Equals(FaceConfig["Face:Provider"], "AWS", StringComparison.OrdinalIgnoreCase) ? "Photos are sent to AWS Rekognition." : "Photos are compared on the attendance server.")
-                        Leave blank to keep the current setting.</span>
-                    <label><input type="checkbox" name="Consent" value="true"> I have recorded the employee’s consent for this enrollment.</label>
-                }
-                else
-                {
-                    <span>Face verification is not configured. New enrollment is disabled.</span>
-                }
-            </div>
-            <div class="staff-actions">
+            <p>@(details.ProtectedFace == null ? "Pending" : "Registered")</p>            <div class="staff-actions">
                 <button class="primary">@(editing ? "Save changes" : "Add employee")</button>
                 <a asp-action="Employees">Cancel</a>
             </div>
         </form>
+        @if (editing && details.ProtectedFace != null)
+        {
+            <form asp-action="ResetFace" asp-route-id="@Model.Id" method="post">
+                <input type="hidden" name="revision" value="@Model.Revision">
+                <label>Reason for enrollment reset<input name="reason" required maxlength="300"></label>
+                <button>Approve face enrollment reset</button>
+            </form>
+        }
     }
 </section>

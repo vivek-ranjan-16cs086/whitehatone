@@ -4,12 +4,10 @@
     const start = document.getElementById("start-camera");
     const cancel = document.getElementById("cancel-camera");
     const status = document.getElementById("camera-status");
-    const file = document.querySelector(".employee-form input[name=photo]");
-    const target = file || document.querySelector("#gps input[name=FaceImage], #self-enrollment input[name=FaceImage]");
+    const target = document.querySelector("#self-enrollment input[name=FaceImage]");
     let generation = 0;
     const form = start.closest("form");
     const ticket = form.elements.captureTicket;
-    const remove = form.querySelector('input[name="RemoveFace"]');
     function stop() {
         generation++;
         video.srcObject?.getTracks().forEach(track => track.stop());
@@ -26,34 +24,15 @@
         status.textContent = "";
         start.textContent = "Open camera";
     }
-    if (file) file.onchange = () => {
-        stop();
-        canvas.hidden = cancel.hidden = true;
-        status.textContent = "";
-    };
     window.addEventListener("pagehide", reset);
     cancel.onclick = reset;
-    if (remove) remove.addEventListener("change", () => {
-        if (remove.checked) {
-            reset();
-            status.textContent = "Saving will remove this enrollment. Clear the removal checkbox to capture a replacement.";
-        }
-    });
     start.onclick = async () => {
         reset();
-        if (remove?.checked) {
-            status.textContent = "Clear the removal checkbox before capturing a replacement face.";
-            return;
-        }
         if (!form.querySelector('input[name="Consent"], input[name="consent"]')?.checked) {
             status.textContent = "Confirm enrollment consent before opening the camera.";
             return;
         }
-        const subject = file ? form.elements.Email.value.trim().toUpperCase() : "self";
-        if (!subject) {
-            status.textContent = "Enter the employee login email before starting the camera.";
-            return;
-        }
+        const subject = "self";
         const token = generation;
         start.disabled = true;
         cancel.hidden = false;
@@ -139,21 +118,10 @@
     }
     function capturePhoto(encoded) {
         stop();
-        if (file) {
-            try {
-                const transfer = new DataTransfer();
-                const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
-                transfer.items.add(new File([bytes], "portrait.jpg", {type:"image/jpeg"}));
-                file.files = transfer.files;
-            } catch {
-                reset();
-                status.textContent = "Try camera capture in a current browser.";
-                return;
-            }
-        } else target.value = encoded;
+        target.value = encoded;
         canvas.hidden = false;
         start.textContent = "Retake photo";
         cancel.textContent = "Discard";
-        status.textContent = file || target.form.id === "self-enrollment" ? "Photo ready. Confirm consent and save to enroll." : "Photo ready. Submit attendance below.";
+        status.textContent = "Photo ready. Confirm consent and save to enroll.";
     }
 })();

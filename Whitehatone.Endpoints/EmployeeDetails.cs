@@ -100,3 +100,13 @@ public sealed class FaceVerifier(IConfiguration config, IDataProtectionProvider 
             if (result.FaceMatches?.Count != 1) throw new AttendanceError("No comparable face detected. Face the camera in even lighting.");
         });
 }
+
+public sealed class FaceAudit
+{
+    public int Id { get; set; }
+    public int EmployeeId { get; set; }
+    [MaxLength(255)] public required string Actor { get; set; }
+    [MaxLength(40)] public required string Action { get; set; }
+    [MaxLength(300)] public string? Reason { get; set; }
+    public DateTime AtUtc { get; set; }
+}

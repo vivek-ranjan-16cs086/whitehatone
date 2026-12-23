@@ -107,3 +107,9 @@ CREATE TABLE IF NOT EXISTS hr_manual_entries (
     Reason varchar(300) NOT NULL,
     FOREIGN KEY (PunchId) REFERENCES hr_punches(Id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS hr_face_audit (
+    Id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, EmployeeId INT NOT NULL,
+    Actor VARCHAR(255) NOT NULL, Action VARCHAR(40) NOT NULL, Reason VARCHAR(300) NULL,
+    AtUtc DATETIME(6) NOT NULL, INDEX (EmployeeId, AtUtc)
+);

@@ -59,7 +59,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         try
         {
             var requireLiveness = attendance && config.GetValue("Face:LivenessValidated", false);
-            if (attendance && !requireLiveness && !config.GetValue("Face:AllowPhotoMatching", false))
+            if (attendance && !requireLiveness)
             {
                 if (diagnostics) logger.LogInformation("Face verification stopped before comparison: liveness validation pending");
                 throw new AttendanceError("Automatic punches are pending liveness validation. Contact HR for manual attendance.");
@@ -132,7 +132,8 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         try
         {
             (double Yaw, double Width, double X, double Y) pose = default;
-            using var embedding = Encode(frame, observe: (yaw, width, x, y) => pose = (yaw, width, x, y));
+            if (!config.GetValue("Face:LivenessValidated", false)) throw new AttendanceError("Live enrollment requires validated liveness.");
+            using var embedding = Encode(frame, requireLiveness: true, observe: (yaw, width, x, y) => pose = (yaw, width, x, y));
             if (!embedding.GetArray(out float[] features) || features.Length != 128)
                 throw new AttendanceError("Face measurement unavailable.");
             return (pose.Yaw, pose.Width, pose.X, pose.Y, features);

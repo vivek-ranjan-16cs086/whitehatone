@@ -16,7 +16,7 @@ static async Task RunChecks(string[] args)
         using var local = new LocalFaceVerifier(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(),
             new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), logger.CreateLogger<LocalFaceVerifier>());
         using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
-        var controller = new Whitehatone.Web.Controllers.EnrollmentCameraController(cache, local);
+        var controller = new Whitehatone.Endpoints.EnrollmentCameraController(cache, local);
         controller.ControllerContext.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext {
             User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
                 [new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, "camera-test")], "test"))
@@ -183,7 +183,8 @@ static async Task RunChecks(string[] args)
     await Reject(() => faces.SaveEmployee(staff.Id, staff, info, [1], "admin"));
     db.ChangeTracker.Clear();
     info.Consent = true;
-    await faces.SaveEmployee(staff.Id, staff, info, [1], "admin");
+    await faces.SaveEmployee(staff.Id, staff, info);
+    await Reject(() => faces.EnrollSelf("one", [1], true));
     db.ChangeTracker.Clear();
     if (!(await faces.Profile("one")).FaceRequired || (await faces.Details(staff.Id))?.Code != "A-01")
         throw new Exception("Face enrollment");
@@ -194,7 +195,7 @@ static async Task RunChecks(string[] args)
     await faces.Record("one", punch with { FaceImage = [1] });
     await Reject(() => faces.Record("one", punch with { CheckIn = false, RequestId = Guid.NewGuid() }));
     staff = (await faces.Directory()).Employees.Single();
-    await faces.SaveEmployee(staff.Id, staff, new EmployeeInput { RemoveFace = true });
+    await faces.ResetEnrollment(staff.Id, "admin", "Approved test reset", staff.Revision);
     if ((await faces.Profile("one")).FaceRequired) throw new Exception("Face removal");
     await HttpChecks.Run();
     Console.WriteLine("Attendance checks passed.");

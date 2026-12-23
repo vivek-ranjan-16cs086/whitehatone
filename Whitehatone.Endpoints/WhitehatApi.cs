@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
@@ -25,6 +26,7 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<FaceAudit>().ToTable("hr_face_audit");
         model.Entity<Office>().ToTable("hr_offices");
         model.Entity<Shift>().ToTable("hr_shifts").Property(s => s.Start)
             .HasConversion(value => value.ToTimeSpan(), value => TimeOnly.FromTimeSpan(value))
@@ -112,9 +114,56 @@ public static class WhitehatApi
         services.AddSingleton(key);
         services.AddScoped<AccountLogin>();
         services.AddSingleton(TimeProvider.System);
-        var protection = services.AddDataProtection();
+        var protection = services.AddDataProtection()
+            .SetApplicationName(config["DataProtection:ApplicationName"] ?? "Whitehatone")
+            .SetDefaultKeyLifetime(TimeSpan.FromDays(
+                config.GetValue("DataProtection:DefaultKeyLifetimeDays", 90)));
         if (config["DataProtection:SharedDirectory"] is { Length: > 0 } directory)
-            protection.SetApplicationName("Whitehatone").PersistKeysToFileSystem(new DirectoryInfo(directory));
+        {
+            var keysPath = Path.IsPathFullyQualified(directory)
+                ? Path.GetFullPath(directory)
+                : Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, directory));
+            var contentRoot = Path.GetFullPath(builder.Environment.ContentRootPath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (keysPath.StartsWith(contentRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The Data Protection key directory must be outside the application content root.");
+            Directory.CreateDirectory(keysPath);
+
+            protection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+
+            X509Certificate2? keyCertificate = null;
+            if (!string.IsNullOrWhiteSpace(config["DataProtection:CertificatePfxPath"]))
+            {
+                var pfxPath = config["DataProtection:CertificatePfxPath"]!;
+                pfxPath = Path.IsPathFullyQualified(pfxPath)
+                    ? pfxPath
+                    : Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, pfxPath));
+                if (!File.Exists(pfxPath))
+                    throw new InvalidOperationException("The configured Data Protection PFX certificate was not found.");
+                keyCertificate = X509CertificateLoader.LoadPkcs12FromFile(
+                    pfxPath,
+                    config["DataProtection:CertificatePassword"],
+                    X509KeyStorageFlags.MachineKeySet | X509KeyStorageFlags.EphemeralKeySet);
+            }
+            else if (!string.IsNullOrWhiteSpace(config["DataProtection:CertificateThumbprint"]))
+            {
+                var thumbprint = config["DataProtection:CertificateThumbprint"]!;
+                foreach (var location in new[] { StoreLocation.CurrentUser, StoreLocation.LocalMachine })
+                {
+                    using var store = new X509Store(StoreName.My, location);
+                    store.Open(OpenFlags.ReadOnly);
+                    keyCertificate = store.Certificates.Find(X509FindType.FindByThumbprint, thumbprint.Replace(" ", ""), false)
+                        .OfType<X509Certificate2>().FirstOrDefault();
+                    store.Close();
+                    if (keyCertificate != null) break;
+                }
+                if (keyCertificate == null)
+                    throw new InvalidOperationException("The configured Data Protection certificate thumbprint was not found.");
+            }
+            if (keyCertificate != null)
+                protection.ProtectKeysWithCertificate(keyCertificate);
+        }
+        services.AddHostedService<DataProtectionDiagnostics>();
         if (string.Equals(config["Face:Provider"], "AWS", StringComparison.OrdinalIgnoreCase))
             services.AddSingleton<IFaceVerifier, FaceVerifier>();
         else if (string.Equals(config["Face:Provider"], "DeepFace", StringComparison.OrdinalIgnoreCase))

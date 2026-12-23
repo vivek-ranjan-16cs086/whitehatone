@@ -12,43 +12,13 @@ namespace Whitehatone.Web.Controllers;
 [Route("attendance")]
 public class StaffController(Attendance service, Accounts accounts, UserManager<IdentityUser> users) : Controller
 {
-    [HttpGet("employees/compare-faces")]
-    public IActionResult CompareFaces() => View();
-
-    [HttpPost("employees/compare-faces")]
-    [RequestSizeLimit(5 * 1024 * 1024)]
-    public async Task<IActionResult> CompareFaces([FromServices] IFaceVerifier verifier,
-        IFormFile? referencePhoto, IFormFile? comparisonPhoto)
-    {
-        if (verifier is not LocalFaceVerifier local || !local.Enabled)
-            ModelState.AddModelError("", "Enable the local Windows face matcher to run this test.");
-        else if (referencePhoto?.Length is not (> 0 and <= 2097152) ||
-                 comparisonPhoto?.Length is not (> 0 and <= 2097152))
-            ModelState.AddModelError("", "Choose two photos, each up to 2 MB.");
-        else
-        {
-            try
-            {
-                using var reference = new MemoryStream();
-                using var comparison = new MemoryStream();
-                await referencePhoto.CopyToAsync(reference);
-                await comparisonPhoto.CopyToAsync(comparison);
-                var scope = Guid.NewGuid().ToString();
-                var template = await local.Enroll(scope, reference.ToArray());
-                await local.ComparePortraits(scope, template, comparison.ToArray());
-                ViewBag.Result = "Face match passed.";
-            }
-            catch (FaceMismatchError) { ViewBag.Result = "The two faces did not match."; }
-            catch (AttendanceError error) { ModelState.AddModelError("", error.Message); }
-        }
-        return View();
-    }
-
     [HttpGet("employees")]
     public async Task<IActionResult> Employees()
     {
         var (staff, roles) = await service.EmployeeDirectory();
         ViewBag.JobRoles = roles;
+        ViewBag.RegisteredIds = (await accounts.Set<EmployeeDetails>().Where(d => d.ProtectedFace != null)
+            .Select(d => d.EmployeeId).ToArrayAsync()).ToHashSet();
         if (roles == null)
             ViewBag.Error = "Employees are read-only until the database administrator runs attendance.sql to enable job roles.";
         return View(staff);
@@ -90,15 +60,15 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     }
 
     [HttpPost("employees/add")]
-    public Task<IActionResult> CreateEmployee([FromForm] Employee input, [FromForm] EmployeeInput profile, IFormFile? photo,
+    public Task<IActionResult> CreateEmployee([FromForm] Employee input, [FromForm] EmployeeInput profile,
         [FromForm] string? initialPassword)
-        => SaveEmployee(null, input, profile, photo, initialPassword);
+        => SaveEmployee(null, input, profile, initialPassword);
 
     [HttpPost("employees/{id:int}/edit")]
-    public Task<IActionResult> UpdateEmployee([FromRoute] int id, [FromForm] Employee input, [FromForm] EmployeeInput profile, IFormFile? photo)
-        => SaveEmployee(id, input, profile, photo);
+    public Task<IActionResult> UpdateEmployee([FromRoute] int id, [FromForm] Employee input, [FromForm] EmployeeInput profile)
+        => SaveEmployee(id, input, profile);
 
-    private async Task<IActionResult> SaveEmployee(int? id, Employee input, EmployeeInput profile, IFormFile? photo,
+    private async Task<IActionResult> SaveEmployee(int? id, Employee input, EmployeeInput profile,
         string? initialPassword = null)
     {
         if (id is <= 0) return NotFound();
@@ -106,15 +76,8 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         {
             try
             {
-                if (photo?.Length > 2097152) throw new AttendanceError("Choose a photo up to 2 MB.");
-                using var buffer = new MemoryStream();
-                if (photo != null)
-                {
-                    await photo.CopyToAsync(buffer);
-                    EnrollmentCameraController.RequireCapture(HttpContext, input.Email.Trim().ToUpperInvariant(), buffer.ToArray());
-                }
                 await using var transaction = await accounts.Database.BeginTransactionAsync();
-                if (id == null && User.IsInRole("SuperAdmin"))
+                if (id == null)
                 {
                     var email = input.Email.Trim();
                     var account = await users.FindByEmailAsync(email);
@@ -129,8 +92,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
                     else if (!string.IsNullOrEmpty(initialPassword))
                         throw new AttendanceError("This account already exists. Leave the initial password blank to link it.");
                 }
-                await service.SaveEmployee(id, input, profile, photo == null ? null : buffer.ToArray(),
-                    User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value);
+                await service.SaveEmployee(id, input, profile);
                 await transaction.CommitAsync();
                 TempData["Saved"] = id == null ? "Employee added." : "Employee updated.";
                 return RedirectToAction(nameof(Employees));
@@ -139,6 +101,14 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         }
         ViewBag.Submitted = profile;
         return await Editor(input with { Id = id ?? 0 });
+    }
+
+    [HttpPost("employees/{id:int}/reset-face")]
+    public async Task<IActionResult> ResetFace(int id, string reason, int revision)
+    {
+        try { await service.ResetEnrollment(id, users.GetUserId(User)!, reason, revision); TempData["Saved"] = "Reset approved."; }
+        catch (AttendanceError e) { TempData["Error"] = e.Message; }
+        return RedirectToAction(nameof(EditEmployee), new { id });
     }
 
     [HttpGet("roles")]

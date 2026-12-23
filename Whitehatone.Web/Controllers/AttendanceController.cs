@@ -20,11 +20,19 @@ public class AttendanceController(Attendance service) : Controller
         try
         {
             var profile = await service.Profile(Account);
+            if (!profile.FaceRequired) return RedirectToAction(nameof(Registration));
             ViewBag.FaceEnabled = service.FaceEnabled;
             ViewBag.History = await service.History(Account, service.Today.AddDays(-6), service.Today);
             return View(profile);
         }
         catch (AttendanceError e) { ViewBag.Error = e.Message; return View(); }
+    }
+
+    [HttpGet("register-face")]
+    public async Task<IActionResult> Registration()
+    {
+        if (!await service.PendingEnrollment(Account)) return RedirectToAction(nameof(Index));
+        return View();
     }
 
     [HttpGet("manage"), Authorize(Roles = Admin)]
@@ -113,10 +121,6 @@ public class AttendanceController(Attendance service) : Controller
 
     [HttpPost("office"), Authorize(Roles = Admin)]
     public Task<IActionResult> Office([FromForm] Office office) => Submit(() => service.AddOffice(office));
-
-    [HttpPost("withdraw-consent")]
-    public Task<IActionResult> WithdrawConsent() =>
-        Submit(() => service.WithdrawConsent(Account), nameof(Index), "Your face enrollment has been deleted.");
 
     [HttpPost("manual"), Authorize(Roles = Admin)]
     public Task<IActionResult> Manual(int employeeId, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] bool checkIn,

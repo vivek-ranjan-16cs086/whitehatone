@@ -3,7 +3,7 @@ using Whitehatone.Endpoints;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews().AddApplicationPart(typeof(EnrollmentCameraController).Assembly);
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<Whitehatone.Web.Models.ActivityHistory>();
 builder.AddWhitehatApi();

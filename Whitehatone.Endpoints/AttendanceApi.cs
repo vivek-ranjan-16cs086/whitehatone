@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
+using System.ComponentModel.DataAnnotations;
 
 namespace Whitehatone.Endpoints;
 
@@ -65,6 +66,8 @@ internal static class AttendanceApi
 
         var hr = group.MapGroup("/admin").WithTags("HR administration")
             .RequireAuthorization(policy => policy.RequireRole("SuperAdmin", "HR"));
+        hr.MapPost("/employees/{id:int}/reset-face", async (int id, FaceReset input, Attendance service, ClaimsPrincipal user) =>
+        { await service.ResetEnrollment(id, user.FindFirstValue("sub")!, input.Reason, input.Revision); return TypedResults.NoContent(); });
         hr.MapGet("/directory", ([FromServices] Attendance service) => service.Directory());
         hr.MapPost("/offices", async ([FromServices] Attendance service, Office input) =>
         { await service.AddOffice(input); return TypedResults.NoContent(); });
@@ -78,6 +81,8 @@ internal static class AttendanceApi
             .WithSummary("Daily attendance for one or all employees • up to 31 days");
     }
 }
+
+public sealed record FaceReset([property: Required, MaxLength(300)] string Reason, int Revision);
 
 internal sealed class AnonymousAuth : IOperationFilter
 {
