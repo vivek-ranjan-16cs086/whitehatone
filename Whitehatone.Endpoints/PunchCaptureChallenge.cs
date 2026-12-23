@@ -8,7 +8,7 @@ public sealed record PunchCameraResult(bool InFrame, bool Ready, int Step, strin
 
 public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock)
 {
-    private const int FinalStep = 3;
+    private const int FinalStep = 2;
     private sealed class Capture(string account, Guid requestId, bool checkIn, double yaw, int direction, DateTimeOffset acceptedAt, byte[] digest)
     {
         public string Account { get; } = account;
@@ -28,7 +28,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         0 => "Look straight ahead and hold still.",
         1 => direction > 0 ? "Slowly turn your head to your left." : "Slowly turn your head to your right.",
         2 => direction > 0 ? "Now turn your head to your right." : "Now turn your head to your left.",
-        _ => "Return to the center and look straight ahead."
+        _ => "Complete the live check."
     };
 
     public async Task<PunchCameraResult> CheckFrame(string account, Guid requestId, bool checkIn, byte[] frame, string? ticket,
@@ -74,7 +74,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
                     0 => Math.Abs(yaw) <= .14,
                     1 => delta * capture!.Direction >= .15 && yaw * capture.Direction >= .12,
                     2 => delta * capture!.Direction <= -.15 && yaw * capture.Direction <= -.12,
-                    _ => Math.Abs(yaw) <= .18 && Math.Abs(delta) <= .18
+                    _ => Math.Abs(yaw) <= .18
                 };
                 if (!correctPose) throw new AttendanceError(Prompt(step, capture?.Direction ?? 0));
             });
@@ -99,7 +99,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
             ticket = Guid.NewGuid().ToString("N");
             var direction = RandomNumberGenerator.GetInt32(2) == 0 ? -1 : 1;
             cache.Set(Key(ticket), new Capture(account, requestId, checkIn, yaw, direction, now, digest), TimeSpan.FromMinutes(2));
-            return new(true, false, 2, Prompt(1, direction), ticket, true, true);
+            return new(true, false, 1, Prompt(1, direction), ticket, true, true);
         }
         lock (capture)
         {
@@ -112,7 +112,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
             capture.Step++;
             return capture.Step > FinalStep
                 ? new(true, true, FinalStep + 1, "Live challenge completed. Recording attendance.", ticket, true, true)
-                : new(true, false, capture.Step + 1, Prompt(capture.Step, capture.Direction), ticket, null, true);
+                : new(true, false, capture.Step, Prompt(capture.Step, capture.Direction), ticket, null, true);
         }
     }
 

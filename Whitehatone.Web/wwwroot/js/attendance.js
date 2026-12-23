@@ -10,6 +10,7 @@
     const list = document.getElementById("punch-checks");
     const button = document.getElementById("punch-button");
     const cancel = document.getElementById("cancel-camera");
+    const speakButton = document.getElementById("speak-challenge");
     const success = document.getElementById("punch-success");
     const successTitle = document.getElementById("punch-success-title");
     const successTime = document.getElementById("punch-success-time");
@@ -20,6 +21,25 @@
     let shiftComplete = button.disabled;
     let cooldownUntil = 0;
     let cooldownTimer;
+    let speechEnabled = false;
+    let lastSpoken = "";
+
+    function speak(messageText) {
+        if (!speechEnabled || !("speechSynthesis" in window) || !messageText || messageText === lastSpoken) return;
+        lastSpoken = messageText;
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(messageText);
+        utterance.rate = 0.9;
+        window.speechSynthesis.speak(utterance);
+    }
+
+    speakButton?.addEventListener("click", () => {
+        speechEnabled = !speechEnabled;
+        speakButton.setAttribute("aria-pressed", String(speechEnabled));
+        speakButton.textContent = "Speak prompts: " + (speechEnabled ? "on" : "off");
+        if (!speechEnabled) window.speechSynthesis?.cancel();
+        else speak(message.textContent);
+    });
 
     function setCooldown(seconds) {
         clearInterval(cooldownTimer);
@@ -138,9 +158,10 @@
                 if (signal.aborted) return;
                 if (!response.ok) throw new Error(result.message || "Camera verification is unavailable.");
                 ticket = result.ticket || ticket;
-                heading.textContent = `Live check ${result.step} of 4`;
+                heading.textContent = `Live check ${result.ready ? 3 : Math.min(result.step, 3)} of 3`;
                 setFrameState(result.inFrame ? "ready" : "searching");
                 message.textContent = result.message || "Center your face in the guide.";
+                speak(message.textContent);
                 show({face: result.face, liveness: result.liveness});
                 if (result.ready) {
                     canvas.hidden = false;

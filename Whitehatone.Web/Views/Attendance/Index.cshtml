@@ -49,6 +49,7 @@
                 <div class="camera-instructions" role="status" aria-live="polite">
                     <strong id="camera-step">Ready for @(nextIn ? "clock-in" : "clock-out")</strong>
                     <span id="camera-status">@(faceOnlyTest ? "Local face-only test. Look at the camera to record attendance." : $"Look at the camera and allow location access within {Model.Office.RadiusMeters} metres of this office.")</span>
+                    <button id="speak-challenge" class="speak-challenge" type="button" aria-pressed="false">Speak prompts: off</button>
                 </div>
                 <div class="camera-actions">
                     <button id="punch-button" class="primary" type="submit" disabled="@(nextIn && day.Punches.Length > 0 && !Model.Shift.MultiplePunches)">@(nextIn ? "Clock in" : "Clock out")</button>
