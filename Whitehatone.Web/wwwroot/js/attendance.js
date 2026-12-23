@@ -10,10 +10,10 @@
     const list = document.getElementById("punch-checks");
     const button = document.getElementById("punch-button");
     const cancel = document.getElementById("cancel-camera");
-    const speakButton = document.getElementById("speak-challenge");
     const success = document.getElementById("punch-success");
     const successTitle = document.getElementById("punch-success-title");
     const successTime = document.getElementById("punch-success-time");
+    const cameraStage = document.querySelector(".attendance-camera-stage");
     const camera = window.attendanceCamera;
     const faceOnly = form.dataset.faceOnly === "true";
     const checkKeys = ["face", "liveness", "location", "time"];
@@ -21,25 +21,20 @@
     let shiftComplete = button.disabled;
     let cooldownUntil = 0;
     let cooldownTimer;
-    let speechEnabled = false;
     let lastSpoken = "";
 
     function speak(messageText) {
-        if (!speechEnabled || !("speechSynthesis" in window) || !messageText || messageText === lastSpoken) return;
+        if (!("speechSynthesis" in window) || !messageText || messageText === lastSpoken) return;
         lastSpoken = messageText;
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(messageText);
+        utterance.lang = "en-IN";
         utterance.rate = 0.9;
+        const indianVoice = window.speechSynthesis.getVoices().find(voice =>
+            voice.lang?.toLowerCase().replace("_", "-").startsWith("en-in"));
+        if (indianVoice) utterance.voice = indianVoice;
         window.speechSynthesis.speak(utterance);
     }
-
-    speakButton?.addEventListener("click", () => {
-        speechEnabled = !speechEnabled;
-        speakButton.setAttribute("aria-pressed", String(speechEnabled));
-        speakButton.textContent = "Speak prompts: " + (speechEnabled ? "on" : "off");
-        if (!speechEnabled) window.speechSynthesis?.cancel();
-        else speak(message.textContent);
-    });
 
     function setCooldown(seconds) {
         clearInterval(cooldownTimer);
@@ -91,6 +86,7 @@
     function resetPreview() {
         stopCamera();
         success.hidden = true;
+        cameraStage?.removeAttribute("data-complete");
         canvas.hidden = true;
         image.style.width = image.style.height = "100%";
         setFrameState("idle");
@@ -137,6 +133,7 @@
             sizePreview();
             heading.textContent = "Position your face";
             message.textContent = "Center your face in the guide and look straight ahead.";
+            speak(message.textContent);
             const context = canvas.getContext("2d");
             const deadline = Date.now() + 135000;
             let ticket = "";
@@ -199,6 +196,7 @@
         try {
             heading.textContent = "Opening camera";
             message.textContent = "Allow camera access to continue.";
+            speak(message.textContent);
             const data = new FormData(form);
             const captured = await capture(session.signal);
             if (session.signal.aborted || !captured) return;
@@ -229,6 +227,7 @@
             successTitle.textContent = action === "Clock in" ? "Clocked in successfully" : "Clocked out successfully";
             successTime.textContent = result.recordedAt;
             success.hidden = false;
+            cameraStage?.setAttribute("data-complete", "true");
             form.elements.RequestId.value = result.requestId;
             form.elements.CheckIn.value = String(result.nextIn);
             button.textContent = result.nextIn ? "Clock in" : "Clock out";

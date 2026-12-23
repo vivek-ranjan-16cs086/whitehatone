@@ -75,11 +75,7 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
     position:relative; display:grid; grid-template-rows:auto 1fr; gap:4px; height:84px; overflow:auto;
     padding:10px 12px; border:1px solid var(--line); border-radius:6px; background:white;
 }
-.speak-challenge {
-    position:absolute; right:8px; top:8px; min-height:28px; padding:4px 8px;
-    border:1px solid var(--line); border-radius:5px; background:white; color:var(--blue); font-size:11px;
-}
-.camera-instructions #camera-status { padding-right:112px; }
+.camera-instructions #camera-status { padding-right:0; }
 #camera-step { color:var(--blue); font-size:13px; }
 #camera-status { line-height:1.4; }
 .camera-actions { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:10px; }
@@ -92,6 +88,13 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
 #punch-checks li[data-state="failed"] { background:#fff1f2; border-color:#fca5a5; color:#b91c1c; }
 #punch-checks li[data-state="skipped"] { background:#f1f5f9; color:#64748b; }
 .attendance-camera-stage { position:relative; min-width:0; }
+.attendance-camera-stage[data-complete="true"] #camera-viewport { display:none; }
+.attendance-camera-stage[data-complete="true"] .punch-success {
+    position:relative;
+    inset:auto;
+    min-height:190px;
+    border-radius:10px;
+}
 .punch-success {
     position:absolute; inset:3px; display:grid; place-content:center; justify-items:center; gap:6px;
     border-radius:5px; overflow:hidden; text-align:center; padding:10px;
@@ -110,13 +113,13 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
     #punch-checks { grid-template-columns:repeat(2,minmax(0,1fr)); }
     #gps { width:100%; padding:0 8px; }
     #gps .camera-controls { width:100%; }
-    #gps .camera-viewport { aspect-ratio:3 / 4; max-height:min(62vh,560px); }
+    #gps .camera-viewport { aspect-ratio:3 / 4; max-height:min(62vh,560px); border-radius:24px; }
+    #gps .camera-guide { width:58%; height:70%; border-radius:48% 48% 44% 44%; }
     #gps .camera-actions { grid-template-columns:1fr; }
     #gps #punch-button { width:min(100%,320px); min-height:44px; }
     #gps #cancel-camera { position:static; width:min(100%,320px); min-height:44px; justify-self:center; }
     .camera-instructions { height:auto; min-height:112px; }
-    .camera-instructions #camera-status { padding-right:0; padding-top:34px; }
-    .speak-challenge { left:8px; right:auto; }
+    .camera-instructions #camera-status { padding-right:0; }
     .punch-success { gap:4px; }
     .punch-success-icon { width:46px; height:46px; margin-bottom:4px; }
     .punch-success-icon::after { width:12px; height:23px; border-width:0 4px 4px 0; }
@@ -146,6 +149,13 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
 .attendance-history [data-category="incomplete"] { --day-bg:#fff3e8; --day-border:#f3c6a4; --day-color:#9a3412; }
 .attendance-history [data-category="untracked"] { --day-bg:#fafbfc; --day-border:#e5e7eb; --day-color:#788596; }
 .attendance-history [data-category="other"] { --day-bg:#fff8e5; --day-border:#efd58b; --day-color:#854d0e; }
+.attendance-history .attendance-day {
+    background:#fff;
+    border-color:#e2e8f0;
+    color:#334155;
+    border-radius:10px;
+    box-shadow:0 1px 2px rgba(15,23,42,.04);
+}
 .attendance-total { display:grid; gap:4px; padding:13px 14px; }
 .attendance-total strong { font-size:26px; line-height:1.15; font-variant-numeric:tabular-nums; }
 .attendance-total-marker { display:flex; align-items:center; height:18px; }
@@ -207,7 +217,12 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
 @media(max-width:660px) {
     .attendance-history .heading { align-items:flex-start; }
     .attendance-month-nav { width:100%; gap:5px; }
-    .attendance-totals { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .attendance-totals { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+    .attendance-total { padding:10px 8px; text-align:center; align-items:center; }
+    .attendance-total-marker { justify-content:center; }
+    .attendance-history-body { padding:12px 10px; }
+    .attendance-days { gap:3px; }
+    .attendance-day { border-radius:8px; }
     .attendance-selected-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .attendance-selected-grid > div:last-child { grid-column:1/-1; }
 }

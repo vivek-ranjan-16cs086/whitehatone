@@ -65,16 +65,16 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         {
             await verify(checkLiveness, (measuredYaw, width, x, y) =>
             {
-                inFrame = Math.Abs(x - .5) <= .20 && Math.Abs(y - .5) <= .25;
+                inFrame = Math.Abs(x - .5) <= .24 && Math.Abs(y - .5) <= .30;
                 if (!inFrame) throw new AttendanceError("Move your face into the center of the guide.");
                 yaw = measuredYaw;
                 var delta = yaw - (capture?.Yaw ?? 0);
                 var correctPose = step switch
                 {
-                    0 => Math.Abs(yaw) <= .14,
-                    1 => delta * capture!.Direction >= .15 && yaw * capture.Direction >= .12,
-                    2 => delta * capture!.Direction <= -.15 && yaw * capture.Direction <= -.12,
-                    _ => Math.Abs(yaw) <= .18
+                    0 => Math.Abs(yaw) <= .20,
+                    1 => delta * capture!.Direction >= .10 && yaw * capture.Direction >= .08,
+                    2 => delta * capture!.Direction <= -.10 && yaw * capture.Direction <= -.08,
+                    _ => Math.Abs(yaw) <= .22
                 };
                 if (!correctPose) throw new AttendanceError(Prompt(step, capture?.Direction ?? 0));
             });
