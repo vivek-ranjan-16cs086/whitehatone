@@ -7,8 +7,8 @@
     var day = Model.Today;
     var nextIn = day.Punches.LastOrDefault()?.CheckIn != true;
     <div class="stats">
-        <article><div>Today<strong>@day.Status</strong></div></article>
-        <article><div>Time worked<strong>@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</strong></div></article>
+        <article><div>Today<strong id="today-status">@day.Status</strong></div></article>
+        <article><div>Time worked<strong id="today-worked">@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</strong></div></article>
         <article><div>@Model.Shift.Name starts at<strong>@Model.Shift.Start.ToString("HH:mm")</strong></div></article>
     </div>
     <section>
@@ -27,7 +27,7 @@
                 <button class="primary">Register face</button>
             </form>
         }
-        else if (!FaceConfig.GetValue<bool>("Face:LivenessValidated"))
+        else if (!FaceConfig.GetValue<bool>("Face:LivenessValidated") && !FaceConfig.GetValue<bool>("Face:AllowPhotoMatching"))
         {
             <p role="status">Your face is registered. Automatic clock-in and clock-out are paused while this site validates its liveness checks. Ask HR to record your attendance manually.</p>
         }
@@ -37,7 +37,7 @@
                 <span>Face the camera when you clock in or out. Your photo is captured automatically. @(string.Equals(FaceConfig["Face:Provider"], "AWS", StringComparison.OrdinalIgnoreCase) ? "Photos are sent to AWS Rekognition." : "Photos are compared on the attendance server.")</span>
                 <video id="punch-preview" width="240" autoplay muted playsinline hidden></video>
             </div>
-        <form asp-action="Punch" method="post" id="gps" class="filters">
+        <form asp-action="Punch" method="post" id="gps" class="filters" data-multiple="@Model.Shift.MultiplePunches.ToString().ToLowerInvariant()">
             @if (Model.FaceRequired) { <input type="hidden" name="FaceImage"> }
             <input type="hidden" name="CheckIn" value="@(nextIn ? "true" : "false")">
             <input type="hidden" name="RequestId" value="@Guid.NewGuid()">

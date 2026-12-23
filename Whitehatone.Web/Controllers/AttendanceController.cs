@@ -80,7 +80,20 @@ public class AttendanceController(Attendance service) : Controller
             var day = await service.Record(Account, request, checks);
             var punch = day.Punches.Single(p => p.RequestId == request.RequestId);
             TempData["Saved"] = $"{success} ✓ Face matched · ✓ Within office radius · ✓ Recorded at {punch.At.ToOffset(TimeSpan.FromMinutes(330)):HH:mm:ss} IST.";
-            if (json) return Ok(new { message = success });
+            if (json)
+            {
+                var message = TempData["Saved"] as string;
+                return Ok(new
+                {
+                    message, checks, day.Status, day.WorkedMinutes, day.Late,
+                    nextIn = !day.Punches.Last().CheckIn,
+                    requestId = Guid.NewGuid(),
+                    dayNumber = day.Day.DayNumber,
+                    punches = string.Join(" · ", day.Punches.Select(p =>
+                        (p.CheckIn ? "In " : "Out ") + p.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm")
+                        + (p.DistanceMeters < 0 ? " (manual)" : "")))
+                });
+            }
         }
         catch (AttendanceError e)
         {

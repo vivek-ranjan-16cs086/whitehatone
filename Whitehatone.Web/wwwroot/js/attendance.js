@@ -81,6 +81,7 @@
         if (button.disabled) return;
         button.disabled = true;
         const action = button.textContent.trim();
+        let shiftComplete = false;
         show();
         try {
             message.textContent = "Face the camera for your photo…";
@@ -105,11 +106,26 @@
                 message.textContent = result.message || action + " failed. Refresh the page and retry.";
                 return;
             }
-            window.location.reload();
+            show(result.checks);
+            message.textContent = result.message;
+            form.elements.RequestId.value = result.requestId;
+            form.elements.CheckIn.value = String(result.nextIn);
+            button.textContent = result.nextIn ? "Clock in" : "Clock out";
+            shiftComplete = result.nextIn && form.dataset.multiple === "false";
+            const worked = Math.floor(result.workedMinutes / 60) + "h " + result.workedMinutes % 60 + "m";
+            document.getElementById("today-status").textContent = result.status;
+            document.getElementById("today-worked").textContent = worked;
+            const row = document.querySelector('.hr td[data-value="' + result.dayNumber + '"]')?.parentElement;
+            if (row) {
+                row.cells[2].textContent = result.status + (result.late ? " · Late" : "");
+                row.cells[3].textContent = worked;
+                row.cells[3].dataset.value = result.workedMinutes;
+                row.cells[4].textContent = result.punches;
+            }
         } catch (error) {
             message.textContent = action + ": " + (error instanceof TypeError ? "Connection failed. Retry to confirm attendance." : error.message);
         } finally {
-            button.disabled = false;
+            button.disabled = shiftComplete;
         }
     });
 })();

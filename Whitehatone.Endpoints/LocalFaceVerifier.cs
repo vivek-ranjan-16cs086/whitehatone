@@ -58,12 +58,13 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
             throw new AttendanceError("The camera service is busy. Please try again.");
         try
         {
-            if (attendance && !config.GetValue("Face:LivenessValidated", false))
+            var requireLiveness = attendance && config.GetValue("Face:LivenessValidated", false);
+            if (attendance && !requireLiveness && !config.GetValue("Face:AllowPhotoMatching", false))
             {
                 if (diagnostics) logger.LogInformation("Face verification stopped before comparison: liveness validation pending");
                 throw new AttendanceError("Automatic punches are pending liveness validation. Contact HR for manual attendance.");
             }
-            using var live = Encode(image, attendance);
+            using var live = Encode(image, requireLiveness);
             if (reference == null)
             {
                 if (!live.GetArray(out float[] features) || features.Length != 128)
