@@ -95,12 +95,28 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
 
     public Task<JobRole[]> JobRoles() => db.Set<JobRole>().OrderBy(r => r.Name).ToArrayAsync();
 
+    private const string RemovedEmployeeClaim = "whitehatone:removed-employee";
+    private IQueryable<string> RemovedUsers => db.UserClaims.Where(c => c.ClaimType == RemovedEmployeeClaim).Select(c => c.UserId);
+
+    public async Task RemoveEmployee(int id, string actor)
+    {
+        var employee = await db.Set<Employee>().FindAsync(id) ?? throw new AttendanceError("Employee not found.");
+        Require(employee.UserId != actor, "You cannot remove your own employee profile.");
+        if (await RemovedUsers.ContainsAsync(employee.UserId)) return;
+        db.UserClaims.Add(new Microsoft.AspNetCore.Identity.IdentityUserClaim<string>
+            { UserId = employee.UserId, ClaimType = RemovedEmployeeClaim, ClaimValue = actor });
+        employee.Revision++;
+        await Save();
+    }
+
     public async Task<(Roster Staff, JobRole[]? Roles)> EmployeeDirectory()
     {
         try
         {
             var roles = await JobRoles();
-            return (await Directory(), roles);
+            var roster = await Directory();
+            var removed = (await RemovedUsers.ToListAsync()).ToHashSet();
+            return (roster with { Employees = roster.Employees.Where(e => !removed.Contains(e.UserId)).ToArray() }, roles);
         }
         catch (MySql.Data.MySqlClient.MySqlException ex) when (
             (ex.Number == 1146 && ex.Message.Contains("hr_job_roles", StringComparison.OrdinalIgnoreCase)) ||
@@ -210,7 +226,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
     }
 
     private async Task<Employee> Find(string userId) =>
-        await db.Set<Employee>().SingleOrDefaultAsync(e => e.UserId == userId)
+        await db.Set<Employee>().SingleOrDefaultAsync(e => e.UserId == userId && !RemovedUsers.Contains(e.UserId))
         ?? throw new AttendanceError("Ask HR to link your account to an employee.");
 
     public async Task EnrollSelf(string userId, byte[]? image, bool consent)
@@ -268,6 +284,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         Require(requestId != Guid.Empty && !string.IsNullOrWhiteSpace(reason) && reason.Trim().Length <= 300,
             "Enter a reason for manual attendance (up to 300 characters).");
         var employee = await db.Set<Employee>().FindAsync(employeeId) ?? throw new AttendanceError("Employee not found.");
+        Require(!await RemovedUsers.ContainsAsync(employee.UserId), "This employee has been removed from the directory.");
         var prior = await db.Set<ManualEntry>().Include(m => m.Punch).SingleOrDefaultAsync(m =>
             m.Punch.EmployeeId == employeeId && m.Punch.RequestId == requestId);
         if (prior != null)

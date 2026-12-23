@@ -29,6 +29,15 @@
                         @if (roles != null)
                         {
                             <a asp-action="EditEmployee" asp-route-id="@e.Id" aria-label="Edit @e.Name">Edit</a>
+                            @if (User.IsInRole("SuperAdmin"))
+                            {
+                                <details><summary>Remove</summary>
+                                    <form asp-action="RemoveEmployee" asp-route-id="@e.Id" method="post">
+                                        <p>Remove @e.Name from the active directory and stop future attendance? Past punches are kept.</p>
+                                        <button type="submit">Confirm removal</button>
+                                    </form>
+                                </details>
+                            }
                         }
                         else { <span>Read-only</span> }
                     </td>

@@ -57,6 +57,18 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     [HttpGet("employees/add")]
     public Task<IActionResult> AddEmployee() => Editor(new Employee("", "", "", "", 0, 0));
 
+    [HttpPost("employees/{id:int}/remove"), Authorize(Roles = "SuperAdmin")]
+    public async Task<IActionResult> RemoveEmployee(int id)
+    {
+        try
+        {
+            await service.RemoveEmployee(id, users.GetUserId(User)!);
+            TempData["Saved"] = "Employee removed from the active directory.";
+        }
+        catch (AttendanceError error) { TempData["Error"] = error.Message; }
+        return RedirectToAction(nameof(Employees));
+    }
+
     [HttpGet("employees/{id:int}/edit")]
     public async Task<IActionResult> EditEmployee(int id)
     {
