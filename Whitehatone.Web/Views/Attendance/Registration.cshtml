@@ -1,9 +1,9 @@
 @{ ViewData["Title"] = "Face registration"; }
 <partial name="_Title" />
 <form asp-action="Enroll" method="post" id="self-enrollment" class="filters">
-                <h2>Register your face</h2>
-                <partial name="_FaceCamera" />
-                <input type="hidden" name="FaceImage">
-                <label><input type="checkbox" name="consent" value="true" required> I consent to storing my facial template for attendance.</label>
-                <button class="primary">Register face</button>
-            </form>
+    <h2>Register your face</h2>
+    <partial name="_FaceCamera" />
+    <input type="hidden" name="FaceImage">
+    <label class="enrollment-consent"><input type="checkbox" name="consent" value="true" required> I consent to storing my facial template for attendance.</label>
+    <button id="register-face" class="primary" type="submit" disabled>Register face</button>
+</form>

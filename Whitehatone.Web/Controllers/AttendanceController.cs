@@ -9,10 +9,12 @@ namespace Whitehatone.Web.Controllers;
 [AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("attendance")]
-public class AttendanceController(Attendance service) : Controller
+public class AttendanceController(Attendance service, IWebHostEnvironment environment, IConfiguration config) : Controller
 {
     private const string Admin = "SuperAdmin,HR";
     private string Account => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    private bool FaceOnlyTest => environment.IsDevelopment() && config.GetValue<bool>("Attendance:FaceOnlyTest") &&
+        HttpContext.Connection.RemoteIpAddress is { } address && System.Net.IPAddress.IsLoopback(address);
 
     [HttpGet]
     public async Task<IActionResult> Index()
@@ -22,6 +24,7 @@ public class AttendanceController(Attendance service) : Controller
             var profile = await service.Profile(Account);
             if (!profile.FaceRequired) return RedirectToAction(nameof(Registration));
             ViewBag.FaceEnabled = service.FaceEnabled;
+            ViewBag.FaceOnlyTest = FaceOnlyTest;
             ViewBag.History = await service.History(Account, service.Today.AddDays(-6), service.Today);
             return View(profile);
         }
@@ -76,7 +79,8 @@ public class AttendanceController(Attendance service) : Controller
     [HttpPost("punch")]
     public async Task<IActionResult> Punch([FromForm] PunchRequest request)
     {
-        if (!Request.Form.ContainsKey("Latitude") || !Request.Form.ContainsKey("Longitude") || !Request.Form.ContainsKey("CheckIn"))
+        var faceOnlyTest = FaceOnlyTest;
+        if ((!faceOnlyTest && (!Request.Form.ContainsKey("Latitude") || !Request.Form.ContainsKey("Longitude"))) || !Request.Form.ContainsKey("CheckIn"))
             ModelState.AddModelError("", "Missing location or action.");
         var success = request.CheckIn ? "You are clocked in." : "You are clocked out.";
         var action = request.CheckIn ? "Clock-in" : "Clock-out";
@@ -85,21 +89,23 @@ public class AttendanceController(Attendance service) : Controller
         try
         {
             if (!ModelState.IsValid) throw new AttendanceError("Check the required fields and number formats.");
-            var day = await service.Record(Account, request, checks);
+            var day = await service.Record(Account, request, checks, faceOnlyTest);
             var punch = day.Punches.Single(p => p.RequestId == request.RequestId);
-            TempData["Saved"] = $"{success} ✓ Face matched · ✓ Within office radius · ✓ Recorded at {punch.At.ToOffset(TimeSpan.FromMinutes(330)):HH:mm:ss} IST.";
+            var location = punch.DistanceMeters == Attendance.FaceOnlyTestDistance ? "GPS skipped (local test)" : "✓ Within office radius";
+            TempData["Saved"] = $"{success} ✓ Face matched · {location} · ✓ Recorded at {punch.At.ToOffset(TimeSpan.FromMinutes(330)):HH:mm:ss} IST.";
             if (json)
             {
                 var message = TempData["Saved"] as string;
                 return Ok(new
                 {
                     message, checks, day.Status, day.WorkedMinutes, day.Late,
+                    recordedAt = punch.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm:ss 'IST'"),
                     nextIn = !day.Punches.Last().CheckIn,
                     requestId = Guid.NewGuid(),
                     dayNumber = day.Day.DayNumber,
                     punches = string.Join(" · ", day.Punches.Select(p =>
                         (p.CheckIn ? "In " : "Out ") + p.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm")
-                        + (p.DistanceMeters < 0 ? " (manual)" : "")))
+                        + (p.DistanceMeters == Attendance.FaceOnlyTestDistance ? " (face-only test)" : p.DistanceMeters < 0 ? " (manual)" : "")))
                 });
             }
         }
@@ -110,6 +116,28 @@ public class AttendanceController(Attendance service) : Controller
             TempData["Error"] = message;
         }
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost("punch-camera"), RequestSizeLimit(800000)]
+    public async Task<IActionResult> PunchCamera([FromForm] byte[]? frame)
+    {
+        if (frame == null || frame.Length > 524288 || !service.FaceEnabled)
+            return BadRequest(new { message = "Live camera verification is unavailable." });
+
+        var inFrame = false;
+        try
+        {
+            await service.VerifyPunchPreview(Account, frame, (yaw, width, x, y) =>
+            {
+                inFrame = Math.Abs(x - .5) <= .20 && Math.Abs(y - .5) <= .25;
+                if (!inFrame) throw new AttendanceError("Move your face into the center of the guide.");
+                if (Math.Abs(yaw) > .18) throw new AttendanceError("Look straight at the camera.");
+            });
+            return Ok(new { inFrame, ready = true, liveness = true, face = true, message = "Live face matched. Recording attendance." });
+        }
+        catch (FaceLivenessError) { return Ok(new { inFrame, ready = false, liveness = false, message = "Live check pending. Face a light source and hold still." }); }
+        catch (FaceMismatchError) { return Ok(new { inFrame, ready = false, liveness = true, face = false, message = "Face does not match the registered face. Look straight at the camera." }); }
+        catch (AttendanceError e) { return Ok(new { inFrame, ready = false, message = e.Message }); }
     }
 
     [HttpPost("enroll"), RequestSizeLimit(3100000)]

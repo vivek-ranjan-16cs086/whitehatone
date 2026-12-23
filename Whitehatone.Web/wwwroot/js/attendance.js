@@ -1,117 +1,179 @@
 (() => {
     const form = document.getElementById("gps");
-    const video = document.getElementById("punch-preview");
+    const video = document.getElementById("camera-feed");
+    const canvas = document.getElementById("face-preview");
+    const viewport = document.getElementById("camera-viewport");
+    const image = document.getElementById("camera-image");
+    const frameStatus = document.getElementById("camera-frame-status");
+    const heading = document.getElementById("camera-step");
+    const message = document.getElementById("camera-status");
     const list = document.getElementById("punch-checks");
-    const message = form.querySelector("p");
-    const button = form.querySelector("button");
-    const labels = {face: "Face match", location: "Office location", time: "Punch order"};
+    const button = document.getElementById("punch-button");
+    const cancel = document.getElementById("cancel-camera");
+    const success = document.getElementById("punch-success");
+    const successTitle = document.getElementById("punch-success-title");
+    const successTime = document.getElementById("punch-success-time");
+    const camera = window.attendanceCamera;
+    const faceOnly = form.dataset.faceOnly === "true";
+    const checkKeys = ["face", "liveness", "location", "time"];
+    let captureSession;
+
+    function setFrameState(state, label) {
+        camera.setFrameState(viewport, frameStatus, state, label);
+    }
+    function sizePreview() {
+        camera.sizePreview(video, viewport, image);
+    }
+    video.addEventListener("resize", sizePreview);
+    window.addEventListener("resize", sizePreview);
+
     function show(checks = {}) {
-        list.hidden = false;
-        for (const [key, label] of Object.entries(labels)) {
-            const mark = checks[key] === true ? "✓ Passed" : checks[key] === false ? "✗ Failed" : "Not evaluated";
-            list.querySelector('[data-check="' + key + '"]').textContent = label + " — " + mark;
+        for (const key of checkKeys) {
+            const state = key === "location" && faceOnly ? "skipped"
+                : checks[key] === true ? "passed" : checks[key] === false ? "failed" : "pending";
+            const item = list.querySelector('[data-check="' + key + '"]');
+            item.dataset.state = state;
+            item.querySelector("strong").textContent = {skipped:"Skipped (test)", passed:"✓ Passed", failed:"✗ Failed", pending:"Pending"}[state];
         }
     }
-    // Score the center of the preview, where the employee is prompted to look.
-    function frameQuality(context, width, height) {
-        const w = Math.max(2, Math.floor(width / 3));
-        const h = Math.max(2, Math.floor(height / 2));
-        const {data} = context.getImageData(Math.floor((width - w) / 2), Math.floor((height - h) / 2), w, h);
-        let detail = 0, exposed = 0;
-        for (let y = 1; y < h; y += 2) {
-            for (let x = 1; x < w; x += 2) {
-                const i = 4 * (y * w + x) + 1;
-                if (data[i] > 12 && data[i] < 245) {
-                    exposed++;
-                    detail += Math.abs(data[i] - data[i - 4]) + Math.abs(data[i] - data[i - 4 * w]);
-                }
-            }
-        }
-        return exposed ? detail / (w * h) : 0;
+    function stopCamera() {
+        video.srcObject?.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+        video.hidden = true;
     }
-    async function capture() {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera unavailable. Open the site over HTTPS with a supported browser.");
+    function resetPreview() {
+        stopCamera();
+        success.hidden = true;
+        canvas.hidden = true;
+        image.style.width = image.style.height = "100%";
+        setFrameState("idle");
+    }
+    cancel.onclick = () => {
+        captureSession?.abort();
+        resetPreview();
+        heading.textContent = "Capture cancelled";
+        message.textContent = "Click the attendance button when you are ready.";
+    };
+    window.addEventListener("pagehide", () => {
+        captureSession?.abort();
+        stopCamera();
+    });
+
+    async function readJson(response) {
+        if (response.status === 401 || response.type === "opaqueredirect")
+            throw new Error("Your sign-in session has expired. Sign in again.");
+        if (response.status === 403) throw new Error("Your account does not have permission to record attendance.");
+        if (!response.headers.get("content-type")?.includes("application/json"))
+            throw new Error("The server could not confirm attendance. Refresh the page and retry.");
+        return response.json();
+    }
+
+    async function capture(signal) {
+        if (!navigator.mediaDevices?.getUserMedia)
+            throw new Error("Camera unavailable. Open the site over HTTPS with a supported browser.");
         let stream;
         try {
-            stream = await window.attendanceCamera.open();
+            stream = await camera.open();
+            if (signal.aborted) return;
             video.srcObject = stream;
             video.hidden = false;
+            setFrameState("searching");
             await video.play();
-            for (let seconds = 3; seconds > 0; seconds--) {
-                message.textContent = "Center your face and look at the camera. Capturing in " + seconds + "…";
-                await new Promise(resolve => setTimeout(resolve, 1000));
-            }
-            if (!video.videoWidth || video.readyState < 2) throw new Error();
-            const canvas = document.createElement("canvas");
-            const context = canvas.getContext("2d", {willReadFrequently: true});
-            let bestScore = 0, bestPhoto;
-            message.textContent = "Hold still while the camera selects a clear frame…";
-            for (let frame = 0; frame < 5; frame++) {
-                if (frame) await new Promise(resolve => setTimeout(resolve, 150));
-                window.attendanceCamera.draw(video, canvas, context);
-                const score = frameQuality(context, canvas.width, canvas.height);
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestPhoto = window.attendanceCamera.jpeg(canvas);
+            if (signal.aborted) return;
+            sizePreview();
+            heading.textContent = "Position your face";
+            message.textContent = "Center your face in the guide and look straight ahead.";
+            const context = canvas.getContext("2d");
+            const deadline = Date.now() + 60000;
+            while (!signal.aborted && Date.now() < deadline) {
+                await new Promise(resolve => setTimeout(resolve, 650));
+                if (signal.aborted) return;
+                camera.draw(video, canvas, context);
+                const encoded = camera.jpeg(canvas);
+                const data = new FormData();
+                data.append("frame", encoded);
+                data.append("__RequestVerificationToken", form.elements.__RequestVerificationToken.value);
+                const response = await fetch(form.dataset.frameUrl, {
+                    method: "POST", body: data, headers: {Accept: "application/json"}, redirect: "manual", signal
+                });
+                const result = await readJson(response);
+                if (signal.aborted) return;
+                if (!response.ok) throw new Error(result.message || "Camera verification is unavailable.");
+                setFrameState(result.inFrame ? "ready" : "searching");
+                message.textContent = result.message || "Center your face in the guide.";
+                show({face: result.face, liveness: result.liveness});
+                if (result.ready) {
+                    canvas.hidden = false;
+                    setFrameState("captured");
+                    return encoded;
                 }
             }
-            if (bestPhoto) return bestPhoto;
-            throw new RangeError("The preview is blank or poorly lit. Check the lens and face a light source.");
-        } catch (error) {
-            if (error instanceof RangeError) throw error;
-            throw new Error(error.name === "NotAllowedError" ? "Camera access was denied. Allow access and retry."
-                : "The camera could not capture a photo. Check that it is connected and available.");
+            if (!signal.aborted) throw new Error("Capture timed out. Center your face and try again.");
         } finally {
             stream?.getTracks().forEach(track => track.stop());
-            video.srcObject = null;
-            video.hidden = true;
+            stopCamera();
         }
     }
+
     function locate() {
         return new Promise((resolve, reject) => {
             if (!navigator.geolocation) return reject(new Error("Location is unavailable in this browser."));
             navigator.geolocation.getCurrentPosition(resolve, error => reject(new Error(
-                error.code === 1 ? "Location access was denied. Allow access and retry." :
-                error.code === 3 ? "Location lookup timed out. Please retry." : "Your device could not determine its location."
+                error.code === 1 ? "Location access was denied. Allow access and retry."
+                : error.code === 3 ? "Location lookup timed out. Please retry." : "Your device could not determine its location."
             )), {enableHighAccuracy: true, timeout: 15000, maximumAge: 0});
         });
     }
+
     form.addEventListener("submit", async event => {
         event.preventDefault();
         if (button.disabled) return;
         button.disabled = true;
+        cancel.hidden = false;
+        resetPreview();
+        const session = new AbortController();
+        captureSession = session;
         const action = button.textContent.trim();
         let shiftComplete = false;
         show();
         try {
-            message.textContent = "Face the camera for your photo…";
+            heading.textContent = "Opening camera";
+            message.textContent = "Allow camera access to continue.";
             const data = new FormData(form);
-            data.set("FaceImage", await capture());
-            message.textContent = "Getting your location…";
-            const {coords} = await locate();
-            data.set("Latitude", coords.latitude);
-            data.set("Longitude", coords.longitude);
-            message.textContent = "Verifying attendance…";
+            const photo = await capture(session.signal);
+            if (session.signal.aborted || !photo) return;
+            cancel.hidden = true;
+            data.set("FaceImage", photo);
+            if (!faceOnly) {
+                heading.textContent = "Checking location";
+                message.textContent = "Getting your location…";
+                const {coords} = await locate();
+                data.set("Latitude", coords.latitude);
+                data.set("Longitude", coords.longitude);
+            }
+            heading.textContent = "Verifying attendance";
+            message.textContent = "Checking your face…";
             const response = await fetch(form.action, {
                 method: "POST", body: data, headers: {Accept: "application/json"}, redirect: "manual"
             });
-            if (response.status === 401) throw new Error("Your sign-in session is no longer valid. Sign in again to record attendance.");
-            if (response.status === 403) throw new Error("Your account does not have permission to record attendance.");
-            if (!response.headers.get("content-type")?.includes("application/json")) {
-                throw new Error("The server could not confirm attendance. Refresh the attendance page and retry.");
-            }
-            const result = await response.json();
+            const result = await readJson(response);
+            show(result.checks);
             if (!response.ok) {
-                show(result.checks);
-                message.textContent = result.message || action + " failed. Refresh the page and retry.";
+                setFrameState("failed", result.checks?.liveness === false ? "Live check failed" : result.checks?.face === false ? "Face verification failed" : "Attendance failed");
+                heading.textContent = action + " failed";
+                message.textContent = result.message || "Refresh the page and retry.";
                 return;
             }
-            show(result.checks);
-            message.textContent = result.message;
+            setFrameState("captured", "Face matched");
+            successTitle.textContent = action === "Clock in" ? "Clocked in successfully" : "Clocked out successfully";
+            successTime.textContent = result.recordedAt;
+            success.hidden = false;
             form.elements.RequestId.value = result.requestId;
             form.elements.CheckIn.value = String(result.nextIn);
             button.textContent = result.nextIn ? "Clock in" : "Clock out";
             shiftComplete = result.nextIn && form.dataset.multiple === "false";
+            heading.textContent = shiftComplete ? "Shift completed" : result.nextIn ? "Ready for clock-in" : "Ready for clock-out";
+            message.textContent = shiftComplete ? "Your shift attendance is complete." : "Use the button when you are ready for your next punch.";
             const worked = Math.floor(result.workedMinutes / 60) + "h " + result.workedMinutes % 60 + "m";
             document.getElementById("today-status").textContent = result.status;
             document.getElementById("today-worked").textContent = worked;
@@ -123,8 +185,14 @@
                 row.cells[4].textContent = result.punches;
             }
         } catch (error) {
-            message.textContent = action + ": " + (error instanceof TypeError ? "Connection failed. Retry to confirm attendance." : error.message);
+            if (session.signal.aborted) return;
+            setFrameState("failed");
+            heading.textContent = action + " failed";
+            message.textContent = error.name === "NotAllowedError" ? "Camera access was denied. Allow access and retry."
+                : error instanceof TypeError ? "Connection failed. Retry to confirm attendance." : error.message;
         } finally {
+            cancel.hidden = true;
+            captureSession = null;
             button.disabled = shiftComplete;
         }
     });

@@ -16,7 +16,7 @@ export default function App() {
   const [registered, setRegistered] = useState(false);
   const [step, setStep] = useState(0);
   const ticket = useRef('');
-  const poses = ['Face forward', 'Turn gently left', 'Turn gently right', 'Move closer facing forward', 'Hold still'];
+  const poses = ['Face forward', 'Turn gently to either side', 'Turn to the opposite side', 'Return to the center and face forward', 'Hold still'];
   const pending = useRef(null);
   const lock = useRef(false);
 

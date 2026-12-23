@@ -4,10 +4,23 @@
     const start = document.getElementById("start-camera");
     const cancel = document.getElementById("cancel-camera");
     const status = document.getElementById("camera-status");
+    const stepLabel = document.getElementById("camera-step");
+    const viewport = document.getElementById("camera-viewport");
+    const cameraImage = document.getElementById("camera-image");
+    const frameStatus = document.getElementById("camera-frame-status");
+    const register = document.getElementById("register-face");
     const target = document.querySelector("#self-enrollment input[name=FaceImage]");
     let generation = 0;
     const form = start.closest("form");
     const ticket = form.elements.captureTicket;
+    function setFrameState(state) {
+        window.attendanceCamera.setFrameState(viewport, frameStatus, state);
+    }
+    function sizePreview() {
+        window.attendanceCamera.sizePreview(video, viewport, cameraImage);
+    }
+    video.addEventListener("resize", sizePreview);
+    window.addEventListener("resize", sizePreview);
     function stop() {
         generation++;
         video.srcObject?.getTracks().forEach(track => track.stop());
@@ -21,7 +34,11 @@
         ticket.value = "";
         canvas.width = 0;
         canvas.hidden = cancel.hidden = true;
-        status.textContent = "";
+        cameraImage.style.width = cameraImage.style.height = "100%";
+        register.disabled = true;
+        setFrameState("idle");
+        stepLabel.textContent = "Ready to register";
+        status.textContent = "Confirm consent, then open the camera.";
         start.textContent = "Open camera";
     }
     window.addEventListener("pagehide", reset);
@@ -35,6 +52,7 @@
         const subject = "self";
         const token = generation;
         start.disabled = true;
+        start.textContent = "Opening camera…";
         cancel.hidden = false;
         cancel.textContent = "Cancel";
         try {
@@ -45,21 +63,28 @@
             }
             video.srcObject = stream;
             video.hidden = false;
+            setFrameState("searching");
             await video.play();
             if (token !== generation) return;
-            start.hidden = true;
+            sizePreview();
+            start.textContent = "Camera active";
             const prompts = [
                 "Face forward. Center your whole face in the preview.",
-                "Slowly turn your head to your left.",
-                "Now slowly turn your head to your right.",
-                "Face forward again and move a little closer. Keep your chin and forehead in view.",
+                "Slowly turn your head to either side and pause.",
+                "Now slowly turn your head to the opposite side and pause.",
+                "Return to the center and face the camera directly.",
                 "Look directly into the camera and hold still for your registration photo."
             ];
-            const deadline = Date.now() + 110000;
+            const deadline = Date.now() + 180000;
             let serviceRetries = 0;
+            let displayedStep = -1;
             for (let index = 0; index < prompts.length;) {
-                const prompt = `Step ${index + 1} of 5. ${prompts[index]}`;
-                status.textContent = prompt;
+                const prompt = prompts[index];
+                if (displayedStep !== index) {
+                    stepLabel.textContent = `Step ${index + 1} of ${prompts.length}`;
+                    status.textContent = prompt;
+                    displayedStep = index;
+                }
                 await new Promise(resolve => setTimeout(resolve, 850));
                 if (token !== generation) return;
                 if (Date.now() > deadline) throw new Error("Capture timed out. Open the camera and try again.");
@@ -82,6 +107,7 @@
                     // A proxy can return 503 after the server has already advanced a step.
                     ticket.value = "";
                     index = 0;
+                    displayedStep = -1;
                     continue;
                 }
                 if (response.type === "opaqueredirect")
@@ -97,12 +123,12 @@
                 const result = await response.json();
                 if (token !== generation) return;
                 if (!response.ok) throw new Error(result.message || "Camera verification unavailable. Try again.");
+                setFrameState(result.inFrame ? "ready" : "searching");
                 if (result.accepted) {
                     ticket.value = result.ticket;
                     if (++index === prompts.length) capturePhoto(encoded);
-                } else if (result.message) {
-                    status.textContent = prompt + " " + result.message;
-                    await new Promise(resolve => setTimeout(resolve, 900));
+                } else {
+                    status.textContent = result.message || (result.inFrame ? prompt : "Move your face into the center of the guide.");
                     if (token !== generation) return;
                 }
             }
@@ -120,6 +146,9 @@
         stop();
         target.value = encoded;
         canvas.hidden = false;
+        register.disabled = false;
+        setFrameState("captured");
+        stepLabel.textContent = "All 5 steps completed";
         start.textContent = "Retake photo";
         cancel.textContent = "Discard";
         status.textContent = "Photo ready. Confirm consent and save to enroll.";

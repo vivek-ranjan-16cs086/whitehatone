@@ -18,5 +18,19 @@ window.attendanceCamera = {
     },
     jpeg(canvas) {
         return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+    },
+    setFrameState(viewport, status, state, label) {
+        viewport.dataset.state = state;
+        status.textContent = label || {
+            idle: "Camera off", searching: "Move into frame", ready: "Face in frame",
+            captured: "Photo ready", failed: "Try again"
+        }[state];
+    },
+    sizePreview(video, viewport, cameraImage) {
+        if (!video.videoWidth || !video.videoHeight) return;
+        const ratio = video.videoWidth / video.videoHeight;
+        const viewportRatio = viewport.clientWidth / viewport.clientHeight;
+        cameraImage.style.width = `${Math.min(1, ratio / viewportRatio) * 100}%`;
+        cameraImage.style.height = `${Math.min(1, viewportRatio / ratio) * 100}%`;
     }
 };

@@ -50,15 +50,18 @@ public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift,
 public sealed record Roster(Employee[] Employees, Office[] Offices, Shift[] Shifts);
 public class AttendanceError(string message) : Exception(message);
 public sealed class FaceMismatchError() : AttendanceError("Your face did not match the enrolled photo. Look directly at the camera and retry. If this persists, ask HR to check your enrollment.");
+public sealed class FaceLivenessError() : AttendanceError("Live capture could not be confirmed. Face the camera in even lighting and retry.");
 public sealed class PunchChecks
 {
     public bool? Location { get; internal set; }
     public bool? Time { get; internal set; }
     public bool? Face { get; internal set; }
+    public bool? Liveness { get; internal set; }
 }
 
 public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null)
 {
+    public const int FaceOnlyTestDistance = -2;
     public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Offset).DateTime);
     private static readonly TimeSpan Offset = TimeSpan.FromMinutes(330);
 
@@ -353,9 +356,20 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         return new(id, day, minutes, late, status, logs);
     }
 
-    public async Task<DayReport> Record(string userId, PunchRequest input, PunchChecks? checks = null)
+    public async Task VerifyPunchPreview(string userId, byte[] frame, Action<double, double, double, double> observe)
     {
-        Require(input.RequestId != Guid.Empty && Coordinates(input.Latitude, input.Longitude),
+        var employee = await Find(userId);
+        var face = await db.Set<EmployeeDetails>().Where(d => d.EmployeeId == employee.Id)
+            .Select(d => d.ProtectedFace).SingleOrDefaultAsync();
+        if (face == null) throw new AttendanceError("Complete live face enrollment before recording attendance.");
+        if (verifier is not LocalFaceVerifier local || !local.Enabled)
+            throw new AttendanceError("Attendance requires live identity verification.");
+        await local.VerifyCameraFrame(userId, face, frame, observe);
+    }
+
+    public async Task<DayReport> Record(string userId, PunchRequest input, PunchChecks? checks = null, bool faceOnlyTest = false)
+    {
+        Require(input.RequestId != Guid.Empty && (faceOnlyTest || Coordinates(input.Latitude, input.Longitude)),
             "Supply a request UUID and valid coordinates.");
         var e = await Find(userId);
         var now = clock.GetUtcNow();
@@ -363,19 +377,30 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         var prior = await db.Set<Punch>().SingleOrDefaultAsync(p => p.EmployeeId == e.Id && p.RequestId == input.RequestId);
         if (prior != null)
         {
-            Require(prior.CheckIn == input.CheckIn && prior.DistanceMeters >= 0, "Request ID already used for another action.");
-            if (checks != null) checks.Location = checks.Time = checks.Face = true;
+            Require(prior.CheckIn == input.CheckIn && (prior.DistanceMeters >= 0 ||
+                (faceOnlyTest && prior.DistanceMeters == FaceOnlyTestDistance)), "Request ID already used for another action.");
+            if (checks != null)
+            {
+                checks.Location = prior.DistanceMeters >= 0 ? true : null;
+                checks.Time = checks.Face = true;
+                if (verifier is LocalFaceVerifier) checks.Liveness = true;
+            }
             return (await Reports(prior.Day, prior.Day, e.Id)).Single();
         }
         var office = (await db.Set<Office>().FindAsync(e.OfficeId))!;
         var shift = (await db.Set<Shift>().FindAsync(e.ShiftId))!;
-        const double rad = Math.PI / 180;
-        var a = Math.Pow(Math.Sin((input.Latitude - office.Latitude) * rad / 2), 2)
-            + Math.Cos(input.Latitude * rad) * Math.Cos(office.Latitude * rad)
-            * Math.Pow(Math.Sin((input.Longitude - office.Longitude) * rad / 2), 2);
-        var distance = 12742000 * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
-        if (checks != null) checks.Location = distance <= office.RadiusMeters;
-        Require(distance <= office.RadiusMeters, $"Outside the assigned office radius ({Math.Round(distance)} m away, limit {office.RadiusMeters} m).");
+        var distance = FaceOnlyTestDistance;
+        if (!faceOnlyTest)
+        {
+            const double rad = Math.PI / 180;
+            var a = Math.Pow(Math.Sin((input.Latitude - office.Latitude) * rad / 2), 2)
+                + Math.Cos(input.Latitude * rad) * Math.Cos(office.Latitude * rad)
+                * Math.Pow(Math.Sin((input.Longitude - office.Longitude) * rad / 2), 2);
+            var measuredDistance = 12742000 * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
+            if (checks != null) checks.Location = measuredDistance <= office.RadiusMeters;
+            Require(measuredDistance <= office.RadiusMeters, $"Outside the assigned office radius ({Math.Round(measuredDistance)} m away, limit {office.RadiusMeters} m).");
+            distance = (int)Math.Round(measuredDistance);
+        }
         if (checks != null) checks.Time = false;
         await ValidatePunchOrder(e, day, shift, input.CheckIn);
         if (checks != null) checks.Time = true;
@@ -386,15 +411,27 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         try { await verifier!.Verify(userId, face, input.FaceImage); }
         catch (AttendanceError error)
         {
-            if (checks != null) checks.Face = false;
+            if (checks != null)
+            {
+                if (error is FaceLivenessError) checks.Liveness = false;
+                else
+                {
+                    checks.Face = false;
+                    if (error is FaceMismatchError && verifier is LocalFaceVerifier) checks.Liveness = true;
+                }
+            }
             Audit(e.Id, userId, "Verification rejected", error.GetType().Name);
             await Save();
             throw;
         }
         Audit(e.Id, userId, input.CheckIn ? "Clock-in verified" : "Clock-out verified", null);
-        if (checks != null) checks.Face = true;
+        if (checks != null)
+        {
+            checks.Face = true;
+            if (verifier is LocalFaceVerifier) checks.Liveness = true;
+        }
         e.Revision++;
-        db.Add(new Punch(e.Id, day, input.CheckIn, now, (int)Math.Round(distance), input.RequestId, office.Id, shift.Id));
+        db.Add(new Punch(e.Id, day, input.CheckIn, now, distance, input.RequestId, office.Id, shift.Id));
         await Save();
         return (await Reports(day, day, e.Id)).Single();
     }

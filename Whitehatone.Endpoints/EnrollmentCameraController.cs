@@ -18,15 +18,15 @@ namespace Whitehatone.Endpoints;
 public sealed class EnrollmentCameraController(IMemoryCache cache, IFaceVerifier verifier,
     IHostEnvironment? environment = null, ILogger<EnrollmentCameraController>? logger = null) : Controller
 {
-    private sealed class Capture(string actor, string target, float[] features, double width, double yaw)
+    private sealed class Capture(string actor, string target, float[] features, double yaw)
     {
         public string Actor { get; } = actor;
         public string Target { get; } = target;
         public float[] Features { get; } = features;
-        public double Width { get; } = width;
         public double Yaw { get; } = yaw;
         public int Step = 1;
         public double X, Y, LastWidth;
+        public int TurnDirection;
         public DateTimeOffset LastAccepted = DateTimeOffset.UtcNow;
         public byte[]? Digest;
     }
@@ -44,15 +44,23 @@ public sealed class EnrollmentCameraController(IMemoryCache cache, IFaceVerifier
             return BadRequest(new { message = "Capture expired. Open the camera again." });
         if (step != (capture?.Step ?? 0) || step >= 5)
             return BadRequest(new { message = "Restart the camera sequence." });
+        var inFrame = false;
         try
         {
-            var pose = await local.MeasureEnrollmentFrame(frame);
+            // Evaluate passive liveness on frontal captures. The turn steps confirm movement and identity.
+            var pose = await local.MeasureEnrollmentFrame(frame, requireLiveness: step is 0 or 3 or 4,
+                onPosition: (x, y) =>
+                {
+                    inFrame = Math.Abs(x - .5) <= (step == 0 ? .16 : .20) &&
+                        Math.Abs(y - .5) <= (step == 0 ? .22 : .25);
+                    if (!inFrame) throw new AttendanceError("Move your face into the center of the guide.");
+                });
             if (capture == null)
             {
-                if (Math.Abs(pose.Yaw) > .14 || Math.Abs(pose.X - .5) > .16 || Math.Abs(pose.Y - .5) > .22)
-                    return Ok(new { accepted = false, message = "Center your face and look straight ahead." });
+                if (Math.Abs(pose.Yaw) > .14)
+                    return Ok(new { accepted = false, inFrame, message = "Look straight ahead." });
                 ticket = Guid.NewGuid().ToString("N");
-                cache.Set("camera:" + ticket, new Capture(actor, target, pose.Features, pose.Width, pose.Yaw), TimeSpan.FromMinutes(2));
+                cache.Set("camera:" + ticket, new Capture(actor, target, pose.Features, pose.Yaw), TimeSpan.FromMinutes(4));
             }
             else lock (capture)
             {
@@ -70,20 +78,42 @@ public sealed class EnrollmentCameraController(IMemoryCache cache, IFaceVerifier
                     logger?.LogInformation("Enrollment pose {Step}: cosine {Similarity:F4}, threshold {Threshold:F2}, matched {Matched}",
                             step + 1, similarity, .50, similarity >= .50);
                 if (!(similarity >= .50))
-                    return Ok(new { accepted = false, message = "Keep the same face in view and turn gently." });
+                    return Ok(new { accepted = false, inFrame, message = "Keep the same face in view and turn gently." });
                 var delta = pose.Yaw - capture.Yaw;
-                var forward = Math.Abs(pose.Yaw) <= .14 && Math.Abs(delta) <= .10;
+                var forward = Math.Abs(pose.Yaw) <= .18 && Math.Abs(delta) <= .18;
                 var passed = step switch
                 {
-                    1 => delta >= .20,
-                    2 => delta <= -.20,
-                    3 => forward && pose.Width >= capture.Width * 1.12,
-                    4 => forward && Math.Abs(pose.Width / capture.LastWidth - 1) < .06 &&
-                        Math.Abs(pose.X - capture.X) < .035 && Math.Abs(pose.Y - capture.Y) < .035,
+                    1 => Math.Abs(delta) >= .15,
+                    2 => delta * capture.TurnDirection <= -.15,
+                    3 => forward,
+                    4 => forward && Math.Abs(pose.Width / capture.LastWidth - 1) < .15 &&
+                        Math.Abs(pose.X - capture.X) < .07 && Math.Abs(pose.Y - capture.Y) < .07,
                     _ => false
                 };
-                if (!passed || DateTimeOffset.UtcNow - capture.LastAccepted < TimeSpan.FromMilliseconds(650))
-                    return Ok(new { accepted = false });
+                if (environment?.IsDevelopment() == true)
+                    logger?.LogInformation("Enrollment pose {Step}: yaw change {YawChange:F3}, centered {Centered}, pose passed {Passed}",
+                        step + 1, delta, inFrame, passed);
+                if (!passed)
+                {
+                    if (step == 4 && forward)
+                    {
+                        capture.X = pose.X;
+                        capture.Y = pose.Y;
+                        capture.LastWidth = pose.Width;
+                        capture.LastAccepted = DateTimeOffset.UtcNow;
+                    }
+                    var message = step switch
+                    {
+                        1 => "Turn gently to either side, then pause.",
+                        2 => "Turn a little farther to the opposite side, then pause.",
+                        3 => "Return to the center and look straight at the camera.",
+                        _ => "Keep your face centered and pause briefly. Small movements are okay."
+                    };
+                    return Ok(new { accepted = false, inFrame, message });
+                }
+                if (DateTimeOffset.UtcNow - capture.LastAccepted < TimeSpan.FromMilliseconds(650))
+                    return Ok(new { accepted = false, inFrame });
+                if (step == 1) capture.TurnDirection = Math.Sign(delta);
                 capture.Step++;
                 capture.LastAccepted = DateTimeOffset.UtcNow;
                 capture.X = pose.X;
@@ -91,9 +121,9 @@ public sealed class EnrollmentCameraController(IMemoryCache cache, IFaceVerifier
                 capture.LastWidth = pose.Width;
                 if (step == 4) capture.Digest = SHA256.HashData(frame);
             }
-            return Ok(new { accepted = true, ticket });
+            return Ok(new { accepted = true, inFrame, ticket });
         }
-        catch (AttendanceError e) { return Ok(new { accepted = false, message = e.Message }); }
+        catch (AttendanceError e) { return Ok(new { accepted = false, inFrame, message = e.Message }); }
         catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or TypeInitializationException
             or IOException or OpenCvSharp.OpenCVException or OpenCvSharp.OpenCvSharpException)
         {

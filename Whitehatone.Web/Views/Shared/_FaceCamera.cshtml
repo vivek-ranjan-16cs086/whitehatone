@@ -1,10 +1,14 @@
 <div class="camera-controls">
     <input type="hidden" name="captureTicket" data-frame-url="@Url.Action("Frame", "EnrollmentCamera")">
-    <video id="camera-feed" width="240" autoplay muted playsinline hidden></video>
-    <canvas id="face-preview" hidden></canvas>
-    <button id="start-camera" class="primary" type="button">Open camera</button>
-    <button id="cancel-camera" type="button" hidden>Cancel</button>
-    <span id="camera-status" role="status">Confirm consent, then open the camera. Your attendance server checks each pose before capturing your registration photo.</span>
+    <partial name="_CameraViewport" />
+    <div class="camera-instructions" role="status" aria-live="polite">
+        <strong id="camera-step">Ready to register</strong>
+        <span id="camera-status">Confirm consent, then open the camera.</span>
+    </div>
+    <div class="camera-actions">
+        <button id="start-camera" class="primary" type="button">Open camera</button>
+        <button id="cancel-camera" type="button" hidden>Cancel</button>
+    </div>
 </div>
 <script src="~/js/camera-frame.js" asp-append-version="true" defer></script>
 <script src="~/js/face-camera.js" asp-append-version="true" defer></script>

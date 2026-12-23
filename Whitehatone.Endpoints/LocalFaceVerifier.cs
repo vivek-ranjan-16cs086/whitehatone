@@ -48,8 +48,11 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
     public Task Verify(string account, byte[] reference, byte[]? image) => Match(account, reference, image, true);
 
     public Task ComparePortraits(string account, byte[] reference, byte[] image) => Match(account, reference, image);
+    public Task VerifyCameraFrame(string account, byte[] reference, byte[] image, Action<double, double, double, double> observe) =>
+        Match(account, reference, image, attendance: true, observe: observe);
 
-    private async Task<byte[]> Match(string account, byte[]? reference, byte[]? image, bool attendance = false)
+    private async Task<byte[]> Match(string account, byte[]? reference, byte[]? image, bool attendance = false,
+        Action<double, double, double, double>? observe = null)
     {
         if (!Enabled) throw new AttendanceError("Local face verification requires a configured 64-bit Windows host.");
         if (image is not { Length: > 3 and <= 2097152 })
@@ -64,7 +67,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
                 if (diagnostics) logger.LogInformation("Face verification stopped before comparison: liveness validation pending");
                 throw new AttendanceError("Automatic punches are pending liveness validation. Contact HR for manual attendance.");
             }
-            using var live = Encode(image, requireLiveness);
+            using var live = Encode(image, requireLiveness, observe);
             if (reference == null)
             {
                 if (!live.GetArray(out float[] features) || features.Length != 128)
@@ -123,7 +126,8 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         finally { gate.Release(); }
     }
 
-    public async Task<(double Yaw, double Width, double X, double Y, float[] Features)> MeasureEnrollmentFrame(byte[] frame)
+    public async Task<(double Yaw, double Width, double X, double Y, float[] Features)> MeasureEnrollmentFrame(byte[] frame,
+        bool requireLiveness = true, Action<double, double>? onPosition = null)
     {
         if (!Enabled || frame.Length is < 4 or > 524288)
             throw new AttendanceError("A local camera frame up to 512 KB is required.");
@@ -133,7 +137,11 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         {
             (double Yaw, double Width, double X, double Y) pose = default;
             if (!config.GetValue("Face:LivenessValidated", false)) throw new AttendanceError("Live enrollment requires validated liveness.");
-            using var embedding = Encode(frame, requireLiveness: true, observe: (yaw, width, x, y) => pose = (yaw, width, x, y));
+            using var embedding = Encode(frame, requireLiveness, observe: (yaw, width, x, y) =>
+            {
+                pose = (yaw, width, x, y);
+                onPosition?.Invoke(x, y);
+            });
             if (!embedding.GetArray(out float[] features) || features.Length != 128)
                 throw new AttendanceError("Face measurement unavailable.");
             return (pose.Yaw, pose.Width, pose.X, pose.Y, features);
@@ -167,12 +175,18 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         if (faces.At<float>(0, 2) < 65) throw new AttendanceError("Your face is too far from the camera. Move closer and retry.");
         if (observe != null)
         {
+            var faceX = faces.At<float>(0, 0);
+            var faceY = faces.At<float>(0, 1);
+            var faceWidth = faces.At<float>(0, 2);
+            var faceHeight = faces.At<float>(0, 3);
+            if (faceX < 0 || faceY < 0 || faceX + faceWidth > scaled.Width || faceY + faceHeight > scaled.Height)
+                throw new AttendanceError("Move back so your entire face fits in the guide.");
             var eyeLeft = faces.At<float>(0, 4);
             var eyeRight = faces.At<float>(0, 6);
             var yaw = (faces.At<float>(0, 8) - (eyeLeft + eyeRight) / 2) / Math.Max(1, eyeRight - eyeLeft);
-            observe(yaw, faces.At<float>(0, 2) / scaled.Width,
-                (faces.At<float>(0, 0) + faces.At<float>(0, 2) / 2) / scaled.Width,
-                (faces.At<float>(0, 1) + faces.At<float>(0, 3) / 2) / scaled.Height);
+            observe(yaw, faceWidth / scaled.Width,
+                (faceX + faceWidth / 2) / scaled.Width,
+                (faceY + faceHeight / 2) / scaled.Height);
         }
 
         // YuNet landmarks in SFace order: eyes, nose and mouth corners.
@@ -190,7 +204,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
                 if (diagnostics) logger.LogInformation("Passive liveness score {Score:F4}, threshold {Threshold:F2}, passed {Passed}",
                     score, threshold, score >= threshold);
                 if (!(score >= threshold))
-                    throw new AttendanceError("Live capture could not be confirmed. Retry or contact HR for manual attendance.");
+                    throw new FaceLivenessError();
             }
             catch (Microsoft.ML.OnnxRuntime.OnnxRuntimeException ex)
             {

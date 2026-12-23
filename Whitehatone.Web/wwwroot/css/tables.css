@@ -45,8 +45,68 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
     .pages button { height:34px; }
 }
 @media print { main .scroll { overflow:visible; } }
-#face-preview,#camera-feed { width:min(240px,100%); height:auto; border-radius:6px; }
 .staff .face-field input[type=file] { padding:6px; }
-.camera-controls { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-.camera-controls video { transform:scaleX(-1); }
-#cancel-camera { color:var(--blue); padding:8px; }
+#self-enrollment,#gps { display:grid; grid-template-columns:minmax(0,480px); justify-content:center; align-items:start; gap:12px; }
+#self-enrollment .enrollment-consent { width:100%; display:flex; align-items:flex-start; gap:9px; line-height:1.5; }
+#self-enrollment .enrollment-consent input { width:16px; height:16px; flex:none; margin:3px 0 0; }
+#register-face { justify-self:start; min-height:36px; }
+.camera-controls { display:grid; gap:10px; min-width:0; }
+.camera-viewport {
+    position:relative; width:100%; aspect-ratio:16 / 9; background:#182232;
+    border:3px solid #8b98a9; border-radius:8px; overflow:hidden;
+    --frame-color:#cbd5e1; --indicator-bg:#334155;
+}
+.camera-viewport[data-state="searching"] { --frame-color:#f87171; --indicator-bg:#991b1b; border-color:var(--frame-color); }
+.camera-viewport[data-state="failed"] { --frame-color:#f87171; --indicator-bg:#991b1b; border-color:var(--frame-color); }
+.camera-viewport:is([data-state="ready"],[data-state="captured"]) { --frame-color:#34d399; --indicator-bg:#166534; border-color:var(--frame-color); }
+.camera-image { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); width:100%; height:100%; }
+#face-preview,#camera-feed { display:block; width:100%; height:100%; object-fit:contain; transform:scaleX(-1); }
+.camera-guide {
+    position:absolute; left:50%; top:50%; width:44%; height:84%; transform:translate(-50%,-50%);
+    border:2px dashed var(--frame-color); border-radius:50%; pointer-events:none;
+    box-shadow:0 0 0 1px #0004;
+}
+.camera-viewport:is([data-state="idle"],[data-state="captured"],[data-state="failed"]) .camera-guide { display:none; }
+.camera-frame-status {
+    position:absolute; top:10px; left:10px; padding:5px 9px; border-radius:4px;
+    background:var(--indicator-bg); color:#fff; font-size:12px; font-weight:700;
+}
+.camera-instructions {
+    display:grid; grid-template-rows:auto 1fr; gap:4px; height:84px; overflow:auto;
+    padding:10px 12px; border:1px solid var(--line); border-radius:6px; background:white;
+}
+#camera-step { color:var(--blue); font-size:13px; }
+#camera-status { line-height:1.4; }
+.camera-actions { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:10px; }
+.camera-actions button { min-height:36px; justify-content:center; }
+#cancel-camera { color:var(--blue); border:1px solid var(--line); border-radius:6px; background:white; padding:7px 12px; }
+#punch-checks { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:0; padding:0; list-style:none; }
+#punch-checks li { display:grid; gap:4px; align-content:center; min-height:53px; padding:7px 5px; text-align:center; border:1px solid var(--line); border-radius:6px; background:#f5f6f9; color:var(--muted); font-size:11px; line-height:1.2; }
+#punch-checks li strong { font-size:11.5px; }
+#punch-checks li[data-state="passed"] { background:#ecfdf5; border-color:#86dcb7; color:#166534; }
+#punch-checks li[data-state="failed"] { background:#fff1f2; border-color:#fca5a5; color:#b91c1c; }
+#punch-checks li[data-state="skipped"] { background:#f1f5f9; color:#64748b; }
+.attendance-camera-stage { position:relative; min-width:0; }
+.punch-success {
+    position:absolute; inset:3px; display:grid; place-content:center; justify-items:center; gap:6px;
+    border-radius:5px; overflow:hidden; text-align:center; padding:10px;
+    color:white; background:linear-gradient(145deg,rgba(5,46,28,.95),rgba(6,95,70,.96));
+}
+.punch-success-icon { width:68px; height:68px; border-radius:50%; display:grid; place-items:center; margin-bottom:7px;
+    background:#22c55e; outline:6px solid #ffffff20; box-shadow:0 4px 20px #052e2860; }
+.punch-success-icon::after { content:""; width:18px; height:32px; border:solid white; border-width:0 5px 5px 0; transform:rotate(45deg) translate(-2px,-2px); }
+#punch-success-title { font-size:24px; line-height:1.2; }
+#punch-success-time { font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; }
+.punch-success-note { font-size:12px; color:#d1fae5; }
+#gps .camera-actions { position:relative; grid-template-columns:1fr; }
+#gps #punch-button { justify-self:center; width:55%; }
+#gps #cancel-camera { position:absolute; right:0; top:0; width:21%; padding-inline:4px; }
+@media(max-width:650px) {
+    #punch-checks { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .punch-success { gap:4px; }
+    .punch-success-icon { width:46px; height:46px; margin-bottom:4px; }
+    .punch-success-icon::after { width:12px; height:23px; border-width:0 4px 4px 0; }
+    #punch-success-title { font-size:18px; }
+    #punch-success-time { font-size:15px; }
+}
+@media(max-width:400px) { .camera-instructions { height:106px; } }

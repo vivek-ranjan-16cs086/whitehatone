@@ -126,6 +126,24 @@ static async Task RunChecks(string[] args)
     await service.AddOffice(new("Office", 20, 80, 100));
     await service.AddShift(new("Day", new TimeOnly(10,30), 10, 240, 480, true));
     await service.AddEmployee(new("one@example.com","One","IT","Dev",1,1));
+    if (args.Contains("--face-only-check"))
+    {
+        var faceOnly = new Attendance(db, clock, new TestFaces());
+        await faceOnly.EnrollSelf("one", [1], true);
+        var request = new PunchRequest(true, 0, 0, Guid.NewGuid(), [1]);
+        try { await faceOnly.Record("one", request); throw new Exception("GPS check was skipped in normal mode."); }
+        catch (AttendanceError e) when (e.Message.Contains("Outside the assigned office radius")) { }
+        try { await faceOnly.Record("one", request with { FaceImage = [2] }, faceOnlyTest: true); throw new Exception("Wrong face accepted."); }
+        catch (AttendanceError e) when (e.Message == "No match") { }
+        var checks = new PunchChecks();
+        var recorded = await faceOnly.Record("one", request, checks, faceOnlyTest: true);
+        if (recorded.Punches.Single().DistanceMeters != Attendance.FaceOnlyTestDistance || checks.Location != null || checks.Face != true)
+            throw new Exception("Face-only punch did not accurately record its checks.");
+        if ((await faceOnly.Record("one", request, faceOnlyTest: true)).Punches.Length != 1)
+            throw new Exception("Duplicate face-only punch.");
+        Console.WriteLine("Face-only punches, identity rejection, normal GPS enforcement and retry passed.");
+        return;
+    }
     if (args.Contains("--manual-check"))
     {
         var employee = (await service.Directory()).Employees.Single();
