@@ -1,0 +1,14 @@
+@{ ViewData["Title"] = "Test local face matching"; }
+<partial name="~/Views/Attendance/_Title.cshtml" />
+<section class="hr staff">
+    <h2>Compare two photos</h2>
+    <p>Choose two authorized JPEG or PNG portraits with one face each. This test uses the local attendance matcher without creating an enrollment or attendance record.</p>
+    <form asp-action="CompareFaces" method="post" enctype="multipart/form-data">
+        <div asp-validation-summary="All" role="alert"></div>
+        <p><label>Reference photo <input type="file" name="referencePhoto" accept="image/jpeg,image/png" required /></label></p>
+        <p><label>Comparison photo <input type="file" name="comparisonPhoto" accept="image/jpeg,image/png" required /></label></p>
+        <button type="submit" class="primary">Compare faces</button>
+    </form>
+    <p role="status">@ViewBag.Result</p>
+    <a asp-action="Employees">Back to employees</a>
+</section>

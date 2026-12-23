@@ -2,6 +2,32 @@
 
 ## Local development
 
+### Self-hosted attendance pilot
+
+The Local provider runs YuNet and SFace with OpenCvSharp and runs MiniFASNet-V2
+with Microsoft ONNX Runtime in the ASP.NET process. Use a Windows x64 VPS for this
+build. Publish the combined host with
+`dotnet publish Whitehatone.Web -c Release -o artifacts/vps`. Copy the entire
+publish directory to the HTTPS site, including native libraries and FaceModels.
+Configure MySQL, JWT settings and persistent data protection keys as described
+below. Select `Face__Provider=Local` and `Face__Enabled=true`.
+
+Automatic punches require an enrollment and a site-validated liveness setup.
+Leave `Face__LivenessValidated=false` for the pilot and use HR manual attendance.
+The CLI evaluates the same passive classifier used by attendance. Run
+`dotnet run --project AttendanceChecks -- --liveness-check AttendanceChecks/Models/MiniFAS-minifasnet_v2.onnx live.jpg spoof.jpg`.
+The trial threshold of 0.95 incorrectly accepted upstream sample image_F1.jpg
+(0.9647). A single frame cannot establish capture freshness. Use independent,
+consented captures on the target devices and record false accepts, genuine
+rejections and latency before deciding whether to enable unattended punches.
+The production settings are Face__LivenessThreshold and Face__LivenessValidated.
+
+For the React Native app, run `npm ci` in `mobile`, set
+`EXPO_PUBLIC_API_ORIGIN` to your HTTPS server origin, and run `npm start`.
+Enroll the account in the web app first. Sign in on the phone and choose Check
+in or Check out to capture a photo and send current GPS to the attendance API.
+HR manual attendance remains available from Attendance reports.
+
 Use the .NET 10 SDK. Run these commands in separate terminals at the solution root.
 
 ```powershell

@@ -8,7 +8,7 @@ using OpenCvSharp.Dnn;
 namespace Whitehatone.Endpoints;
 
 public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProvider keys,
-    ILogger<LocalFaceVerifier> logger) : IFaceVerifier, IDisposable
+    ILogger<LocalFaceVerifier> logger) : ILocalFaceVerifier, IDisposable
 {
     private static readonly string Models = Path.Combine(AppContext.BaseDirectory, "FaceModels");
     private static readonly string DetectorFile = Path.Combine(Models, "face_detection_yunet_2023mar.onnx");
@@ -18,6 +18,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
     private readonly SemaphoreSlim gate = new(1, 1);
     private FaceDetectorYN? detector;
     private Net? encoder;
+    private PassiveLiveness? liveness;
 
     public string? UnavailableReason
     {
@@ -40,9 +41,11 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
 
     public Task<byte[]> Enroll(string account, byte[] image) => Match(account, null, image);
 
-    public Task Verify(string account, byte[] reference, byte[]? image) => Match(account, reference, image);
+    public Task Verify(string account, byte[] reference, byte[]? image) => Match(account, reference, image, true);
 
-    private async Task<byte[]> Match(string account, byte[]? reference, byte[]? image)
+    public Task ComparePortraits(string account, byte[] reference, byte[] image) => Match(account, reference, image);
+
+    private async Task<byte[]> Match(string account, byte[]? reference, byte[]? image, bool attendance = false)
     {
         if (!Enabled) throw new AttendanceError("Local face verification requires a configured 64-bit Windows host.");
         if (image is not { Length: > 3 and <= 2097152 })
@@ -51,7 +54,9 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
             throw new AttendanceError("The camera service is busy. Please try again.");
         try
         {
-            using var live = Encode(image);
+            if (attendance && !config.GetValue("Face:LivenessValidated", false))
+                throw new AttendanceError("Automatic punches are pending liveness validation. Contact HR for manual attendance.");
+            using var live = Encode(image, attendance);
             if (reference == null)
             {
                 if (!live.GetArray(out float[] features) || features.Length != 128)
@@ -104,7 +109,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         finally { gate.Release(); }
     }
 
-    private Mat Encode(byte[] bytes)
+    private Mat Encode(byte[] bytes, bool requireLiveness = false)
     {
         if (!(bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 }) ||
             bytes.AsSpan().StartsWith(new byte[] { 137,80,78,71,13,10,26,10 })))
@@ -127,6 +132,25 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         if (faces.At<float>(0, 2) < 65) throw new AttendanceError("Your face is too far from the camera. Move closer and retry.");
 
         // YuNet landmarks in SFace order: eyes, nose and mouth corners.
+        if (requireLiveness)
+        {
+            try
+            {
+                liveness ??= new PassiveLiveness(Path.Combine(Models, "MiniFAS-minifasnet_v2.onnx"));
+                var box = new Rect2d(faces.At<float>(0, 0) / scale, faces.At<float>(0, 1) / scale,
+                    faces.At<float>(0, 2) / scale, faces.At<float>(0, 3) / scale);
+                var threshold = config.GetValue("Face:LivenessThreshold", 0.95);
+                if (!double.IsFinite(threshold) || threshold <= 0.5 || threshold >= 1)
+                    throw new AttendanceError("Invalid server liveness threshold. Contact HR.");
+                if (!(liveness.Score(original, box) >= threshold))
+                    throw new AttendanceError("Live capture could not be confirmed. Retry or contact HR for manual attendance.");
+            }
+            catch (Microsoft.ML.OnnxRuntime.OnnxRuntimeException ex)
+            {
+                logger.LogError(ex, "Local liveness inference unavailable");
+                throw new AttendanceError("Live verification unavailable. Contact HR for manual attendance.");
+            }
+        }
         var landmarks = new Point2f[5];
         for (var i = 0; i < landmarks.Length; i++)
             landmarks[i] = new Point2f(faces.At<float>(0, 4 + i * 2), faces.At<float>(0, 5 + i * 2));
@@ -148,6 +172,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
     {
         detector?.Dispose();
         encoder?.Dispose();
+        liveness?.Dispose();
         gate.Dispose();
     }
 }

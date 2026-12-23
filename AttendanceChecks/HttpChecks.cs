@@ -34,12 +34,14 @@ static class HttpChecks
         builder.Services.AddControllersWithViews();
         builder.Services.AddSingleton<ActivityHistory>();
         builder.AddWhitehatApi();
+        builder.Services.AddSingleton<IFaceVerifier, TestFaces>();
         builder.Services.AddAuthentication().AddCookie("Web", o => {
             o.LoginPath = "/";
             o.Events.OnValidatePrincipal = WebSession.Validate;
         });
         builder.Services.RemoveAll<Accounts>();
-        var options = new DbContextOptionsBuilder<Accounts>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        var options = new DbContextOptionsBuilder<Accounts>().UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning)).Options;
         builder.Services.AddScoped(_ => new Accounts(options));
         await using var app = builder.Build();
         app.UseRouting();
@@ -126,7 +128,7 @@ static class HttpChecks
             throw new Exception("Employee and role edits");
         await http.GetStringAsync("/attendance/reports");
         await Post("/attendance/employee", new() { ["Email"]=email, ["Name"]="HR", ["Department"]="HR", ["Designation"]="Admin", ["OfficeId"]="1", ["ShiftId"]="1" });
-        if (!(await http.GetStringAsync("/attendance")).Contains("Check in")) throw new Exception("Attendance page");
+        if (!(await http.GetStringAsync("/attendance")).Contains("Register your face")) throw new Exception("Attendance page");
         await http.GetStringAsync("/swagger/v1/swagger.json");
         const string root = "/api/v1/attendance/";
         if ((int)(await http.GetAsync(root+"me")).StatusCode != 401) throw new Exception("Cookie isolation");
@@ -135,7 +137,12 @@ static class HttpChecks
         http.DefaultRequestHeaders.Authorization = new("Bearer", token);
         if ((int)(await http.GetAsync(root+"admin/directory")).StatusCode != 403) throw new Exception("HR authorization");
         await http.GetStringAsync(root+"me");
-        var response = await http.PostAsJsonAsync(root+"me/punches", new PunchRequest(true,20,80,Guid.NewGuid()));
+        using (var scope = app.Services.CreateScope())
+        {
+            var employee = await scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync("employee@example.org");
+            await scope.ServiceProvider.GetRequiredService<Attendance>().EnrollSelf(employee!.Id, [1], true);
+        }
+        var response = await http.PostAsJsonAsync(root+"me/punches", new PunchRequest(true,20,80,Guid.NewGuid(), [1]));
         response.EnsureSuccessStatusCode();
         if (!(await http.GetStringAsync("/attendance/reports")).Contains("Checked in")) throw new Exception("Report");
         static async Task<string> Token(HttpClient client, string path)

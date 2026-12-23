@@ -133,7 +133,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
 
     public Task AddEmployee(Employee employee) => SaveEmployee(null, employee);
 
-    public bool FaceEnabled => verifier is LocalFaceVerifier { Enabled: true };
+    public bool FaceEnabled => verifier is ILocalFaceVerifier { Enabled: true };
     public Task<EmployeeDetails?> Details(int id) => db.Set<EmployeeDetails>().AsNoTracking()
         .SingleOrDefaultAsync(d => d.EmployeeId == id);
 

@@ -12,6 +12,38 @@ namespace Whitehatone.Web.Controllers;
 [Route("attendance")]
 public class StaffController(Attendance service, Accounts accounts, UserManager<IdentityUser> users) : Controller
 {
+    [HttpGet("employees/compare-faces")]
+    public IActionResult CompareFaces() => View();
+
+    [HttpPost("employees/compare-faces")]
+    [RequestSizeLimit(5 * 1024 * 1024)]
+    public async Task<IActionResult> CompareFaces([FromServices] IFaceVerifier verifier,
+        IFormFile? referencePhoto, IFormFile? comparisonPhoto)
+    {
+        if (verifier is not LocalFaceVerifier local || !local.Enabled)
+            ModelState.AddModelError("", "Enable the local Windows face matcher to run this test.");
+        else if (referencePhoto?.Length is not (> 0 and <= 2097152) ||
+                 comparisonPhoto?.Length is not (> 0 and <= 2097152))
+            ModelState.AddModelError("", "Choose two photos, each up to 2 MB.");
+        else
+        {
+            try
+            {
+                using var reference = new MemoryStream();
+                using var comparison = new MemoryStream();
+                await referencePhoto.CopyToAsync(reference);
+                await comparisonPhoto.CopyToAsync(comparison);
+                var scope = Guid.NewGuid().ToString();
+                var template = await local.Enroll(scope, reference.ToArray());
+                await local.ComparePortraits(scope, template, comparison.ToArray());
+                ViewBag.Result = "Face match passed.";
+            }
+            catch (FaceMismatchError) { ViewBag.Result = "The two faces did not match."; }
+            catch (AttendanceError error) { ModelState.AddModelError("", error.Message); }
+        }
+        return View();
+    }
+
     [HttpGet("employees")]
     public async Task<IActionResult> Employees()
     {

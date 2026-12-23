@@ -9,6 +9,7 @@
 <section class="hr staff">
     <div class="heading">
         <h2>Employee directory (@Model.Employees.Length)</h2>
+        <a asp-action="CompareFaces">Test local face matching</a>
         @if (roles != null)
         {
             <a class="primary" asp-action="AddEmployee">+ Add employee</a>

@@ -40,6 +40,8 @@ public sealed class EmployeeInput
     public bool RemoveFace { get; set; }
 }
 
+public interface ILocalFaceVerifier : IFaceVerifier { }
+
 public interface IFaceVerifier
 {
     bool Enabled { get; }
