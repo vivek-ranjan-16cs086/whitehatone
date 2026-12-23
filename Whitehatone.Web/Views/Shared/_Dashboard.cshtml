@@ -44,11 +44,14 @@
 <aside id="rail">
     <div class="identity"><span class="avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span><div>@(account.Name ?? role)<div class="online"><i></i>Online</div></div></div>
     <nav>
-        <details open>
-            <summary>General</summary>
-            <a href="/dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Dashboard</a>
-            <a href="/dashboard/activity"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#activity-history"/></svg>Activity log</a>
-        </details>
+        @if (User.IsInRole("SuperAdmin"))
+        {
+            <details open>
+                <summary>General</summary>
+                <a href="/dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Dashboard</a>
+                <a href="/dashboard/activity"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#activity-history"/></svg>Activity log</a>
+            </details>
+        }
         <details open="@(Context.Request.Path.StartsWithSegments("/attendance"))">
             <summary>Operations</summary>
             <a href="/attendance"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg><span class="short-label">Attendance</span><span class="full-label">My attendance</span></a>
@@ -83,7 +86,8 @@
             <a href="/account/profile">Edit profile</a>
             <a href="/account/photo">Profile photo</a>
             <a href="/account/password">Change password</a>
-            <a href="/dashboard">View dashboard</a>
+            @if (User.IsInRole("SuperAdmin")) { <a href="/dashboard">View dashboard</a> }
+            else { <a href="/attendance">My attendance</a> }
             <form id="logout" method="post" action="/logout" asp-antiforgery="true"><button>Sign out</button></form>
         </div>
     </details>

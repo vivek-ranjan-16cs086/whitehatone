@@ -58,10 +58,14 @@ internal static class AttendanceApi
         self.MapGet("/history", ([FromServices] Attendance service, ClaimsPrincipal user, DateOnly from, DateOnly to) =>
             service.History(user.FindFirstValue("sub")!, from, to))
             .WithSummary("Personal history • inclusive YYYY-MM-DD dates, maximum 31 days");
+        self.MapPost("/punch-frames", ([FromServices] Attendance service, ClaimsPrincipal user, PunchCameraFrame input) =>
+            service.CheckPunchCamera(user.FindFirstValue("sub")!, input))
+            .WithSummary("Complete the live facial challenge for a punch")
+            .ProducesProblem(400).Produces(401);
         self.MapPost("/punches", ([FromServices] Attendance service, ClaimsPrincipal user, PunchRequest input) =>
             service.Record(user.FindFirstValue("sub")!, input))
             .WithSummary("Check in (true) or out (false) with current GPS")
-            .WithDescription("Send decimal degrees and a fresh UUID per action. Reuse the UUID on retry. Server time is authoritative. If the profile has faceRequired=true, include faceImage as base64 JPEG or PNG (2 MB maximum decoded).")
+            .WithDescription("Complete the punch-frames challenge for the request UUID and action, then submit its captureTicket and final faceImage with current GPS. Reuse the UUID on retry. Server time is authoritative.")
             .ProducesProblem(400).Produces(401);
 
         var hr = group.MapGroup("/admin").WithTags("HR administration")

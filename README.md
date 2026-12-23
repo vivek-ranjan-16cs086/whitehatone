@@ -17,7 +17,11 @@ Leave `Face__LivenessValidated=false` for the pilot and use HR manual attendance
 The CLI evaluates the same passive classifier used by attendance. Run
 `dotnet run --project AttendanceChecks -- --liveness-check AttendanceChecks/Models/MiniFAS-minifasnet_v2.onnx live.jpg spoof.jpg`.
 The trial threshold of 0.95 incorrectly accepted upstream sample image_F1.jpg
-(0.9647). A single frame cannot establish capture freshness. Use independent,
+(0.9647). Clock-in and clock-out therefore require a server-issued challenge:
+a frontal capture, two opposite head turns in randomized order, and a final
+frontal capture. The final photo and challenge ticket are bound to the employee,
+request UUID and punch action. The challenge reduces simple photo replay risk;
+it still requires validation against phone screens, prints and video replays. Use independent,
 consented captures on the target devices and record false accepts, genuine
 rejections and latency before deciding whether to enable unattended punches.
 The production settings are Face__LivenessThreshold and Face__LivenessValidated.
@@ -36,7 +40,9 @@ dotnet watch --project Whitehatone.Web
 ```
 
 MVC runs at http://localhost:5120. The standalone API uses http://localhost:5269/api/v1.
-The website opens at sign-in and redirects authenticated users to `/dashboard`.
+The website opens at sign-in and redirects SuperAdmins to `/dashboard` and other
+users to `/attendance`, where they can register their face when required and review
+their own last 30 days of attendance.
 Set the same database and signing configuration for both terminals before starting either host.
 Register an account through the API, then use its email and password on the website.
 Web sessions use a 30-minute cookie. API requests still require a bearer token.
@@ -103,8 +109,11 @@ base URL on physical devices. Never ship the registration invitation in an app.
 1. POST `/api/v1/auth/login` with email and password. Paste accessToken into
    Authorize or send `Authorization: Bearer <accessToken>`.
 2. GET `/api/v1/attendance/me` for the assigned office, shift and today's punches.
-3. POST `/api/v1/attendance/me/punches` with current decimal coordinates,
-   `checkIn` true for entry or false for exit and a new UUID in `requestId`.
+3. POST camera frames to `/api/v1/attendance/me/punch-frames` with `requestId`,
+   `checkIn`, `frame` (base64 JPEG), and the returned `ticket` while following the
+   server's pose prompts. When `ready` is true, POST `/api/v1/attendance/me/punches`
+   with the same request UUID and action, final `faceImage`, `captureTicket`,
+   and current decimal coordinates.
    Reuse the UUID only when retrying the same action. Read the returned day report.
 4. GET `/api/v1/attendance/me/history?from=2026-12-01&to=2026-12-21` using
    YYYY-MM-DD dates ending no later than today. Use the problem detail for

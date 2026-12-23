@@ -84,7 +84,8 @@
             heading.textContent = "Position your face";
             message.textContent = "Center your face in the guide and look straight ahead.";
             const context = canvas.getContext("2d");
-            const deadline = Date.now() + 60000;
+            const deadline = Date.now() + 90000;
+            let ticket = "";
             while (!signal.aborted && Date.now() < deadline) {
                 await new Promise(resolve => setTimeout(resolve, 650));
                 if (signal.aborted) return;
@@ -92,6 +93,9 @@
                 const encoded = camera.jpeg(canvas);
                 const data = new FormData();
                 data.append("frame", encoded);
+                data.append("requestId", form.elements.RequestId.value);
+                data.append("checkIn", form.elements.CheckIn.value);
+                data.append("ticket", ticket);
                 data.append("__RequestVerificationToken", form.elements.__RequestVerificationToken.value);
                 const response = await fetch(form.dataset.frameUrl, {
                     method: "POST", body: data, headers: {Accept: "application/json"}, redirect: "manual", signal
@@ -99,13 +103,15 @@
                 const result = await readJson(response);
                 if (signal.aborted) return;
                 if (!response.ok) throw new Error(result.message || "Camera verification is unavailable.");
+                ticket = result.ticket || ticket;
+                heading.textContent = `Live check ${result.step} of 4`;
                 setFrameState(result.inFrame ? "ready" : "searching");
                 message.textContent = result.message || "Center your face in the guide.";
                 show({face: result.face, liveness: result.liveness});
                 if (result.ready) {
                     canvas.hidden = false;
                     setFrameState("captured");
-                    return encoded;
+                    return { photo: encoded, ticket };
                 }
             }
             if (!signal.aborted) throw new Error("Capture timed out. Center your face and try again.");
@@ -140,10 +146,11 @@
             heading.textContent = "Opening camera";
             message.textContent = "Allow camera access to continue.";
             const data = new FormData(form);
-            const photo = await capture(session.signal);
-            if (session.signal.aborted || !photo) return;
+            const captured = await capture(session.signal);
+            if (session.signal.aborted || !captured) return;
             cancel.hidden = true;
-            data.set("FaceImage", photo);
+            data.set("FaceImage", captured.photo);
+            data.set("CaptureTicket", captured.ticket);
             if (!faceOnly) {
                 heading.textContent = "Checking location";
                 message.textContent = "Getting your location…";
@@ -177,13 +184,10 @@
             const worked = Math.floor(result.workedMinutes / 60) + "h " + result.workedMinutes % 60 + "m";
             document.getElementById("today-status").textContent = result.status;
             document.getElementById("today-worked").textContent = worked;
-            const row = document.querySelector('.hr td[data-value="' + result.dayNumber + '"]')?.parentElement;
-            if (row) {
-                row.cells[2].textContent = result.status + (result.late ? " · Late" : "");
-                row.cells[3].textContent = worked;
-                row.cells[3].dataset.value = result.workedMinutes;
-                row.cells[4].textContent = result.punches;
-            }
+            document.querySelector('.attendance-history')?.dispatchEvent(
+                new CustomEvent('attendance:punch', {detail: {...result, worked}}));
+            document.querySelector('.attendance-punch-details table')?.dispatchEvent(
+                new CustomEvent('attendance:punch', {detail: {...result, worked}}));
         } catch (error) {
             if (session.signal.aborted) return;
             setFrameState("failed");

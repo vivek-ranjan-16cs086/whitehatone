@@ -17,8 +17,10 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        if ((await HttpContext.AuthenticateAsync("Web")).Succeeded)
-            return RedirectToAction(nameof(Dashboard));
+        var session = await HttpContext.AuthenticateAsync("Web");
+        if (session.Succeeded)
+            return session.Principal?.IsInRole("SuperAdmin") == true
+                ? RedirectToAction(nameof(Dashboard)) : RedirectToAction("Index", "Attendance");
         return LoginPage(new LoginModel());
     }
 
@@ -50,9 +52,8 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
                 await HttpContext.SignInAsync("Web", new ClaimsPrincipal(identity));
                 history.Record(user.Id, "Signed in", HttpContext);
                 TempData["SignedIn"] = true;
-                if (await HttpContext.RequestServices.GetRequiredService<Attendance>().PendingEnrollment(user.Id))
-                    return RedirectToAction("Registration", "Attendance");
-                return RedirectToAction(nameof(Dashboard));
+                return identity.HasClaim(ClaimTypes.Role, "SuperAdmin")
+                    ? RedirectToAction(nameof(Dashboard)) : RedirectToAction("Index", "Attendance");
             }
             ModelState.AddModelError("", "The email or password is incorrect.");
         }
@@ -65,18 +66,16 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
     }
 
     [HttpGet("/dashboard"), Authorize(AuthenticationSchemes = "Web")]
-    public async Task<IActionResult> Dashboard()
+    public IActionResult Dashboard()
     {
-        var id = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-        if (!User.IsInRole("HR") && !User.IsInRole("SuperAdmin") &&
-            await HttpContext.RequestServices.GetRequiredService<Attendance>().PendingEnrollment(id))
-            return RedirectToAction("Registration", "Attendance");
-        return View(history.For(id));
+        if (!User.IsInRole("SuperAdmin")) return RedirectToAction("Index", "Attendance");
+        return View(history.For(User.FindFirstValue(ClaimTypes.NameIdentifier)!));
     }
 
     [HttpGet("/dashboard/activity"), Authorize(AuthenticationSchemes = "Web")]
     public IActionResult ActivityLog()
     {
+        if (!User.IsInRole("SuperAdmin")) return RedirectToAction("Index", "Attendance");
         ViewData["ActivityOnly"] = true;
         return View("Dashboard", Array.Empty<WebActivity>());
     }

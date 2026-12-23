@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Whitehatone.Endpoints;
+using Whitehatone.Web.Models;
 
 namespace Whitehatone.Web.Controllers;
 
@@ -25,7 +26,9 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
             if (!profile.FaceRequired) return RedirectToAction(nameof(Registration));
             ViewBag.FaceEnabled = service.FaceEnabled;
             ViewBag.FaceOnlyTest = FaceOnlyTest;
-            ViewBag.History = await service.History(Account, service.Today.AddDays(-6), service.Today);
+            var today = profile.Today.Day;
+            var details = await service.Details(profile.Employee.Id);
+            ViewBag.History = new AttendanceHistoryView(await service.History(Account, today.AddDays(-29), today), today, details?.Joined);
             return View(profile);
         }
         catch (AttendanceError e) { ViewBag.Error = e.Message; return View(); }
@@ -96,6 +99,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
             if (json)
             {
                 var message = TempData["Saved"] as string;
+                var display = AttendanceDayDisplay.From(day, service.Today);
                 return Ok(new
                 {
                     message, checks, day.Status, day.WorkedMinutes, day.Late,
@@ -103,6 +107,8 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
                     nextIn = !day.Punches.Last().CheckIn,
                     requestId = Guid.NewGuid(),
                     dayNumber = day.Day.DayNumber,
+                    attendanceCategory = display.Category,
+                    attendanceLabel = display.Label,
                     punches = string.Join(" · ", day.Punches.Select(p =>
                         (p.CheckIn ? "In " : "Out ") + p.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm")
                         + (p.DistanceMeters == Attendance.FaceOnlyTestDistance ? " (face-only test)" : p.DistanceMeters < 0 ? " (manual)" : "")))
@@ -119,25 +125,16 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
     }
 
     [HttpPost("punch-camera"), RequestSizeLimit(800000)]
-    public async Task<IActionResult> PunchCamera([FromForm] byte[]? frame)
+    public async Task<IActionResult> PunchCamera([FromForm] byte[]? frame, [FromForm] Guid requestId,
+        [FromForm] bool checkIn, [FromForm] string? ticket)
     {
-        if (frame == null || frame.Length > 524288 || !service.FaceEnabled)
+        if (!ModelState.IsValid || frame == null || !Request.Form.ContainsKey("checkIn") || !service.FaceEnabled)
             return BadRequest(new { message = "Live camera verification is unavailable." });
-
-        var inFrame = false;
         try
         {
-            await service.VerifyPunchPreview(Account, frame, (yaw, width, x, y) =>
-            {
-                inFrame = Math.Abs(x - .5) <= .20 && Math.Abs(y - .5) <= .25;
-                if (!inFrame) throw new AttendanceError("Move your face into the center of the guide.");
-                if (Math.Abs(yaw) > .18) throw new AttendanceError("Look straight at the camera.");
-            });
-            return Ok(new { inFrame, ready = true, liveness = true, face = true, message = "Live face matched. Recording attendance." });
+            return Ok(await service.CheckPunchCamera(Account, new(requestId, checkIn, frame, ticket)));
         }
-        catch (FaceLivenessError) { return Ok(new { inFrame, ready = false, liveness = false, message = "Live check pending. Face a light source and hold still." }); }
-        catch (FaceMismatchError) { return Ok(new { inFrame, ready = false, liveness = true, face = false, message = "Face does not match the registered face. Look straight at the camera." }); }
-        catch (AttendanceError e) { return Ok(new { inFrame, ready = false, message = e.Message }); }
+        catch (AttendanceError e) { return BadRequest(new { message = e.Message }); }
     }
 
     [HttpPost("enroll"), RequestSizeLimit(3100000)]

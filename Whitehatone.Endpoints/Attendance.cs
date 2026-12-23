@@ -30,7 +30,8 @@ public sealed record Employee(string Email, string Name, string Department, stri
     [ConcurrencyCheck, System.Text.Json.Serialization.JsonIgnore] public int Revision { get; set; }
 }
 
-public sealed record PunchRequest(bool CheckIn, double Latitude, double Longitude, Guid RequestId, byte[]? FaceImage = null);
+public sealed record PunchRequest(bool CheckIn, double Latitude, double Longitude, Guid RequestId, byte[]? FaceImage = null, string? CaptureTicket = null);
+public sealed record PunchCameraFrame(Guid RequestId, bool CheckIn, byte[] Frame, string? Ticket = null);
 public sealed class ManualEntry
 {
     [Key] public int Id { get; set; }
@@ -59,7 +60,7 @@ public sealed class PunchChecks
     public bool? Liveness { get; internal set; }
 }
 
-public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null)
+public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null, PunchCaptureChallenge? challenge = null)
 {
     public const int FaceOnlyTestDistance = -2;
     public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Offset).DateTime);
@@ -356,15 +357,17 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         return new(id, day, minutes, late, status, logs);
     }
 
-    public async Task VerifyPunchPreview(string userId, byte[] frame, Action<double, double, double, double> observe)
+    public async Task<PunchCameraResult> CheckPunchCamera(string userId, PunchCameraFrame input)
     {
+        if (input.Frame == null) throw new AttendanceError("A camera frame is required.");
         var employee = await Find(userId);
         var face = await db.Set<EmployeeDetails>().Where(d => d.EmployeeId == employee.Id)
             .Select(d => d.ProtectedFace).SingleOrDefaultAsync();
         if (face == null) throw new AttendanceError("Complete live face enrollment before recording attendance.");
-        if (verifier is not LocalFaceVerifier local || !local.Enabled)
+        if (verifier is not LocalFaceVerifier local || !local.Enabled || challenge == null)
             throw new AttendanceError("Attendance requires live identity verification.");
-        await local.VerifyCameraFrame(userId, face, frame, observe);
+        return await challenge.CheckFrame(userId, input.RequestId, input.CheckIn, input.Frame, input.Ticket,
+            (checkLiveness, observe) => local.VerifyCameraFrame(userId, face, input.Frame, checkLiveness, observe));
     }
 
     public async Task<DayReport> Record(string userId, PunchRequest input, PunchChecks? checks = null, bool faceOnlyTest = false)
@@ -408,7 +411,15 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             .Select(d => d.ProtectedFace).SingleOrDefaultAsync();
         if (face == null) throw new AttendanceError("Complete live face enrollment before recording attendance.");
         if (!FaceEnabled) throw new AttendanceError("Attendance requires live identity verification.");
-        try { await verifier!.Verify(userId, face, input.FaceImage); }
+        try
+        {
+            if (verifier is LocalFaceVerifier)
+            {
+                if (challenge == null) throw new AttendanceError("Live camera challenge unavailable.");
+                challenge.Consume(userId, input);
+            }
+            await verifier!.Verify(userId, face, input.FaceImage);
+        }
         catch (AttendanceError error)
         {
             if (checks != null)

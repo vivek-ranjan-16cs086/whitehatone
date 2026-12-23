@@ -110,3 +110,58 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
     #punch-success-time { font-size:15px; }
 }
 @media(max-width:400px) { .camera-instructions { height:106px; } }
+
+.attendance-history .heading time { color:var(--muted); font-size:12px; }
+.attendance-history-body { padding:16px var(--space); }
+.attendance-totals { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin-bottom:17px; }
+.attendance-total,.attendance-day {
+    --day-bg:#f3f6fa; --day-border:#dce4ee; --day-color:#475569;
+    background:var(--day-bg); border:1px solid var(--day-border); color:var(--day-color); border-radius:7px;
+}
+.attendance-history [data-category="present"] { --day-bg:#ecfdf5; --day-border:#9cdbb6; --day-color:#166534; }
+.attendance-history [data-category="half"] { --day-bg:#fff8e5; --day-border:#efd58b; --day-color:#854d0e; }
+.attendance-history [data-category="absent"] { --day-bg:#fff1f2; --day-border:#f5b4bc; --day-color:#b91c1c; }
+.attendance-history [data-category="incomplete"] { --day-bg:#fff3e8; --day-border:#f3c6a4; --day-color:#9a3412; }
+.attendance-total { display:grid; gap:4px; padding:13px 14px; }
+.attendance-total strong { font-size:26px; line-height:1.15; font-variant-numeric:tabular-nums; }
+.attendance-total span { font-size:12px; font-weight:600; }
+.attendance-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; }
+.attendance-weekday { padding:5px 0; text-align:center; color:var(--muted); font-weight:600; font-size:12px; }
+.attendance-empty { min-height:88px; background:#fafbfc; border:1px dashed #e5e7eb; border-radius:6px; }
+.attendance-day { display:grid; grid-template-columns:1fr auto; gap:5px; align-content:start; align-items:center; padding:9px; min-height:88px; min-width:0; text-align:left; position:relative; }
+.attendance-day:hover { color:var(--day-color); box-shadow:inset 0 0 0 1px var(--day-color); }
+.attendance-day[aria-pressed="true"] { outline:2px solid var(--blue); outline-offset:-2px; }
+.attendance-date { display:flex; align-items:center; gap:4px; min-width:0; }
+.attendance-date time { font-size:16px; font-weight:700; white-space:nowrap; }
+.attendance-date time small { font-size:10px; font-weight:500; }
+.attendance-today { width:5px; height:5px; border-radius:50%; background:var(--blue); flex:none; }
+.attendance-code { min-width:24px; padding:3px 4px; border-radius:4px; background:white; color:var(--day-color); text-align:center; font-size:11px; }
+.attendance-day [data-attendance-label] { grid-column:1/-1; font-weight:600; font-size:12px; line-height:1.25; }
+.attendance-day [data-attendance-worked] { grid-column:1/-1; font-size:11px; }
+.attendance-selected { margin-top:14px; padding:14px; border:1px solid var(--line); border-radius:7px; background:#fff; }
+.attendance-selected h3 { font-size:14px; color:var(--ink); margin:0 0 12px; }
+.attendance-selected-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr); gap:10px; }
+.attendance-selected-grid > div { display:grid; align-content:start; gap:5px; min-width:0; }
+.attendance-selected-grid > div > span { color:var(--muted); font-size:11px; }
+.attendance-selected-grid strong { overflow-wrap:anywhere; font-size:13px; font-weight:600; }
+#attendance-selected-status { color:var(--day-color,#475569); }
+.attendance-punch-details { margin-top:18px; border:1px solid var(--line); border-radius:7px; }
+.attendance-punch-details > summary { padding:12px; color:var(--blue); font-weight:600; }
+.attendance-punch-details > summary::after { content:"+"; margin-left:auto; }
+.attendance-punch-details[open] > summary::after { content:"−"; }
+.attendance-punch-details .scroll { margin:0!important; }
+@media(max-width:1050px) {
+    .attendance-days { gap:4px; }
+    .attendance-weekday { font-size:10px; }
+    .attendance-empty,.attendance-day { min-height:52px; }
+    .attendance-day { grid-template-columns:1fr; justify-items:center; align-content:center; padding:4px 1px; gap:3px; }
+    .attendance-date time { font-size:12px; }
+    .attendance-date time small { display:none; }
+    .attendance-code { font-size:10px; padding:2px 4px; min-width:22px; }
+    .attendance-day [data-attendance-label],.attendance-day [data-attendance-worked] { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+}
+@media(max-width:660px) {
+    .attendance-totals { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .attendance-selected-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .attendance-selected-grid > div:last-child { grid-column:1/-1; }
+}

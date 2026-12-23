@@ -96,22 +96,33 @@ export default function App() {
     if (!(await Location.requestForegroundPermissionsAsync()).granted ||
         !(await ImagePicker.requestCameraPermissionsAsync()).granted)
       throw new Error('Camera and location access are required for a punch.');
+    if (pending.current?.checkIn !== checkIn)
+      pending.current = { checkIn, requestId: Crypto.randomUUID(), ticket: null };
     const capture = await ImagePicker.launchCameraAsync({
-      cameraType: ImagePicker.CameraType.front, mediaTypes: ['images'], base64: true, quality: 0.55
+      cameraType: ImagePicker.CameraType.front, mediaTypes: ['images'], base64: true, quality: 0.25
     });
     if (capture.canceled) return;
     const photo = capture.assets[0];
     try {
-      if (!photo.base64 || photo.base64.length > 2796204)
-        throw new Error('Photo exceeds the 2 MB limit. Retake the photo.');
+      if (!photo.base64 || photo.base64.length > 699052)
+        throw new Error('Retake a smaller camera frame.');
+      const { requestId, ticket } = pending.current;
+      const result = await post('attendance/me/punch-frames', { requestId, checkIn, ticket, frame: photo.base64 });
+      pending.current.ticket = result.ticket || ticket;
+      if (!result.ready) {
+        setMessage(`Live check ${result.step} of 4. ${result.message} Tap the attendance button to capture the next pose.`);
+        return;
+      }
       const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      if (pending.current?.checkIn !== checkIn)
-        pending.current = { checkIn, requestId: Crypto.randomUUID() };
       await post('attendance/me/punches', {
-        ...pending.current, latitude: coords.latitude, longitude: coords.longitude, faceImage: photo.base64
+        requestId, checkIn, latitude: coords.latitude, longitude: coords.longitude,
+        faceImage: photo.base64, captureTicket: result.ticket
       });
       pending.current = null;
       setMessage(checkIn ? 'Checked in.' : 'Checked out.');
+    } catch (error) {
+      if (pending.current) pending.current.ticket = null;
+      throw error;
     } finally {
       const file = new File(photo.uri);
       if (file.exists) file.delete();

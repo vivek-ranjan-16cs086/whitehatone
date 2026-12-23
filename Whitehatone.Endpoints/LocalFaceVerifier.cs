@@ -48,11 +48,11 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
     public Task Verify(string account, byte[] reference, byte[]? image) => Match(account, reference, image, true);
 
     public Task ComparePortraits(string account, byte[] reference, byte[] image) => Match(account, reference, image);
-    public Task VerifyCameraFrame(string account, byte[] reference, byte[] image, Action<double, double, double, double> observe) =>
-        Match(account, reference, image, attendance: true, observe: observe);
+    public Task VerifyCameraFrame(string account, byte[] reference, byte[] image, bool checkLiveness, Action<double, double, double, double> observe) =>
+        Match(account, reference, image, attendance: true, observe: observe, checkLiveness: checkLiveness);
 
     private async Task<byte[]> Match(string account, byte[]? reference, byte[]? image, bool attendance = false,
-        Action<double, double, double, double>? observe = null)
+        Action<double, double, double, double>? observe = null, bool checkLiveness = true)
     {
         if (!Enabled) throw new AttendanceError("Local face verification requires a configured 64-bit Windows host.");
         if (image is not { Length: > 3 and <= 2097152 })
@@ -67,7 +67,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
                 if (diagnostics) logger.LogInformation("Face verification stopped before comparison: liveness validation pending");
                 throw new AttendanceError("Automatic punches are pending liveness validation. Contact HR for manual attendance.");
             }
-            using var live = Encode(image, requireLiveness, observe);
+            using var live = Encode(image, requireLiveness && checkLiveness, observe);
             if (reference == null)
             {
                 if (!live.GetArray(out float[] features) || features.Length != 128)

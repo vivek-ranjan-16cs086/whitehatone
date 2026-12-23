@@ -26,7 +26,7 @@ public sealed class ActivityQuery : IValidatableObject
     }
 }
 
-[Authorize(AuthenticationSchemes = "Web")]
+[Authorize(AuthenticationSchemes = "Web", Roles = "SuperAdmin")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("dashboard/activity")]
 public class ActivityController(ActivityHistory history) : Controller

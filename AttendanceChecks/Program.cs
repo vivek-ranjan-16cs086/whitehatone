@@ -10,6 +10,61 @@ catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode =
 
 static async Task RunChecks(string[] args)
 {
+    if (args.Contains("--attendance-history-check"))
+    {
+        var today = new DateOnly(2026, 12, 23);
+        var previous = today.AddDays(-1);
+        string Category(string status, DateOnly day, DateOnly? joined = null) =>
+            Whitehatone.Web.Models.AttendanceDayDisplay.From(new DayReport(1, day, 0, false, status, []), today, joined).Category;
+        if (Category("Full day", previous) != "present" || Category("Half day", previous) != "half" ||
+            Category("Short day", previous) != "incomplete" || Category("Missing checkout", previous) != "incomplete" ||
+            Category("No punches", previous) != "absent" || Category("No punches", today) != "pending" ||
+            Category("No punches", previous, today) != "pending" || Category("Checked in", today) != "pending")
+            throw new Exception("Invalid attendance history status.");
+        Console.WriteLine("Attendance color categories, today and pre-joining day classification passed.");
+        return;
+    }
+    if (args.Contains("--punch-challenge-check"))
+    {
+        using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+        var challenge = new PunchCaptureChallenge(cache, TimeProvider.System);
+        var requestId = Guid.NewGuid();
+        Task<PunchCameraResult> Frame(byte value, double yaw, string? ticket = null, string account = "employee") =>
+            challenge.CheckFrame(account, requestId, true, [255, 216, 255, value], ticket,
+                (_, observe) => { observe(yaw, .3, .5, .5); return Task.CompletedTask; });
+        var initial = await Frame(1, 0);
+        if (initial.Ready || initial.Step != 2 || initial.Ticket == null) throw new Exception("Challenge did not start.");
+        var submission = new PunchRequest(true, 0, 0, requestId, [255, 216, 255, 1], initial.Ticket);
+        void MustReject(Action action)
+        {
+            try { action(); }
+            catch (AttendanceError) { return; }
+            throw new Exception("Invalid live challenge accepted.");
+        }
+        MustReject(() => challenge.Consume("employee", submission));
+        var stationary = await Frame(2, 0, initial.Ticket);
+        if (stationary.Ready || stationary.Step != 2) throw new Exception("Stationary face advanced the challenge.");
+        var direction = initial.Message.Contains("left") ? 1 : -1;
+        await Task.Delay(550);
+        var firstTurn = await Frame(3, .23 * direction, initial.Ticket);
+        if (firstTurn.Ready || firstTurn.Step != 3) throw new Exception("First turn not accepted.");
+        var sameDirection = await Frame(4, .25 * direction, initial.Ticket);
+        if (sameDirection.Ready || sameDirection.Step != 3) throw new Exception("Repeated turn accepted.");
+        await Task.Delay(550);
+        var secondTurn = await Frame(5, -.23 * direction, initial.Ticket);
+        if (secondTurn.Ready || secondTurn.Step != 4) throw new Exception("Opposite turn not accepted.");
+        await Task.Delay(550);
+        var final = await Frame(6, 0, initial.Ticket);
+        if (!final.Ready) throw new Exception("Frontal return not accepted.");
+        MustReject(() => challenge.Consume("other", submission with { FaceImage = [255, 216, 255, 6] }));
+        MustReject(() => challenge.Consume("employee", submission));
+        var valid = submission with { FaceImage = [255, 216, 255, 6] };
+        MustReject(() => challenge.Consume("employee", valid with { RequestId = Guid.NewGuid() }));
+        challenge.Consume("employee", valid);
+        MustReject(() => challenge.Consume("employee", valid));
+        Console.WriteLine("Stationary face, wrong turn, wrong account, changed photo, changed request and replay rejected; complete challenge accepted.");
+        return;
+    }
     if (args is ["--stationary-enrollment-check", var portrait])
     {
         using var logger = LoggerFactory.Create(builder => builder.AddConsole());

@@ -53,10 +53,10 @@ static class HttpChecks
             await scope.ServiceProvider.GetRequiredService<Accounts>().Database.EnsureCreatedAsync();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-            await roles.CreateAsync(new("HR"));
+            await roles.CreateAsync(new("SuperAdmin"));
             var admin = new IdentityUser { Email = email, UserName = email };
             await users.CreateAsync(admin, password);
-            await users.AddToRoleAsync(admin, "HR");
+            await users.AddToRoleAsync(admin, "SuperAdmin");
             await users.CreateAsync(new() { Email="employee@example.org", UserName="employee@example.org" }, password);
         }
         app.Urls.Add("http://127.0.0.1:0");
@@ -145,6 +145,23 @@ static class HttpChecks
         var response = await http.PostAsJsonAsync(root+"me/punches", new PunchRequest(true,20,80,Guid.NewGuid(), [1]));
         response.EnsureSuccessStatusCode();
         if (!(await http.GetStringAsync("/attendance/reports")).Contains("Checked in")) throw new Exception("Report");
+        using (var member = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = http.BaseAddress })
+        {
+            var signedIn = await member.PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string,string> {
+                ["Email"]="employee@example.org", ["Password"]=password, ["__RequestVerificationToken"]=await Token(member,"/")
+            }));
+            if ((int)signedIn.StatusCode != 302 || signedIn.Headers.Location?.OriginalString != "/attendance")
+                throw new Exception("Employee login must open attendance.");
+            var personal = await member.GetStringAsync("/attendance");
+            if (personal.Contains("href=\"/dashboard\"") || personal.Contains("href=\"/dashboard/activity\"") ||
+                Regex.Matches(personal, "data-attendance-day=").Count != 30 || !personal.Contains("Last 30 days"))
+                throw new Exception("Employee attendance navigation or 30-day history.");
+            var redirected = await member.GetAsync("/dashboard");
+            var activityRedirect = await member.GetAsync("/dashboard/activity");
+            if (redirected.Headers.Location?.OriginalString != "/attendance" || activityRedirect.Headers.Location?.OriginalString != "/attendance" ||
+                (await member.GetAsync("/dashboard/activity/list")).IsSuccessStatusCode)
+                throw new Exception("Employee activity access was not restricted.");
+        }
         static async Task<string> Token(HttpClient client, string path)
         {
             var page = await client.GetStringAsync(path);

@@ -62,8 +62,5 @@
         <p>If face verification fails or you decline enrollment, contact HR to record manual attendance.</p>
 
     </section>
-    <section class="hr">
-        <div class="heading"><h2>Last seven days</h2></div>
-        <partial name="_Days" model="(DayReport[])ViewBag.History"/>
-    </section>
+    <partial name="_AttendanceHistory" model="(AttendanceHistoryView)ViewBag.History" />
 }

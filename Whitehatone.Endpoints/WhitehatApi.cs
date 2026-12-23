@@ -173,6 +173,8 @@ public static class WhitehatApi
             }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         else
             services.AddSingleton<IFaceVerifier, LocalFaceVerifier>();
+        services.AddMemoryCache();
+        services.AddSingleton<PunchCaptureChallenge>();
         services.AddScoped<Attendance>();
         services.AddDbContext<Accounts>(o => o.UseMySQL(connection));
         services.AddIdentityCore<IdentityUser>(o =>
