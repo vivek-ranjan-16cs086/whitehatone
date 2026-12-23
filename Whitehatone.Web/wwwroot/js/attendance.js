@@ -14,6 +14,7 @@
     const successTitle = document.getElementById("punch-success-title");
     const successTime = document.getElementById("punch-success-time");
     const cameraStage = document.querySelector(".attendance-camera-stage");
+    const punchSession = document.getElementById("punch-session");
     const camera = window.attendanceCamera;
     const faceOnly = form.dataset.faceOnly === "true";
     const checkKeys = ["face", "liveness", "location", "time"];
@@ -24,10 +25,14 @@
     let lastSpoken = "";
 
     function speak(messageText) {
-        if (!("speechSynthesis" in window) || !messageText || messageText === lastSpoken) return;
-        lastSpoken = messageText;
+        if (!("speechSynthesis" in window) || !messageText) return;
+        const prompt = /turn.*left/i.test(messageText) ? "Turn left"
+            : /turn.*right/i.test(messageText) ? "Turn right"
+            : /(look straight ahead|center)/i.test(messageText) ? "Center" : null;
+        if (!prompt || prompt === lastSpoken) return;
+        lastSpoken = prompt;
         window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(messageText);
+        const utterance = new SpeechSynthesisUtterance(prompt);
         utterance.lang = "en-IN";
         utterance.rate = 0.9;
         const indianVoice = window.speechSynthesis.getVoices().find(voice =>
@@ -94,6 +99,7 @@
     cancel.onclick = () => {
         captureSession?.abort();
         resetPreview();
+        punchSession.hidden = true;
         heading.textContent = "Capture cancelled";
         message.textContent = "Click the attendance button when you are ready.";
     };
@@ -133,7 +139,6 @@
             sizePreview();
             heading.textContent = "Position your face";
             message.textContent = "Center your face in the guide and look straight ahead.";
-            speak(message.textContent);
             const context = canvas.getContext("2d");
             const deadline = Date.now() + 135000;
             let ticket = "";
@@ -196,7 +201,7 @@
         try {
             heading.textContent = "Opening camera";
             message.textContent = "Allow camera access to continue.";
-            speak(message.textContent);
+            punchSession.hidden = false;
             const data = new FormData(form);
             const captured = await capture(session.signal);
             if (session.signal.aborted || !captured) return;

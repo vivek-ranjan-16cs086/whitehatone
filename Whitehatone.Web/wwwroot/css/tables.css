@@ -227,6 +227,32 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
     .attendance-selected-grid > div:last-child { grid-column:1/-1; }
 }
 
+.attendance-desktop-layout { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(320px,.75fr); gap:16px; align-items:start; }
+.attendance-calendar-column { min-width:0; }
+.attendance-punch-column { min-width:0; }
+.attendance-punch-column .stats { grid-template-columns:1fr; gap:8px; margin:0 0 12px; }
+.attendance-punch-column .stats article { min-height:64px; }
+.attendance-punch-section { margin:0; }
+#punch-session { display:grid; gap:10px; }
+#punch-session[hidden] { display:none; }
+#gps { grid-template-columns:1fr; }
+#gps .camera-actions { width:100%; }
+
+@media(max-width:900px) {
+    .attendance-desktop-layout { grid-template-columns:1fr; }
+    .attendance-calendar-column { grid-row:2; }
+    .attendance-punch-column { grid-row:1; }
+    .attendance-punch-column .stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+/* Consistent application radii, except indicators that must remain circular. */
+.attendance-history,.attendance-history-body,.attendance-day,.attendance-empty,.attendance-total,
+.attendance-selected,.attendance-punch-details,.attendance-punch-section,.stats article,
+.camera-viewport,.camera-instructions,.camera-actions button,#gps,#punch-session,
+#punch-checks li,.punch-success,section,.hr { border-radius:5px !important; }
+.attendance-status-dot,.attendance-total-marker span,.attendance-today,
+.punch-success-icon,.attendance-today { border-radius:50% !important; }
+
 .manual-attendance-layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:14px; align-items:start; margin-top:14px; }
 .manual-attendance-card { min-width:0; }
 .manual-attendance-card .heading time { color:var(--muted); font-size:12px; }
