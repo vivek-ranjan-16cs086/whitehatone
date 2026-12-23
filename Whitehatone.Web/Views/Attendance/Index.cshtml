@@ -20,12 +20,12 @@
         }
         else if (!FaceConfig.GetValue<bool>("Face:LivenessValidated"))
         {
-            <p role="status">Your face is registered. Automatic clock-in and clock-out are paused while this site validates its liveness checks. Ask HR to record your attendance manually.</p>
+            <p role="status">Your face is registered. Live verification is currently disabled in the site's settings. Contact your administrator to restore attendance access.</p>
         }
         else
         {
         <form asp-action="Punch" method="post" id="gps" class="filters" data-multiple="@Model.Shift.MultiplePunches.ToString().ToLowerInvariant()"
-              data-face-only="@(faceOnlyTest ? "true" : "false")" data-frame-url="@Url.Action("PunchCamera", "Attendance")">
+              data-face-only="@(faceOnlyTest ? "true" : "false")" data-frame-url="@Url.Action("PunchCamera", "Attendance")" data-retry-after="@Model.RetryAfterSeconds">
             @if (Model.FaceRequired) { <input type="hidden" name="FaceImage"> }
             <input type="hidden" name="CheckIn" value="@(nextIn ? "true" : "false")">
             <input type="hidden" name="RequestId" value="@Guid.NewGuid()">
@@ -59,8 +59,6 @@
         <script src="~/js/camera-frame.js" asp-append-version="true" defer></script>
         <script src="~/js/attendance.js" asp-append-version="true" defer></script>
         }
-        <p>If face verification fails or you decline enrollment, contact HR to record manual attendance.</p>
-
     </section>
     <partial name="_AttendanceHistory" model="(AttendanceHistoryView)ViewBag.History" />
 }

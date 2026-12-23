@@ -68,7 +68,9 @@ document.querySelectorAll("main .scroll table").forEach((table, index) => {
         table.addEventListener("attendance:punch", ({detail}) => {
             const row = rows.find(r => r.cells[0].dataset.value === String(detail.dayNumber));
             if (!row) return;
-            row.cells[2].textContent = detail.status + (detail.late ? " · Late" : "");
+            const status = row.cells[2];
+            status.dataset.category = detail.status === "Full day" ? "present" : detail.status === "No punches" ? "absent" : "other";
+            status.querySelector(".attendance-status-text").textContent = detail.status + (detail.late ? " · Late" : "");
             row.cells[3].textContent = detail.worked;
             row.cells[3].dataset.value = detail.workedMinutes;
             row.cells[4].textContent = detail.punches;

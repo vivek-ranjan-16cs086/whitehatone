@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
@@ -14,11 +14,30 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [registered, setRegistered] = useState(false);
+  const [retryUntil, setRetryUntil] = useState(0);
+  const [retrySeconds, setRetrySeconds] = useState(0);
   const [step, setStep] = useState(0);
   const ticket = useRef('');
   const poses = ['Face forward', 'Turn gently to either side', 'Turn to the opposite side', 'Return to the center and face forward', 'Hold still'];
   const pending = useRef(null);
   const lock = useRef(false);
+
+  function startCooldown(seconds) {
+    setRetryUntil(seconds > 0 ? Date.now() + seconds * 1000 : 0);
+    setRetrySeconds(Math.max(0, seconds));
+  }
+
+  useEffect(() => {
+    if (!retryUntil) return;
+    const update = () => {
+      const remaining = Math.max(0, Math.ceil((retryUntil - Date.now()) / 1000));
+      setRetrySeconds(remaining);
+      if (remaining === 0) setRetryUntil(0);
+    };
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [retryUntil]);
 
   async function run(action) {
     if (lock.current) return;
@@ -44,6 +63,7 @@ export default function App() {
       throw new Error('Sign in with your employee email and password.');
     }
     const data = await response.json().catch(() => ({}));
+    if (response.status === 429 && data.retryAfterSeconds > 0) startCooldown(data.retryAfterSeconds);
     if (!response.ok) throw new Error(data.message || data.detail || data.title || 'Attendance server unavailable.');
     return data;
   }
@@ -53,6 +73,7 @@ export default function App() {
     if (!data.accessToken) throw new Error('The server did not return a session.');
     setPassword('');
     const profile = await post('attendance/me', undefined, data.accessToken);
+    startCooldown(profile.retryAfterSeconds || 0);
     setRegistered(profile.faceRequired);
     setStep(0);
     ticket.current = '';
@@ -93,6 +114,7 @@ export default function App() {
   }
 
   async function punch(checkIn) {
+    if (retryUntil > Date.now()) return;
     if (!(await Location.requestForegroundPermissionsAsync()).granted ||
         !(await ImagePicker.requestCameraPermissionsAsync()).granted)
       throw new Error('Camera and location access are required for a punch.');
@@ -133,13 +155,14 @@ export default function App() {
     <Text style={styles.heading}>WhitehatOne attendance</Text>
     {token ? <>
       {registered ? <>
-      <Button disabled={busy} title="Check in" onPress={() => run(() => punch(true))} />
-      <Button disabled={busy} title="Check out" onPress={() => run(() => punch(false))} />
+      <Button disabled={busy || retrySeconds > 0} title="Check in" onPress={() => run(() => punch(true))} />
+      <Button disabled={busy || retrySeconds > 0} title="Check out" onPress={() => run(() => punch(false))} />
+      {retrySeconds > 0 && <Text accessibilityLiveRegion="polite">Try again in {Math.floor(retrySeconds / 60)}:{String(retrySeconds % 60).padStart(2, '0')}</Text>}
       </> : <>
         <Text>Register your face for attendance. Step {step + 1} of 5. {poses[step]}.</Text>
         <Button disabled={busy} title={step === 0 ? 'I consent to face enrollment. Open camera' : 'Capture pose'} onPress={() => run(enroll)} />
       </>}
-      <Button disabled={busy} title="Sign out" onPress={() => { setToken(''); pending.current = null; setMessage(''); }} />
+      <Button disabled={busy} title="Sign out" onPress={() => { setToken(''); pending.current = null; setMessage(''); startCooldown(0); }} />
     </> : <>
       <TextInput style={styles.input} accessibilityLabel="Employee email" placeholder="Employee email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
       <TextInput style={styles.input} accessibilityLabel="Password" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />

@@ -49,6 +49,11 @@ internal static class AttendanceApi
         {
             context.HttpContext.Response.Headers.CacheControl = "no-store";
             try { return await next(context); }
+            catch (FaceRetryCooldownError e)
+            {
+                context.HttpContext.Response.Headers["Retry-After"] = e.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return Results.Json(new { message = e.Message, e.RetryAfterSeconds }, statusCode: StatusCodes.Status429TooManyRequests);
+            }
             catch (AttendanceError e) { return Results.Problem(e.Message, statusCode: 400); }
         });
         var self = group.MapGroup("/me").WithTags("Employee attendance");

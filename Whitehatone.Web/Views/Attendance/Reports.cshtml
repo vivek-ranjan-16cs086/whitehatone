@@ -2,6 +2,7 @@
 @{ ViewData["Title"] = "Attendance reports"; }
 <partial name="_Title" />
 <section class="hr">
+    <div class="heading"><h2>Attendance records</h2><a class="primary" asp-action="ManualAttendance" asp-route-employeeId="@ViewBag.Selected">Record manual attendance</a></div>
     <form class="editor" method="get">
         <label>From<input name="from" type="date" value="@ViewBag.From" required></label>
         <label>To<input name="to" type="date" value="@ViewBag.To" required></label>
@@ -11,14 +12,4 @@
         <button class="primary">View report</button>
     </form>
     <partial name="_Days" model="Model"/>
-    <details><summary>Record manual attendance</summary>
-    <form class="editor" asp-action="Manual" method="post">
-        <input type="hidden" name="requestId" value="@Guid.NewGuid()">
-        <label>Employee<select name="employeeId" required><option value="">Select employee</option>
-        @foreach(Employee e in ViewBag.Staff) { <option value="@e.Id">@e.Name · @e.Email</option> }
-        </select></label>
-        <label>Action<select name="checkIn"><option value="true">Clock in</option><option value="false">Clock out</option></select></label>
-        <label>Reason<input name="reason" maxlength="300" required></label>
-        <button class="primary">Record at current time</button>
-    </form></details>
 </section>

@@ -25,12 +25,17 @@ it still requires validation against phone screens, prints and video replays. Us
 consented captures on the target devices and record false accepts, genuine
 rejections and latency before deciding whether to enable unattended punches.
 The production settings are Face__LivenessThreshold and Face__LivenessValidated.
+For attendance retries, two minutes of continuous unsuccessful camera attempts
+trigger an employee-specific cooldown of 2 minutes, then 5, 10 and 60 minutes
+after subsequent unsuccessful retry windows. The sequence resets after successful
+live verification. Cooldown state is saved in `hr_face_audit` so it survives
+refreshes, sign-ins and application restarts.
 
 For the React Native app, run `npm ci` in `mobile`, set
 `EXPO_PUBLIC_API_ORIGIN` to your HTTPS server origin, and run `npm start`.
 Enroll the account in the web app first. Sign in on the phone and choose Check
 in or Check out to capture a photo and send current GPS to the attendance API.
-HR manual attendance remains available from Attendance reports.
+HR manual attendance is available under Operations → Manual attendance and from Attendance reports.
 
 Use the .NET 10 SDK. Run these commands in separate terminals at the solution root.
 
@@ -42,7 +47,8 @@ dotnet watch --project Whitehatone.Web
 MVC runs at http://localhost:5120. The standalone API uses http://localhost:5269/api/v1.
 The website opens at sign-in and redirects SuperAdmins to `/dashboard` and other
 users to `/attendance`, where they can register their face when required and review
-their own last 30 days of attendance.
+their own attendance by calendar month. Absence counting begins on the explicit
+joining date or, when it is missing, the first recorded enrollment or punch date.
 Set the same database and signing configuration for both terminals before starting either host.
 Register an account through the API, then use its email and password on the website.
 Web sessions use a 30-minute cookie. API requests still require a bearer token.

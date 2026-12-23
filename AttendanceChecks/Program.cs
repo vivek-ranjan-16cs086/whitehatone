@@ -10,6 +10,48 @@ catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode =
 
 static async Task RunChecks(string[] args)
 {
+    if (args.Contains("--face-retry-check"))
+    {
+        var retryClock = new TestClock();
+        var options = new DbContextOptionsBuilder<Accounts>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        using var data = new Accounts(options);
+        var retry = new FaceRetryTracker(data, retryClock);
+        async Task ExpectCooldown(Func<Task> attempt, int seconds)
+        {
+            try { await attempt(); }
+            catch (FaceRetryCooldownError e) when (e.RetryAfterSeconds == seconds) { return; }
+            throw new Exception($"Expected {seconds} second cooldown.");
+        }
+        foreach (var minutes in new[] { 2, 5, 10, 60, 60 })
+        {
+            await retry.CheckAttempt(1, "employee");
+            for (var i = 0; i < 3; i++)
+            {
+                retryClock.AdvanceSeconds(30);
+                await retry.CheckAttempt(1, "employee");
+            }
+            retryClock.AdvanceSeconds(30);
+            await ExpectCooldown(() => retry.CheckAttempt(1, "employee"), minutes * 60);
+            using (var refreshed = new Accounts(options))
+            {
+                var freshTracker = new FaceRetryTracker(refreshed, retryClock);
+                if (await freshTracker.RemainingSeconds(1) != minutes * 60) throw new Exception("Cooldown did not persist.");
+                await ExpectCooldown(() => freshTracker.Complete(1, "employee"), minutes * 60);
+                if (await freshTracker.RemainingSeconds(2) != 0) throw new Exception("Other employee was blocked.");
+            }
+            retryClock.Advance(minutes);
+        }
+        await retry.CheckAttempt(1, "employee");
+        await retry.Complete(1, "employee");
+        await retry.CheckAttempt(1, "employee");
+        retryClock.Advance(3);
+        await retry.CheckAttempt(1, "employee"); // A gap is not a continuous attempt.
+        for (var i = 0; i < 3; i++) { retryClock.AdvanceSeconds(30); await retry.CheckAttempt(1, "employee"); }
+        retryClock.AdvanceSeconds(30);
+        await ExpectCooldown(() => retry.CheckAttempt(1, "employee"), 120);
+        Console.WriteLine("2, 5, 10 and 60 minute cooldowns, persistence, employee isolation, inactivity and success reset passed.");
+        return;
+    }
     if (args.Contains("--attendance-history-check"))
     {
         var today = new DateOnly(2026, 12, 23);
@@ -19,9 +61,21 @@ static async Task RunChecks(string[] args)
         if (Category("Full day", previous) != "present" || Category("Half day", previous) != "half" ||
             Category("Short day", previous) != "incomplete" || Category("Missing checkout", previous) != "incomplete" ||
             Category("No punches", previous) != "absent" || Category("No punches", today) != "pending" ||
-            Category("No punches", previous, today) != "pending" || Category("Checked in", today) != "pending")
+            Category("No punches", previous, today) != "untracked" || Category("Checked in", today) != "pending" ||
+            Category("Upcoming", today.AddDays(1)) != "untracked")
             throw new Exception("Invalid attendance history status.");
-        Console.WriteLine("Attendance color categories, today and pre-joining day classification passed.");
+        using var data = new Accounts(new DbContextOptionsBuilder<Accounts>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var history = new Attendance(data, new TestClock());
+        data.Add(new EmployeeDetails { EmployeeId = 1, EnrolledUtc = new DateTime(2026,12,21,0,0,0,DateTimeKind.Utc) });
+        data.Add(new FaceAudit { EmployeeId = 1, Actor = "one", Action = "Enrollment", AtUtc = new DateTime(2026,12,19,20,0,0,DateTimeKind.Utc) });
+        await data.SaveChangesAsync();
+        if (await history.AttendanceStartDate(1) != new DateOnly(2026,12,20))
+            throw new Exception("Earliest enrollment date must survive re-enrollment and use India time.");
+        data.Set<EmployeeDetails>().Single().Joined = new DateOnly(2026,12,15);
+        await data.SaveChangesAsync();
+        if (await history.AttendanceStartDate(1) != new DateOnly(2026,12,15))
+            throw new Exception("Explicit joining date was ignored.");
+        Console.WriteLine("Attendance color categories, future and pre-tracking dates, enrollment and joining date fallback passed.");
         return;
     }
     if (args.Contains("--punch-challenge-check"))
@@ -280,6 +334,7 @@ sealed class TestClock : TimeProvider
     private DateTimeOffset now = new(2026,12,21,5,11,0,TimeSpan.Zero);
     public override DateTimeOffset GetUtcNow() => now;
     public void Advance(int minutes) => now = now.AddMinutes(minutes);
+    public void AdvanceSeconds(int seconds) => now = now.AddSeconds(seconds);
 }
 
 sealed class TestFaces : ILocalFaceVerifier

@@ -17,6 +17,33 @@
     const faceOnly = form.dataset.faceOnly === "true";
     const checkKeys = ["face", "liveness", "location", "time"];
     let captureSession;
+    let shiftComplete = button.disabled;
+    let cooldownUntil = 0;
+    let cooldownTimer;
+
+    function setCooldown(seconds) {
+        clearInterval(cooldownTimer);
+        cooldownUntil = Date.now() + seconds * 1000;
+        function update() {
+            const remaining = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
+            if (remaining === 0) {
+                clearInterval(cooldownTimer);
+                button.disabled = shiftComplete;
+                setFrameState("idle");
+                heading.textContent = "Ready to retry";
+                message.textContent = "You can try face verification again.";
+                return;
+            }
+            button.disabled = true;
+            const minutes = Math.floor(remaining / 60);
+            const time = String(minutes).padStart(2, "0") + ":" + String(remaining % 60).padStart(2, "0");
+            setFrameState("failed", "Retry paused");
+            heading.textContent = "Try again in " + time;
+            message.textContent = "Face verification is temporarily paused. Please wait for the countdown.";
+        }
+        update();
+        cooldownTimer = setInterval(update, 1000);
+    }
 
     function setFrameState(state, label) {
         camera.setFrameState(viewport, frameStatus, state, label);
@@ -57,6 +84,7 @@
     window.addEventListener("pagehide", () => {
         captureSession?.abort();
         stopCamera();
+        clearInterval(cooldownTimer);
     });
 
     async function readJson(response) {
@@ -65,7 +93,13 @@
         if (response.status === 403) throw new Error("Your account does not have permission to record attendance.");
         if (!response.headers.get("content-type")?.includes("application/json"))
             throw new Error("The server could not confirm attendance. Refresh the page and retry.");
-        return response.json();
+        const result = await response.json();
+        if (response.status === 429 && result.retryAfterSeconds > 0) {
+            const error = new Error(result.message);
+            error.retryAfterSeconds = result.retryAfterSeconds;
+            throw error;
+        }
+        return result;
     }
 
     async function capture(signal) {
@@ -84,7 +118,7 @@
             heading.textContent = "Position your face";
             message.textContent = "Center your face in the guide and look straight ahead.";
             const context = canvas.getContext("2d");
-            const deadline = Date.now() + 90000;
+            const deadline = Date.now() + 135000;
             let ticket = "";
             while (!signal.aborted && Date.now() < deadline) {
                 await new Promise(resolve => setTimeout(resolve, 650));
@@ -140,7 +174,6 @@
         const session = new AbortController();
         captureSession = session;
         const action = button.textContent.trim();
-        let shiftComplete = false;
         show();
         try {
             heading.textContent = "Opening camera";
@@ -190,6 +223,10 @@
                 new CustomEvent('attendance:punch', {detail: {...result, worked}}));
         } catch (error) {
             if (session.signal.aborted) return;
+            if (error.retryAfterSeconds > 0) {
+                setCooldown(error.retryAfterSeconds);
+                return;
+            }
             setFrameState("failed");
             heading.textContent = action + " failed";
             message.textContent = error.name === "NotAllowedError" ? "Camera access was denied. Allow access and retry."
@@ -197,7 +234,9 @@
         } finally {
             cancel.hidden = true;
             captureSession = null;
-            button.disabled = shiftComplete;
+            button.disabled = shiftComplete || cooldownUntil > Date.now();
         }
     });
+    const remaining = Number(form.dataset.retryAfter);
+    if (remaining > 0) setCooldown(remaining);
 })();

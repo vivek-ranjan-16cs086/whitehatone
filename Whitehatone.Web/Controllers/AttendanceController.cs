@@ -18,7 +18,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         HttpContext.Connection.RemoteIpAddress is { } address && System.Net.IPAddress.IsLoopback(address);
 
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? month = null)
     {
         try
         {
@@ -27,8 +27,14 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
             ViewBag.FaceEnabled = service.FaceEnabled;
             ViewBag.FaceOnlyTest = FaceOnlyTest;
             var today = profile.Today.Day;
-            var details = await service.Details(profile.Employee.Id);
-            ViewBag.History = new AttendanceHistoryView(await service.History(Account, today.AddDays(-29), today), today, details?.Joined);
+            var currentMonth = new DateOnly(today.Year, today.Month, 1);
+            var selectedMonth = DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var requested) && requested <= currentMonth
+                ? requested : currentMonth;
+            var monthEnd = selectedMonth.AddDays(DateTime.DaysInMonth(selectedMonth.Year, selectedMonth.Month) - 1);
+            var reportEnd = monthEnd < today ? monthEnd : today;
+            var attendanceStart = await service.AttendanceStartDate(profile.Employee.Id);
+            ViewBag.History = new AttendanceHistoryView(await service.History(Account, selectedMonth, reportEnd), today, selectedMonth, attendanceStart);
             return View(profile);
         }
         catch (AttendanceError e) { ViewBag.Error = e.Message; return View(); }
@@ -65,6 +71,22 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
             return View(await service.Reports(from ?? service.Today, to ?? service.Today, employeeId));
         }
         catch (AttendanceError e) { ViewBag.Error = e.Message; return View(Array.Empty<DayReport>()); }
+    }
+
+    [HttpGet("manual"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> ManualAttendance(int? employeeId)
+    {
+        var (roster, _) = await service.EmployeeDirectory();
+        var today = service.Today;
+        var employee = roster.Employees.SingleOrDefault(e => e.Id == employeeId);
+        if (employee == null)
+            return View(new ManualAttendanceView(roster.Employees, null, null, today, true, false));
+
+        var day = (await service.Reports(today, today, employee.Id)).Single();
+        var nextIn = day.Punches.LastOrDefault()?.CheckIn != true;
+        var shift = roster.Shifts.Single(s => s.Id == employee.ShiftId);
+        var canRecord = !nextIn || day.Punches.Length == 0 || shift.MultiplePunches;
+        return View(new ManualAttendanceView(roster.Employees, employee, day, today, nextIn, canRecord));
     }
 
     private async Task<IActionResult> Submit(Func<Task> operation, string target = nameof(Manage), string success = "Saved successfully.")
@@ -115,6 +137,11 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
                 });
             }
         }
+        catch (FaceRetryCooldownError e)
+        {
+            if (json) return Cooldown(e);
+            TempData["Error"] = e.Message;
+        }
         catch (AttendanceError e)
         {
             var message = $"{action} failed. {e.Message}";
@@ -134,7 +161,14 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         {
             return Ok(await service.CheckPunchCamera(Account, new(requestId, checkIn, frame, ticket)));
         }
+        catch (FaceRetryCooldownError e) { return Cooldown(e); }
         catch (AttendanceError e) { return BadRequest(new { message = e.Message }); }
+    }
+
+    private IActionResult Cooldown(FaceRetryCooldownError error)
+    {
+        Response.Headers["Retry-After"] = error.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return StatusCode(StatusCodes.Status429TooManyRequests, new { message = error.Message, error.RetryAfterSeconds });
     }
 
     [HttpPost("enroll"), RequestSizeLimit(3100000)]
@@ -148,9 +182,18 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
     public Task<IActionResult> Office([FromForm] Office office) => Submit(() => service.AddOffice(office));
 
     [HttpPost("manual"), Authorize(Roles = Admin)]
-    public Task<IActionResult> Manual(int employeeId, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] bool checkIn,
-        Guid requestId, string reason) => Submit(() => service.RecordManual(employeeId, checkIn, requestId, Account, reason),
-            nameof(Reports), "Manual attendance recorded.");
+    public async Task<IActionResult> Manual(int employeeId, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] bool checkIn,
+        Guid requestId, string reason)
+    {
+        try
+        {
+            if (!ModelState.IsValid) throw new AttendanceError("Select an employee and enter a reason.");
+            await service.RecordManual(employeeId, checkIn, requestId, Account, reason);
+            TempData["Saved"] = checkIn ? "Manual clock-in recorded successfully." : "Manual clock-out recorded successfully.";
+        }
+        catch (AttendanceError error) { TempData["Error"] = error.Message; }
+        return RedirectToAction(nameof(ManualAttendance), new { employeeId });
+    }
 
     [HttpPost("shift"), Authorize(Roles = Admin)]
     public Task<IActionResult> Shift([FromForm] Shift shift) => Submit(() => service.AddShift(shift), nameof(Shifts));

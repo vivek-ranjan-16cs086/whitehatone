@@ -1,37 +1,56 @@
 @model AttendanceHistoryView
 @{
-    var days = Model.Days.OrderBy(d => d.Day)
-        .Select(d => (Report: d, Display: AttendanceDayDisplay.From(d, Model.Today, Model.Joined))).ToArray();
-    (string Category, string Label)[] totals = [
-        ("present", "Present"), ("half", "Half days"), ("absent", "Absent"),
-        ("incomplete", "Incomplete"), ("pending", "Pending / other")
-    ];
+    var monthEnd = Model.Month.AddDays(DateTime.DaysInMonth(Model.Month.Year, Model.Month.Month) - 1);
+    var reports = Model.Days.ToDictionary(d => d.Day);
+    var days = Enumerable.Range(0, monthEnd.Day).Select(offset => Model.Month.AddDays(offset))
+        .Select(date => reports.GetValueOrDefault(date) ?? new DayReport(Model.Days[0].EmployeeId, date, 0, false, "Upcoming", []))
+        .Select(d => (Report: d, Display: AttendanceDayDisplay.From(d, Model.Today, Model.AttendanceStart))).ToArray();
+    var totals = new[] {
+        ("present", "Present", days.Count(d => d.Display.Category == "present")),
+        ("absent", "Absent", days.Count(d => d.Display.Category == "absent")),
+        ("other", "Other", days.Count(d => d.Display.Category != "present" && d.Display.Category != "absent"))
+    };
     var firstDay = days[0].Report.Day;
     var leadingDays = ((int)firstDay.DayOfWeek + 6) % 7;
     var trailingDays = (7 - (leadingDays + days.Length) % 7) % 7;
-    var selected = days.Single(d => d.Report.Day == Model.Today);
+    var selectedDate = Model.Today < monthEnd ? Model.Today : monthEnd;
+    var selected = days.Single(d => d.Report.Day == selectedDate);
+    var currentMonth = new DateOnly(Model.Today.Year, Model.Today.Month, 1);
+    var previousMonth = Model.Month > DateOnly.MinValue ? Model.Month.AddMonths(-1).ToString("yyyy-MM") : null;
+    var nextMonth = Model.Month < currentMonth ? Model.Month.AddMonths(1).ToString("yyyy-MM") : null;
     string PunchTimes(DayReport day) => day.Punches.Length == 0 ? "No punches recorded" :
         string.Join(" · ", day.Punches.Select(p => (p.CheckIn ? "In " : "Out ") +
             p.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm") +
             (p.DistanceMeters == Attendance.FaceOnlyTestDistance ? " (face-only test)" : p.DistanceMeters < 0 ? " (manual)" : "")));
-    string Code(string category) => category switch { "present" => "P", "half" => "HD", "absent" => "A", "incomplete" => "!", _ => "–" };
 }
-<section class="hr attendance-history" aria-labelledby="history-title">
+<section id="attendance-calendar" class="hr attendance-history" aria-labelledby="history-title">
     <div class="heading">
-        <h2 id="history-title">Last 30 days</h2>
-        <time>@Model.Today.AddDays(-29).ToString("dd MMM") – @Model.Today.ToString("dd MMM yyyy")</time>
+        <h2 id="history-title">Attendance calendar</h2>
+        <nav class="attendance-month-nav" aria-label="Attendance month">
+            @if (previousMonth != null)
+            {
+                <a asp-action="Index" asp-route-month="@previousMonth" asp-fragment="attendance-calendar" aria-label="Previous month">‹ Previous</a>
+            }
+            else { <span aria-disabled="true">‹ Previous</span> }
+            <strong>@Model.Month.ToString("MMMM yyyy")</strong>
+            @if (nextMonth != null)
+            {
+                <a asp-action="Index" asp-route-month="@nextMonth" asp-fragment="attendance-calendar" aria-label="Next month">Next ›</a>
+            }
+            else { <span aria-disabled="true">Next ›</span> }
+        </nav>
     </div>
     <div class="attendance-history-body">
         <div class="attendance-totals" aria-label="Attendance totals">
             @foreach (var total in totals)
             {
-                <div class="attendance-total" data-category="@total.Category">
-                    <strong data-attendance-count="@total.Category">@days.Count(d => d.Display.Category == total.Category)</strong>
-                    <span>@total.Label</span>
+                    <div class="attendance-total" data-category="@total.Item1">
+                        <strong data-attendance-count="@total.Item1">@total.Item3</strong>
+                        <span class="attendance-total-marker" aria-label="@total.Item2"><span aria-hidden="true"></span></span>
                 </div>
             }
         </div>
-        <div class="attendance-days" aria-label="Attendance calendar for the last 30 days">
+        <div class="attendance-days" aria-label="Attendance calendar for @Model.Month.ToString("MMMM yyyy")">
             @foreach (var weekday in new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" })
             {
                 <div class="attendance-weekday">@weekday</div>
@@ -43,24 +62,24 @@
                 var isToday = d.Day == Model.Today;
                 <button type="button" class="attendance-day" data-attendance-day="@d.Day.DayNumber" data-category="@item.Display.Category"
                         data-date-label="@d.Day.ToString("dddd, dd MMM yyyy")" data-punches="@PunchTimes(d)"
-                        aria-pressed="@(isToday ? "true" : "false")" aria-current="@(isToday ? "date" : null)"
+                        data-attendance-label="@item.Display.Label"
+                        aria-pressed="@(d.Day == selectedDate ? "true" : "false")" aria-current="@(isToday ? "date" : null)"
                         aria-label="@d.Day.ToString("dd MMM yyyy"), @item.Display.Label">
                     <div class="attendance-date">
                         <time datetime="@d.Day.ToString("yyyy-MM-dd")">@d.Day.ToString("dd") <small>@d.Day.ToString("MMM")</small></time>
                         @if (isToday) { <span class="attendance-today" title="Today"></span> }
                     </div>
-                    <strong class="attendance-code" data-attendance-code aria-hidden="true">@Code(item.Display.Category)</strong>
-                    <span class="attendance-day-label" data-attendance-label>@item.Display.Label</span>
-                    <span data-attendance-worked>@(d.WorkedMinutes / 60)h @(d.WorkedMinutes % 60)m</span>
+                    <span class="attendance-status-dot" aria-hidden="true"></span>
+                    <span data-attendance-worked>@(item.Display.Category == "untracked" ? "—" : $"{d.WorkedMinutes / 60}h {d.WorkedMinutes % 60}m")</span>
                 </button>
             }
             @for (var i = 0; i < trailingDays; i++) { <div class="attendance-empty" aria-hidden="true"></div> }
         </div>
         <div class="attendance-selected" aria-live="polite">
-            <h3 id="attendance-selected-date">@Model.Today.ToString("dddd, dd MMM yyyy")</h3>
+            <h3 id="attendance-selected-date">@selectedDate.ToString("dddd, dd MMM yyyy")</h3>
             <div class="attendance-selected-grid">
-                <div><span>Status</span><strong id="attendance-selected-status" data-category="@selected.Display.Category">@selected.Display.Label</strong></div>
-                <div><span>Time worked</span><strong id="attendance-selected-worked">@(selected.Report.WorkedMinutes / 60)h @(selected.Report.WorkedMinutes % 60)m</strong></div>
+                <div><span>Status</span><strong id="attendance-selected-status" data-category="@selected.Display.Category"><span class="attendance-status-dot" aria-hidden="true"></span><span class="visually-hidden" data-attendance-label>@selected.Display.Label</span></strong></div>
+                <div><span>Time worked</span><strong id="attendance-selected-worked">@(selected.Display.Category == "untracked" ? "—" : $"{selected.Report.WorkedMinutes / 60}h {selected.Report.WorkedMinutes % 60}m")</strong></div>
                 <div><span>Punches (IST)</span><strong id="attendance-selected-punches">@PunchTimes(selected.Report)</strong></div>
             </div>
         </div>

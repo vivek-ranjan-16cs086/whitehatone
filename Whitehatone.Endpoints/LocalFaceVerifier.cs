@@ -40,6 +40,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
     }
 
     public bool Enabled => UnavailableReason == null;
+    public bool LivenessValidated => config.GetValue("Face:LivenessValidated", false);
 
     private IDataProtector Protector(string account) => keys.CreateProtector("EmployeeFace.v1", account);
 

@@ -47,7 +47,7 @@ public sealed record Punch(int EmployeeId, DateOnly Day, bool CheckIn, DateTimeO
 }
 public sealed record DayReport(int EmployeeId, DateOnly Day, int WorkedMinutes, bool Late,
     string Status, Punch[] Punches);
-public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift, DayReport Today, bool FaceRequired = false);
+public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift, DayReport Today, bool FaceRequired = false, int RetryAfterSeconds = 0);
 public sealed record Roster(Employee[] Employees, Office[] Offices, Shift[] Shifts);
 public class AttendanceError(string message) : Exception(message);
 public sealed class FaceMismatchError() : AttendanceError("Your face did not match the enrolled photo. Look directly at the camera and retry. If this persists, ask HR to check your enrollment.");
@@ -60,7 +60,8 @@ public sealed class PunchChecks
     public bool? Liveness { get; internal set; }
 }
 
-public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null, PunchCaptureChallenge? challenge = null)
+public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null, PunchCaptureChallenge? challenge = null,
+    FaceRetryTracker? retries = null)
 {
     public const int FaceOnlyTestDistance = -2;
     public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Offset).DateTime);
@@ -250,7 +251,8 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         var today = Today;
         return new(e, (await db.Set<Office>().FindAsync(e.OfficeId))!,
             (await db.Set<Shift>().FindAsync(e.ShiftId))!, (await Reports(today, today, e.Id)).Single(),
-            await db.Set<EmployeeDetails>().AnyAsync(d => d.EmployeeId == e.Id && d.ProtectedFace != null));
+            await db.Set<EmployeeDetails>().AnyAsync(d => d.EmployeeId == e.Id && d.ProtectedFace != null),
+            retries == null ? 0 : await retries.RemainingSeconds(e.Id));
     }
 
     private void Audit(int employeeId, string actor, string action, string? reason) =>
@@ -320,6 +322,23 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
     public async Task<DayReport[]> History(string userId, DateOnly from, DateOnly to) =>
         await Reports(from, to, (await Find(userId)).Id);
 
+    public async Task<DateOnly> AttendanceStartDate(int employeeId)
+    {
+        var details = await Details(employeeId);
+        if (details?.Joined is { } joined) return joined;
+
+        var firstPunch = await db.Set<Punch>().Where(p => p.EmployeeId == employeeId)
+            .OrderBy(p => p.Day).Select(p => (DateOnly?)p.Day).FirstOrDefaultAsync();
+        var firstEnrollment = await db.Set<FaceAudit>().Where(a => a.EmployeeId == employeeId && a.Action == "Enrollment")
+            .OrderBy(a => a.AtUtc).Select(a => (DateTime?)a.AtUtc).FirstOrDefaultAsync() ?? details?.EnrolledUtc;
+        var enrollmentDate = firstEnrollment is { } enrolled
+            ? DateOnly.FromDateTime(new DateTimeOffset(DateTime.SpecifyKind(enrolled, DateTimeKind.Utc)).ToOffset(Offset).DateTime)
+            : (DateOnly?)null;
+        if (firstPunch.HasValue && enrollmentDate.HasValue)
+            return firstPunch.Value < enrollmentDate.Value ? firstPunch.Value : enrollmentDate.Value;
+        return firstPunch ?? enrollmentDate ?? Today;
+    }
+
     public async Task<DayReport[]> Reports(DateOnly from, DateOnly to, int? employeeId)
     {
         Require(to >= from && to.DayNumber - from.DayNumber < 31 && to <= Today, "Choose up to 31 days ending today or earlier.");
@@ -364,10 +383,14 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         var face = await db.Set<EmployeeDetails>().Where(d => d.EmployeeId == employee.Id)
             .Select(d => d.ProtectedFace).SingleOrDefaultAsync();
         if (face == null) throw new AttendanceError("Complete live face enrollment before recording attendance.");
-        if (verifier is not LocalFaceVerifier local || !local.Enabled || challenge == null)
+        if (verifier is not LocalFaceVerifier local || !local.Enabled || challenge == null || retries == null)
             throw new AttendanceError("Attendance requires live identity verification.");
-        return await challenge.CheckFrame(userId, input.RequestId, input.CheckIn, input.Frame, input.Ticket,
+        if (!local.LivenessValidated) throw new AttendanceError("Live verification is disabled in the site configuration.");
+        await retries.CheckAttempt(employee.Id, userId);
+        var result = await challenge.CheckFrame(userId, input.RequestId, input.CheckIn, input.Frame, input.Ticket,
             (checkLiveness, observe) => local.VerifyCameraFrame(userId, face, input.Frame, checkLiveness, observe));
+        if (result.Ready) await retries.Complete(employee.Id, userId);
+        return result;
     }
 
     public async Task<DayReport> Record(string userId, PunchRequest input, PunchChecks? checks = null, bool faceOnlyTest = false)
@@ -411,6 +434,12 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             .Select(d => d.ProtectedFace).SingleOrDefaultAsync();
         if (face == null) throw new AttendanceError("Complete live face enrollment before recording attendance.");
         if (!FaceEnabled) throw new AttendanceError("Attendance requires live identity verification.");
+        if (verifier is LocalFaceVerifier local)
+        {
+            if (!local.LivenessValidated || retries == null)
+                throw new AttendanceError("Live verification is unavailable in the site configuration.");
+            await retries.CheckAttempt(e.Id, userId);
+        }
         try
         {
             if (verifier is LocalFaceVerifier)

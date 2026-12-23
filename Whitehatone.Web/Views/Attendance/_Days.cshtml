@@ -4,8 +4,13 @@
 <table><thead><tr><th>Day</th><th>Employee</th><th>Status</th><th>Worked</th><th>Punches (IST)</th></tr></thead>
 <tbody>
 @foreach (var day in Model.OrderByDescending(d => d.Day)) {
+    var statusCategory = day.Status switch {
+        "Full day" => "present",
+        "No punches" => "absent",
+        _ => "other"
+    };
     <tr><td data-value="@day.Day.DayNumber">@day.Day.ToString("dd MMM yyyy")</td><td>@(names?[day.EmployeeId] ?? "You")</td>
-    <td>@day.Status @(day.Late ? "· Late" : "")</td><td data-value="@day.WorkedMinutes">@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</td>
+    <td class="attendance-status" data-category="@statusCategory"><span class="attendance-status-dot" aria-hidden="true"></span><span class="visually-hidden attendance-status-text">@day.Status @(day.Late ? "· Late" : "")</span></td><td data-value="@day.WorkedMinutes">@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</td>
     <td>@string.Join(" · ",day.Punches.Select(p => (p.CheckIn ? "In " : "Out ") + p.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm") + (p.DistanceMeters == Attendance.FaceOnlyTestDistance ? " (face-only test)" : p.DistanceMeters < 0 ? " (manual)" : "")))</td></tr>
 }
 </tbody></table>

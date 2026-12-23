@@ -175,6 +175,7 @@ public static class WhitehatApi
             services.AddSingleton<IFaceVerifier, LocalFaceVerifier>();
         services.AddMemoryCache();
         services.AddSingleton<PunchCaptureChallenge>();
+        services.AddScoped<FaceRetryTracker>();
         services.AddScoped<Attendance>();
         services.AddDbContext<Accounts>(o => o.UseMySQL(connection));
         services.AddIdentityCore<IdentityUser>(o =>

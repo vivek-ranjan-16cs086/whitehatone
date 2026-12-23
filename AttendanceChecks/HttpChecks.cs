@@ -54,10 +54,14 @@ static class HttpChecks
             var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
             await roles.CreateAsync(new("SuperAdmin"));
+            await roles.CreateAsync(new("HR"));
             var admin = new IdentityUser { Email = email, UserName = email };
             await users.CreateAsync(admin, password);
             await users.AddToRoleAsync(admin, "SuperAdmin");
             await users.CreateAsync(new() { Email="employee@example.org", UserName="employee@example.org" }, password);
+            var hr = new IdentityUser { Email="hr@example.org", UserName="hr@example.org" };
+            await users.CreateAsync(hr, password);
+            await users.AddToRoleAsync(hr, "HR");
         }
         app.Urls.Add("http://127.0.0.1:0");
         await app.StartAsync();
@@ -153,14 +157,48 @@ static class HttpChecks
             if ((int)signedIn.StatusCode != 302 || signedIn.Headers.Location?.OriginalString != "/attendance")
                 throw new Exception("Employee login must open attendance.");
             var personal = await member.GetStringAsync("/attendance");
+            var today = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(330));
+            var month = new DateOnly(today.Year, today.Month, 1);
             if (personal.Contains("href=\"/dashboard\"") || personal.Contains("href=\"/dashboard/activity\"") ||
-                Regex.Matches(personal, "data-attendance-day=").Count != 30 || !personal.Contains("Last 30 days"))
-                throw new Exception("Employee attendance navigation or 30-day history.");
+                Regex.Matches(personal, "data-attendance-day=").Count != DateTime.DaysInMonth(today.Year, today.Month) ||
+                !personal.Contains(month.ToString("MMMM yyyy")) || !personal.Contains("aria-label=\"Previous month\""))
+                throw new Exception("Employee attendance navigation or monthly history.");
+            var previousMonth = month.AddMonths(-1);
+            var previous = await member.GetStringAsync("/attendance?month=" + previousMonth.ToString("yyyy-MM"));
+            if (Regex.Matches(previous, "data-attendance-day=").Count != DateTime.DaysInMonth(previousMonth.Year, previousMonth.Month) ||
+                !previous.Contains(previousMonth.ToString("MMMM yyyy")) || !previous.Contains("aria-label=\"Next month\""))
+                throw new Exception("Previous month navigation failed.");
             var redirected = await member.GetAsync("/dashboard");
             var activityRedirect = await member.GetAsync("/dashboard/activity");
             if (redirected.Headers.Location?.OriginalString != "/attendance" || activityRedirect.Headers.Location?.OriginalString != "/attendance" ||
                 (await member.GetAsync("/dashboard/activity/list")).IsSuccessStatusCode)
                 throw new Exception("Employee activity access was not restricted.");
+            if ((await member.GetAsync("/attendance/manual")).IsSuccessStatusCode)
+                throw new Exception("Employee accessed manual attendance.");
+        }
+        using (var hr = new HttpClient { BaseAddress = http.BaseAddress })
+        {
+            var hrLogin = await hr.PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string,string> {
+                ["Email"]="hr@example.org", ["Password"]=password, ["__RequestVerificationToken"]=await Token(hr,"/")
+            }));
+            hrLogin.EnsureSuccessStatusCode();
+            const string manualPage = "/attendance/manual?employeeId=1";
+            var manual = await hr.GetStringAsync(manualPage);
+            if (!manual.Contains("Record clock-out") || !manual.Contains("href=\"/attendance/manual\""))
+                throw new Exception("HR manual attendance page unavailable.");
+            var recorded = await hr.PostAsync("/attendance/manual", new FormUrlEncodedContent(new Dictionary<string,string> {
+                ["employeeId"]="1", ["checkIn"]="false", ["requestId"]=Guid.NewGuid().ToString(),
+                ["reason"]="Witnessed employee departure", ["__RequestVerificationToken"]=await Token(hr,manualPage)
+            }));
+            var confirmation = await recorded.Content.ReadAsStringAsync();
+            if (!recorded.IsSuccessStatusCode || !confirmation.Contains("Manual clock-out recorded successfully") ||
+                !confirmation.Contains("Record clock-in")) throw new Exception("HR manual punch was not recorded.");
+            using var scope = app.Services.CreateScope();
+            var data = scope.ServiceProvider.GetRequiredService<Accounts>();
+            var audit = await data.Set<ManualEntry>().Include(m => m.Punch).SingleAsync();
+            var hrUser = await scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync("hr@example.org");
+            if (audit.ApprovedBy != hrUser!.Id || audit.Reason != "Witnessed employee departure" || audit.Punch.CheckIn)
+                throw new Exception("Manual punch audit was not linked to HR.");
         }
         static async Task<string> Token(HttpClient client, string path)
         {

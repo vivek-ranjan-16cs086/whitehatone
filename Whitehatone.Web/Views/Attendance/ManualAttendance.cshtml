@@ -1,0 +1,70 @@
+@model ManualAttendanceView
+@{ ViewData["Title"] = "Manual attendance"; }
+<partial name="_Title" />
+<div class="manual-attendance-layout">
+    <section class="hr manual-attendance-card">
+        <div class="heading"><h2>Record attendance</h2><time>@Model.Date.ToString("dd MMM yyyy") · IST</time></div>
+        <form method="get" asp-action="ManualAttendance" class="manual-attendance-form">
+            <label for="manual-employee">Employee</label>
+            <select id="manual-employee" name="employeeId" required>
+                <option value="">Select employee</option>
+                @foreach (var employee in Model.Employees)
+                {
+                    <option value="@employee.Id" selected="@(Model.Selected?.Id == employee.Id)">@employee.Name · @employee.Email</option>
+                }
+            </select>
+            <button type="submit" class="manual-select-button primary">View attendance</button>
+        </form>
+        @if (Model.Selected is { } selected && Model.Today is { } day)
+        {
+            <div class="manual-current">
+                <div><span>Employee</span><strong>@selected.Name</strong></div>
+                <div><span>Today's status</span><strong>@day.Status</strong></div>
+                <div><span>Time worked</span><strong>@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</strong></div>
+            </div>
+            @if (Model.CanRecord)
+            {
+                <form method="post" asp-action="Manual" class="manual-attendance-form manual-record-form">
+                    <input type="hidden" name="employeeId" value="@selected.Id">
+                    <input type="hidden" name="requestId" value="@Guid.NewGuid()">
+                    <input type="hidden" name="checkIn" value="@(Model.NextIn ? "true" : "false")">
+                    <label for="manual-reason">Reason for @(Model.NextIn ? "clock-in" : "clock-out")</label>
+                    <textarea id="manual-reason" name="reason" maxlength="300" rows="3" required placeholder="For example, employee is present but face verification failed."></textarea>
+                    <p>Attendance will be recorded at the current server time (IST), with your approval and reason.</p>
+                    <button type="submit" class="primary manual-record-button">Record @(Model.NextIn ? "clock-in" : "clock-out")</button>
+                </form>
+            }
+            else
+            {
+                <p class="manual-note">This employee has completed their permitted attendance session today.</p>
+            }
+        }
+        else
+        {
+            <p class="manual-note">Select an employee to record their next clock-in or clock-out.</p>
+        }
+    </section>
+    @if (Model.Today is { } report)
+    {
+        <section class="hr manual-attendance-card">
+            <div class="heading"><h2>Today's punches</h2><a asp-action="Reports" asp-route-employeeId="@Model.Selected?.Id">View reports</a></div>
+            @if (report.Punches.Length == 0)
+            {
+                <p class="manual-note">No attendance recorded today.</p>
+            }
+            else
+            {
+                <ul class="manual-punch-list">
+                    @foreach (var punch in report.Punches)
+                    {
+                        <li>
+                            <span class="manual-punch-marker" data-action="@(punch.CheckIn ? "in" : "out")">@(punch.CheckIn ? "IN" : "OUT")</span>
+                            <div><strong>@(punch.CheckIn ? "Clock in" : "Clock out")</strong><small>@(punch.DistanceMeters == -1 ? "Manual" : punch.DistanceMeters == Attendance.FaceOnlyTestDistance ? "Local face test" : "Face verified")</small></div>
+                            <time>@punch.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm:ss") IST</time>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</div>

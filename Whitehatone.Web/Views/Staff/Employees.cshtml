@@ -30,6 +30,7 @@
                         @if (roles != null)
                         {
                             <a asp-action="EditEmployee" asp-route-id="@e.Id" aria-label="Edit @e.Name">Edit</a>
+                            <a asp-controller="Attendance" asp-action="ManualAttendance" asp-route-employeeId="@e.Id">Manual attendance</a>
                             @if (User.IsInRole("SuperAdmin"))
                             {
                                 <details><summary>Remove</summary>
