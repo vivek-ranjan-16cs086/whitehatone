@@ -48,6 +48,7 @@ public sealed record Punch(int EmployeeId, DateOnly Day, bool CheckIn, DateTimeO
 public sealed record DayReport(int EmployeeId, DateOnly Day, int WorkedMinutes, bool Late,
     string Status, Punch[] Punches);
 public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift, DayReport Today, bool FaceRequired = false, int RetryAfterSeconds = 0);
+public sealed record AttendanceDashboard(MyAttendance Profile, DayReport[] History);
 public sealed record Roster(Employee[] Employees, Office[] Offices, Shift[] Shifts);
 public class AttendanceError(string message) : Exception(message);
 public sealed class FaceMismatchError() : AttendanceError("Your face did not match the enrolled photo. Look directly at the camera and retry. If this persists, ask HR to check your enrollment.");
@@ -253,6 +254,14 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             (await db.Set<Shift>().FindAsync(e.ShiftId))!, (await Reports(today, today, e.Id)).Single(),
             await db.Set<EmployeeDetails>().AnyAsync(d => d.EmployeeId == e.Id && d.ProtectedFace != null),
             retries == null ? 0 : await retries.RemainingSeconds(e.Id));
+    }
+
+    public async Task<AttendanceDashboard> Dashboard(string userId, DateOnly? from, DateOnly? to)
+    {
+        var today = Today;
+        var start = from ?? new DateOnly(today.Year, today.Month, 1);
+        var end = to ?? start.AddDays(DateTime.DaysInMonth(start.Year, start.Month) - 1);
+        return new(await Profile(userId), await History(userId, start, end));
     }
 
     private void Audit(int employeeId, string actor, string action, string? reason) =>

@@ -14,7 +14,6 @@
     const successTitle = document.getElementById("punch-success-title");
     const successTime = document.getElementById("punch-success-time");
     const cameraStage = document.querySelector(".attendance-camera-stage");
-    const punchSession = document.getElementById("punch-session");
     const camera = window.attendanceCamera;
     const faceOnly = form.dataset.faceOnly === "true";
     const checkKeys = ["face", "liveness", "location", "time"];
@@ -99,7 +98,6 @@
     cancel.onclick = () => {
         captureSession?.abort();
         resetPreview();
-        punchSession.hidden = true;
         heading.textContent = "Capture cancelled";
         message.textContent = "Click the attendance button when you are ready.";
     };
@@ -201,7 +199,6 @@
         try {
             heading.textContent = "Opening camera";
             message.textContent = "Allow camera access to continue.";
-            punchSession.hidden = false;
             const data = new FormData(form);
             const captured = await capture(session.signal);
             if (session.signal.aborted || !captured) return;

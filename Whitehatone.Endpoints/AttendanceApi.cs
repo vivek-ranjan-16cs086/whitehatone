@@ -60,6 +60,10 @@ internal static class AttendanceApi
         self.MapGet("", ([FromServices] Attendance service, ClaimsPrincipal user) =>
             service.Profile(user.FindFirstValue("sub")!))
             .WithSummary("Assigned office, policy and today's attendance");
+        self.MapGet("/dashboard", ([FromServices] Attendance service, ClaimsPrincipal user, DateOnly? from, DateOnly? to) =>
+            service.Dashboard(user.FindFirstValue("sub")!, from, to))
+            .WithSummary("Attendance dashboard profile and calendar history")
+            .WithDescription("Optional inclusive YYYY-MM-DD from/to dates. When omitted, the current month is returned.");
         self.MapGet("/history", ([FromServices] Attendance service, ClaimsPrincipal user, DateOnly from, DateOnly to) =>
             service.History(user.FindFirstValue("sub")!, from, to))
             .WithSummary("Personal history • inclusive YYYY-MM-DD dates, maximum 31 days");
