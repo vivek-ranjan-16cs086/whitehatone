@@ -235,8 +235,16 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
 .attendance-punch-section { margin:0; }
 #punch-session { display:grid; gap:10px; }
 #punch-session[hidden] { display:none; }
-#gps { grid-template-columns:1fr; }
+#gps {
+    grid-template-columns:minmax(0,480px);
+    justify-content:center;
+    width:min(480px,100%);
+    margin-inline:auto;
+}
+#gps > * { width:100%; min-width:0; }
 #gps .camera-actions { width:100%; }
+#gps .camera-controls { width:100%; }
+#gps .attendance-camera-stage { width:100%; }
 
 @media(max-width:900px) {
     .attendance-desktop-layout { grid-template-columns:1fr; }
