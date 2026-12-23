@@ -27,6 +27,10 @@
                 <button class="primary">Register face</button>
             </form>
         }
+        else if (!FaceConfig.GetValue<bool>("Face:LivenessValidated"))
+        {
+            <p role="status">Your face is registered. Automatic clock-in and clock-out are paused while this site validates its liveness checks. Ask HR to record your attendance manually.</p>
+        }
         else
         {
             <div class="face-field filters">

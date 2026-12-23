@@ -4,11 +4,11 @@
     const list = document.getElementById("punch-checks");
     const message = form.querySelector("p");
     const button = form.querySelector("button");
-    const labels = {face: "Face match", location: "Office location", time: "Time and punch order"};
+    const labels = {face: "Face match", location: "Office location", time: "Punch order"};
     function show(checks = {}) {
         list.hidden = false;
         for (const [key, label] of Object.entries(labels)) {
-            const mark = checks[key] === true ? "✓ Passed" : checks[key] === false ? "✗ Failed" : "Unchecked";
+            const mark = checks[key] === true ? "✓ Passed" : checks[key] === false ? "✗ Failed" : "Not evaluated";
             list.querySelector('[data-check="' + key + '"]').textContent = label + " — " + mark;
         }
     }
