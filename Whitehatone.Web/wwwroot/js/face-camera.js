@@ -77,6 +77,7 @@
                 "Look directly into the camera and hold still for your registration photo."
             ];
             const deadline = Date.now() + 110000;
+            let serviceRetries = 0;
             for (let index = 0; index < prompts.length;) {
                 const prompt = `Step ${index + 1} of 5. ${prompts[index]}`;
                 status.textContent = prompt;
@@ -94,8 +95,20 @@
                     method:"POST", body:data, headers:{Accept:"application/json"}, redirect:"manual"
                 });
                 if (token !== generation) return;
-                if (response.type === "opaqueredirect" || response.status === 401)
-                    throw new Error("Your session may have expired. Refresh the page and sign in again.");
+                if (response.status === 503) {
+                    if (++serviceRetries > 3) throw new Error("Camera verification is temporarily unavailable (503). Try opening the camera again shortly.");
+                    status.textContent = "Camera verification is temporarily busy. Retrying…";
+                    await new Promise(resolve => setTimeout(resolve, 1500 * serviceRetries));
+                    if (token !== generation) return;
+                    // A proxy can return 503 after the server has already advanced a step.
+                    ticket.value = "";
+                    index = 0;
+                    continue;
+                }
+                if (response.type === "opaqueredirect")
+                    throw new Error("The camera request was redirected. Refresh the employee page and retry.");
+                if (response.status === 401)
+                    throw new Error("Sign in to continue face enrollment.");
                 if (response.status === 403) throw new Error("Your account cannot enroll this employee.");
                 if (!response.headers.get("content-type")?.includes("application/json")) {
                     if (response.status === 400) throw new Error("The enrollment request expired or was invalid. Refresh the page and retry.");
