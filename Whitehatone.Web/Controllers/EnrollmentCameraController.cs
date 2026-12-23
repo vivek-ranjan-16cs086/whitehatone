@@ -11,7 +11,8 @@ namespace Whitehatone.Web.Controllers;
 [AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("attendance/enrollment-camera")]
-public sealed class EnrollmentCameraController(IMemoryCache cache, IFaceVerifier verifier) : Controller
+public sealed class EnrollmentCameraController(IMemoryCache cache, IFaceVerifier verifier,
+    IHostEnvironment? environment = null, ILogger<EnrollmentCameraController>? logger = null) : Controller
 {
     private sealed class Capture(string actor, string target, float[] features, double width, double yaw)
     {
@@ -60,7 +61,11 @@ public sealed class EnrollmentCameraController(IMemoryCache cache, IFaceVerifier
                     a += reference[i] * reference[i];
                     b += pose.Features[i] * pose.Features[i];
                 }
-                if (!(dot / Math.Sqrt(a * b) >= .50))
+                var similarity = dot / Math.Sqrt(a * b);
+                if (environment?.IsDevelopment() == true)
+                    logger?.LogInformation("Enrollment pose {Step}: cosine {Similarity:F4}, threshold {Threshold:F2}, matched {Matched}",
+                            step + 1, similarity, .50, similarity >= .50);
+                if (!(similarity >= .50))
                     return Ok(new { accepted = false, message = "Keep the same face in view and turn gently." });
                 var delta = pose.Yaw - capture.Yaw;
                 var forward = Math.Abs(pose.Yaw) <= .14 && Math.Abs(delta) <= .10;
@@ -85,6 +90,12 @@ public sealed class EnrollmentCameraController(IMemoryCache cache, IFaceVerifier
             return Ok(new { accepted = true, ticket });
         }
         catch (AttendanceError e) { return Ok(new { accepted = false, message = e.Message }); }
+        catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or TypeInitializationException
+            or IOException or OpenCvSharp.OpenCVException or OpenCvSharp.OpenCvSharpException)
+        {
+            logger?.LogError(e, "Enrollment camera frame processing failed");
+            return StatusCode(503, new { message = "The server could not process the camera frame. Ask your administrator to check the local face models and native runtime." });
+        }
     }
 
     internal static void RequireCapture(HttpContext context, string target, byte[]? frame)

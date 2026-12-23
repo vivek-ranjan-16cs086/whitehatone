@@ -60,15 +60,43 @@ static async Task RunChecks(string[] args)
     if (args is ["--face-check", var firstFile, var secondFile, var differentFile])
     {
         using var logger = Microsoft.Extensions.Logging.LoggerFactory.Create(b => b.AddConsole());
+        var development = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder(
+            new Microsoft.AspNetCore.Builder.WebApplicationOptions { EnvironmentName = "Development" });
         using var matcher = new LocalFaceVerifier(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(),
-            new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), logger.CreateLogger<LocalFaceVerifier>());
-        var reference = await matcher.Enroll("sample", File.ReadAllBytes(firstFile));
+            new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), logger.CreateLogger<LocalFaceVerifier>(), development.Environment);
+        var firstPhoto = File.ReadAllBytes(firstFile);
+        using var auditDb = new Accounts(new DbContextOptionsBuilder<Accounts>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var attendance = new Attendance(auditDb, new TestClock(), matcher);
+        auditDb.Users.AddRange(new IdentityUser { Id = "sample", NormalizedEmail = "A@EXAMPLE.ORG" },
+            new IdentityUser { Id = "other", NormalizedEmail = "B@EXAMPLE.ORG" });
+        await auditDb.SaveChangesAsync();
+        await attendance.AddOffice(new("Audit", 20, 80, 100));
+        await attendance.AddShift(new("Day", new TimeOnly(10,0), 0, 240, 480, true));
+        await attendance.AddEmployee(new("a@example.org","A","Audit","Employee",1,1));
+        await attendance.AddEmployee(new("b@example.org","B","Audit","Employee",1,1));
+        await attendance.EnrollSelf("sample", firstPhoto, true);
+        await attendance.EnrollSelf("other", File.ReadAllBytes(differentFile), true);
+        auditDb.ChangeTracker.Clear();
+        var employee = (await attendance.Profile("sample")).Employee;
+        var reference = (await attendance.Details(employee.Id))!.ProtectedFace!;
+        try { await matcher.ComparePortraits("other", reference, firstPhoto); throw new Exception("Wrong account opened template."); }
+        catch (AttendanceError e) when (e.Message.Contains("cannot open")) { Console.WriteLine("Wrong account rejected."); }
+        await matcher.ComparePortraits("sample", reference, firstPhoto);
+        Console.WriteLine("Identical-image comparison passed.");
         await matcher.ComparePortraits("sample", reference, File.ReadAllBytes(secondFile));
         Console.WriteLine("Same-person comparison passed.");
-        await Reject(() => matcher.Verify("sample", reference, File.ReadAllBytes(differentFile)));
+        try
+        {
+            await matcher.ComparePortraits("sample", reference, File.ReadAllBytes(differentFile));
+            throw new Exception("Unexpected different-person match.");
+        }
+        catch (FaceMismatchError) { Console.WriteLine("Different-person comparison reached the matcher and was rejected."); }
         using var blank = new OpenCvSharp.Mat(400,400,OpenCvSharp.MatType.CV_8UC3,OpenCvSharp.Scalar.Black);
-        await Reject(() => matcher.Verify("sample", reference, blank.ToBytes(".jpg")));
-        Console.WriteLine("Different-person and no-face rejection passed.");
+        try { await matcher.ComparePortraits("sample", reference, blank.ToBytes(".jpg")); throw new Exception("Blank image accepted."); }
+        catch (AttendanceError e) when (e.Message.StartsWith("No face detected")) { Console.WriteLine("Blank image rejected by detector."); }
+        try { await matcher.Verify("sample", reference, firstPhoto); throw new Exception("Liveness gate skipped."); }
+        catch (AttendanceError e) when (e.Message.Contains("pending liveness validation")) { Console.WriteLine("Attendance liveness gate enforced."); }
         return;
     }
     if (args.Contains("--schema"))

@@ -2,14 +2,17 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Hosting;
 using OpenCvSharp;
 using OpenCvSharp.Dnn;
 
 namespace Whitehatone.Endpoints;
 
 public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProvider keys,
-    ILogger<LocalFaceVerifier> logger) : ILocalFaceVerifier, IDisposable
+    ILogger<LocalFaceVerifier> logger, IHostEnvironment? environment = null) : ILocalFaceVerifier, IDisposable
 {
+    private const double MatchThreshold = 0.50;
+    private readonly bool diagnostics = environment?.IsDevelopment() == true;
     private static readonly string Models = Path.Combine(AppContext.BaseDirectory, "FaceModels");
     private static readonly string DetectorFile = Path.Combine(Models, "face_detection_yunet_2023mar.onnx");
     private static readonly string EncoderFile = Path.Combine(Models, "face_recognition_sface_2021dec.onnx");
@@ -29,7 +32,8 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
                 return "Select the Local face provider in the site settings.";
             if (!OperatingSystem.IsWindows() || !Environment.Is64BitProcess)
                 return "The face matcher requires a 64-bit Windows application process.";
-            if (!File.Exists(DetectorFile) || !File.Exists(EncoderFile))
+            if (!File.Exists(DetectorFile) || !File.Exists(EncoderFile) ||
+                (config.GetValue("Face:LivenessValidated", false) && !File.Exists(Path.Combine(Models, "MiniFAS-minifasnet_v2.onnx"))))
                 return "The face model files are missing from the deployment.";
             return null;
         }
@@ -55,7 +59,10 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         try
         {
             if (attendance && !config.GetValue("Face:LivenessValidated", false))
+            {
+                if (diagnostics) logger.LogInformation("Face verification stopped before comparison: liveness validation pending");
                 throw new AttendanceError("Automatic punches are pending liveness validation. Contact HR for manual attendance.");
+            }
             using var live = Encode(image, attendance);
             if (reference == null)
             {
@@ -77,15 +84,21 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
             var bytes = Protector(account).Unprotect(reference);
             try
             {
-                using var enrolled = bytes.Length == 516 && bytes.AsSpan().StartsWith("SFT1"u8)
+                var isTemplate = bytes.AsSpan().StartsWith("SFT1"u8);
+                if (isTemplate && bytes.Length != 516)
+                    throw new AttendanceError("The saved face template has an invalid length. Contact HR.");
+                using var enrolled = isTemplate
                     ? new Mat(1, 128, MatType.CV_32FC1)
                     : Encode(bytes);
-                if (bytes.AsSpan().StartsWith("SFT1"u8))
+                if (isTemplate)
                     System.Runtime.InteropServices.Marshal.Copy(bytes, 4, enrolled.Data, 512);
                 var similarity = live.Dot(enrolled) / (live.Norm() * enrolled.Norm());
                 if (!double.IsFinite(similarity))
                     throw new AttendanceError("Could not compare the face images. Retry in even lighting.");
-                if (similarity < 0.50) throw new FaceMismatchError();
+                var matched = similarity >= MatchThreshold;
+                if (diagnostics) logger.LogInformation("Face comparison cosine {Similarity:F4}, threshold {Threshold:F2}, matched {Matched}",
+                    similarity, MatchThreshold, matched);
+                if (!matched) throw new FaceMismatchError();
                 return Array.Empty<byte>();
             }
             finally { CryptographicOperations.ZeroMemory(bytes); }
@@ -144,6 +157,9 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         Cv2.CopyMakeBorder(scaled, padded, 0, 640 - scaled.Rows, 0, 640 - scaled.Cols, BorderTypes.Constant);
         using var faces = new Mat();
         detector.Detect(padded, faces);
+        if (diagnostics)
+            logger.LogInformation("Face detection count {Count}, single-face confidence {Confidence:F4}, input {Width}x{Height}",
+                faces.Rows, faces.Rows == 1 ? faces.At<float>(0, 14) : (float?)null, original.Width, original.Height);
         if (faces.Rows < 1) throw new AttendanceError("No face detected. Center your face in the preview with light in front of you.");
         if (faces.Rows > 1) throw new AttendanceError("Multiple faces detected. Only your face should be in the preview.");
         if (faces.At<float>(0, 2) < 65) throw new AttendanceError("Your face is too far from the camera. Move closer and retry.");
@@ -168,7 +184,10 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
                 var threshold = config.GetValue("Face:LivenessThreshold", 0.95);
                 if (!double.IsFinite(threshold) || threshold <= 0.5 || threshold >= 1)
                     throw new AttendanceError("Invalid server liveness threshold. Contact HR.");
-                if (!(liveness.Score(original, box) >= threshold))
+                var score = liveness.Score(original, box);
+                if (diagnostics) logger.LogInformation("Passive liveness score {Score:F4}, threshold {Threshold:F2}, passed {Passed}",
+                    score, threshold, score >= threshold);
+                if (!(score >= threshold))
                     throw new AttendanceError("Live capture could not be confirmed. Retry or contact HR for manual attendance.");
             }
             catch (Microsoft.ML.OnnxRuntime.OnnxRuntimeException ex)
@@ -191,6 +210,9 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         using var blob = CvDnn.BlobFromImage(aligned, 1, Crop, default, true, false);
         encoder.SetInput(blob);
         using var output = encoder.Forward();
+        if (output.Type() != MatType.CV_32FC1 || output.Rows != 1 || output.Cols != 128 ||
+            !double.IsFinite(output.Norm()) || output.Norm() <= 0)
+            throw new AttendanceError("The recognition model returned an invalid face template.");
         return output.Clone();
     }
 

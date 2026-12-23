@@ -9,6 +9,7 @@
     let generation = 0;
     const form = start.closest("form");
     const ticket = form.elements.captureTicket;
+    const remove = form.querySelector('input[name="RemoveFace"]');
     function stop() {
         generation++;
         video.srcObject?.getTracks().forEach(track => track.stop());
@@ -32,8 +33,18 @@
     };
     window.addEventListener("pagehide", reset);
     cancel.onclick = reset;
+    if (remove) remove.addEventListener("change", () => {
+        if (remove.checked) {
+            reset();
+            status.textContent = "Saving will remove this enrollment. Clear the removal checkbox to capture a replacement.";
+        }
+    });
     start.onclick = async () => {
         reset();
+        if (remove?.checked) {
+            status.textContent = "Clear the removal checkbox before capturing a replacement face.";
+            return;
+        }
         if (!form.querySelector('input[name="Consent"], input[name="consent"]')?.checked) {
             status.textContent = "Confirm enrollment consent before opening the camera.";
             return;
@@ -48,7 +59,7 @@
         cancel.hidden = false;
         cancel.textContent = "Cancel";
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}, audio:false});
+            const stream = await window.attendanceCamera.open();
             if (token !== generation) {
                 stream.getTracks().forEach(track => track.stop());
                 return;
@@ -79,8 +90,18 @@
                 data.append("target", subject);
                 data.append("ticket", ticket.value);
                 data.append("__RequestVerificationToken", form.elements.__RequestVerificationToken.value);
-                const response = await fetch(ticket.dataset.frameUrl, {method:"POST", body:data});
+                const response = await fetch(ticket.dataset.frameUrl, {
+                    method:"POST", body:data, headers:{Accept:"application/json"}, redirect:"manual"
+                });
                 if (token !== generation) return;
+                if (response.type === "opaqueredirect" || response.status === 401)
+                    throw new Error("Your session may have expired. Refresh the page and sign in again.");
+                if (response.status === 403) throw new Error("Your account cannot enroll this employee.");
+                if (!response.headers.get("content-type")?.includes("application/json")) {
+                    if (response.status === 400) throw new Error("The enrollment request expired or was invalid. Refresh the page and retry.");
+                    if (response.status === 413) throw new Error("This camera frame is too large. Try a lower camera resolution.");
+                    throw new Error("The camera verification service returned an unexpected response (HTTP " + response.status + "). Contact your administrator.");
+                }
                 const result = await response.json();
                 if (token !== generation) return;
                 if (!response.ok) throw new Error(result.message || "Camera verification unavailable. Try again.");
@@ -100,12 +121,8 @@
         }
     };
     function readFrame() {
-        if (!video.videoWidth || video.readyState < 2) throw new Error("Camera frame unavailable");
-        const scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
-        canvas.width = Math.round(video.videoWidth * scale);
-        canvas.height = Math.round(video.videoHeight * scale);
-        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-        return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+        window.attendanceCamera.draw(video, canvas, canvas.getContext("2d"));
+        return window.attendanceCamera.jpeg(canvas);
     }
     function capturePhoto(encoded) {
         stop();

@@ -33,7 +33,7 @@
         if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera unavailable. Open the site over HTTPS with a supported browser.");
         let stream;
         try {
-            stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "user"}, audio: false});
+            stream = await window.attendanceCamera.open();
             video.srcObject = stream;
             video.hidden = false;
             await video.play();
@@ -42,20 +42,17 @@
                 await new Promise(resolve => setTimeout(resolve, 1000));
             }
             if (!video.videoWidth || video.readyState < 2) throw new Error();
-            const scale = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight));
             const canvas = document.createElement("canvas");
-            canvas.width = Math.round(video.videoWidth * scale);
-            canvas.height = Math.round(video.videoHeight * scale);
             const context = canvas.getContext("2d", {willReadFrequently: true});
             let bestScore = 0, bestPhoto;
             message.textContent = "Hold still while the camera selects a clear frame…";
             for (let frame = 0; frame < 5; frame++) {
                 if (frame) await new Promise(resolve => setTimeout(resolve, 150));
-                context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                window.attendanceCamera.draw(video, canvas, context);
                 const score = frameQuality(context, canvas.width, canvas.height);
                 if (score > bestScore) {
                     bestScore = score;
-                    bestPhoto = canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+                    bestPhoto = window.attendanceCamera.jpeg(canvas);
                 }
             }
             if (bestPhoto) return bestPhoto;
