@@ -333,50 +333,66 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
 .my-attendance-summary .my-attendance-status { color:var(--muted); background:var(--surface-strong); border-color:var(--line); }
 .my-attendance-summary .my-attendance-status strong { color:var(--blue); }
 .my-attendance-punch { border-radius:var(--card-radius)!important; }
-.my-attendance-punch .my-attendance-heading { display:flex; justify-content:space-between; align-items:center; gap:9px 20px; padding:14px 16px; background:white; }
-.my-attendance-heading h2 { font-size:16px; margin-bottom:3px; }
+.my-attendance-punch .my-attendance-heading { display:flex; justify-content:space-between; align-items:center; gap:9px 20px; padding:18px 20px; background:white; }
+.my-attendance-heading h2 { font-size:19px; margin-bottom:3px; }
 .my-attendance-heading span { color:var(--muted); font-size:12px; line-height:1.4; }
 .my-attendance-office { display:flex; align-items:flex-start; gap:7px; max-width:55%; }
 .my-attendance-office svg { color:var(--blue); width:16px; height:16px; }
 .my-attendance-punch > p { padding:14px 16px; line-height:1.5; }
-.my-attendance-punch #gps { grid-template-columns:minmax(0,1fr); width:100%; max-width:960px; gap:12px; padding:14px 16px 16px; }
-.my-attendance-punch .camera-controls { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-rows:auto auto; align-items:start; gap:10px 14px; }
-.my-attendance-punch .attendance-camera-stage { grid-row:1/3; align-self:stretch; }
-.my-attendance-punch #camera-viewport { border-radius:var(--card-radius)!important; }
-.my-attendance-punch .camera-instructions { height:auto; min-height:0; overflow:visible; padding:10px 0; border:0; background:transparent; }
-.my-attendance-punch #camera-step { font-size:16px; color:var(--ink); }
-.my-attendance-punch #camera-status { color:var(--muted); font-size:12px; }
-.my-attendance-punch .camera-actions { display:flex; flex-wrap:wrap; gap:8px; }
-.my-attendance-punch #gps #punch-button { width:auto; flex:1; min-height:48px; border-radius:var(--action-radius)!important; font-size:16px; background:var(--green-action); }
+.my-attendance-punch #gps {
+    --radius:5px;
+    --card-radius:var(--radius);
+    --action-radius:var(--radius);
+    --preview-height:clamp(350px,56vh,460px);
+    grid-template-columns:minmax(0,1fr);
+    width:calc(100% - 32px);
+    max-width:900px;
+    margin-block:16px;
+    gap:16px;
+    padding:24px;
+    background:#181a1e;
+    border:1px solid #30343b;
+    color:#f1f3f5;
+}
+.my-attendance-punch .camera-controls { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); align-items:center; gap:28px; }
+.my-attendance-punch .attendance-camera-stage { align-self:start; }
+.my-attendance-punch .attendance-capture-details { display:grid; align-content:center; gap:20px; min-width:0; }
+.my-attendance-punch #camera-viewport { aspect-ratio:auto; height:var(--preview-height); max-height:none; background:#090b0e; border-width:2px; }
+.my-attendance-punch .attendance-camera-stage[data-complete="true"] .punch-success { min-height:var(--preview-height); }
+.my-attendance-punch .camera-instructions { height:auto; min-height:0; overflow:visible; padding:0; border:0; background:transparent; gap:8px; }
+.my-attendance-punch #camera-step { font-size:23px; line-height:1.3; color:#f5f6f8; }
+.my-attendance-punch #camera-status { color:#c0c5ce; font-size:14px; line-height:1.6; }
+.my-attendance-punch .camera-actions { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:8px; }
+.my-attendance-punch #gps #punch-button { width:auto; flex:0 0 auto; min-width:128px; min-height:38px; padding:8px 18px; border-radius:var(--action-radius)!important; font-size:14px; background:var(--green-action); }
 .my-attendance-punch #gps #punch-button:hover:enabled { background:var(--green-ink); }
-.my-attendance-punch #gps #cancel-camera { position:static; width:auto; min-height:44px; }
-.my-attendance-punch #camera-viewport:is([data-state="idle"],[data-state="failed"]) { aspect-ratio:auto; height:100%; min-height:104px; background:var(--surface); border:1px solid #d6e2f1; }
-.my-attendance-punch .camera-viewport:is([data-state="idle"],[data-state="failed"]) .camera-frame-status { top:auto; bottom:8px; left:50%; transform:translateX(-50%); color:#3e5778; background:transparent; white-space:nowrap; text-align:center; font-size:11px; }
-.my-attendance-punch .camera-viewport[data-state="failed"] { background:#fff1f2!important; border-color:#fca5a5!important; }
-.my-attendance-punch .camera-viewport[data-state="failed"] .camera-frame-status { color:#991b1b; width:100%; white-space:normal; }
+.my-attendance-punch #gps #cancel-camera { position:static; width:auto; min-height:38px; padding-inline:16px; color:#f1f3f5; background:#292d33; border-color:#444952; }
+.my-attendance-punch #camera-viewport[data-state="idle"] { border-color:#343941; }
+.my-attendance-punch .camera-viewport:is([data-state="idle"],[data-state="failed"]) .camera-frame-status { top:auto; bottom:18px; left:50%; transform:translateX(-50%); color:#b2bac6; background:#22262c; text-align:center; font-size:12px; max-width:calc(100% - 24px); }
+.my-attendance-punch .camera-viewport[data-state="failed"] .camera-frame-status { color:#fecaca; background:#352023; }
 .my-attendance-camera-icon { display:none; }
-.my-attendance-punch .attendance-camera-stage:has(#camera-viewport:is([data-state="idle"],[data-state="failed"])):not([data-complete="true"]) .my-attendance-camera-icon { display:block; position:absolute; left:50%; top:calc(50% - 9px); transform:translate(-50%,-50%); width:30px; height:30px; color:#6280aa; pointer-events:none; }
-.my-attendance-punch #punch-checks { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
-.my-attendance-punch #punch-checks li { min-height:46px; padding:6px 3px; gap:3px; border-radius:var(--radius)!important; font-size:11px; }
-.my-attendance-punch #punch-checks strong { font-size:11px; }
+.my-attendance-punch .attendance-camera-stage:has(#camera-viewport:is([data-state="idle"],[data-state="failed"])):not([data-complete="true"]) .my-attendance-camera-icon { display:block; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:72px; height:72px; padding:16px; border:1px solid #353b45; border-radius:var(--radius); background:#171a20; color:#929caa; pointer-events:none; }
+.my-attendance-punch #punch-checks { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding-top:16px; border-top:1px solid #353b45; }
+.my-attendance-punch #punch-checks li { min-height:72px; padding:12px; gap:5px; text-align:left; border-radius:var(--radius)!important; font-size:12px; border-color:#3a4049; background:#24282e; color:#bcc3ce; }
+.my-attendance-punch #punch-checks strong { font-size:12px; color:#f1f3f5; }
+.my-attendance-punch #punch-checks li[data-state="passed"] { background:#1e3023; border-color:#426b48; color:#b6d9b7; }
+.my-attendance-punch #punch-checks li[data-state="passed"] strong { color:#a6e0a6; }
+.my-attendance-punch #punch-checks li[data-state="failed"] { background:#372225; border-color:#86454b; color:#f1b5b9; }
+.my-attendance-punch #punch-checks li[data-state="failed"] strong { color:#fecaca; }
+.my-attendance-punch #punch-checks li[data-state="skipped"] strong { color:#a8b0bc; }
 @media(max-width:650px) {
     .my-attendance-summary article { padding:10px 8px; font-size:11px; }
     .my-attendance-summary strong { font-size:16px; }
-    .my-attendance-punch .my-attendance-heading { padding:11px 12px; }
+    .my-attendance-punch .my-attendance-heading { padding:14px 12px; }
     .my-attendance-office { max-width:100%; flex-basis:100%; }
-    .my-attendance-punch #gps { padding:10px 12px 12px; gap:12px; }
-    .my-attendance-punch .camera-controls { grid-template-columns:100px minmax(0,1fr); gap:8px 12px; }
-    .my-attendance-punch .camera-instructions { padding:2px 0; }
-    .my-attendance-punch .camera-actions { grid-column:1/-1; }
-    .my-attendance-punch .attendance-camera-stage { grid-row:1; }
-    .my-attendance-punch .camera-controls:has(#camera-viewport:not([data-state="idle"]):not([data-state="failed"])),
-    .my-attendance-punch .camera-controls:has(.attendance-camera-stage[data-complete="true"]) { grid-template-columns:minmax(0,1fr); }
-    .my-attendance-punch #gps #camera-viewport:not([data-state="idle"]):not([data-state="failed"]) { aspect-ratio:4/3; max-height:48vh; }
-    .my-attendance-punch #punch-checks li { font-size:10px; }
+    .my-attendance-punch #gps { --preview-height:clamp(290px,48vh,400px); width:calc(100% - 20px); margin-block:10px; padding:12px; gap:12px; }
+    .my-attendance-punch .camera-controls { grid-template-columns:minmax(0,1fr); gap:18px; }
+    .my-attendance-punch .attendance-capture-details { gap:14px; }
+    .my-attendance-punch #camera-step { font-size:19px; }
+    .my-attendance-punch #gps #punch-button,.my-attendance-punch #gps #cancel-camera { min-height:44px; }
 }
 @media(max-width:350px) {
     .my-attendance-summary strong { font-size:14px; }
-    .my-attendance-punch #punch-checks { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .my-attendance-punch #punch-checks li { padding:9px; }
 }
 @media(max-width:1000px) { .manual-attendance-layout { grid-template-columns:1fr; } }
 @media(max-width:480px) {

@@ -42,21 +42,23 @@
                         <span class="punch-success-note">Face verified · Attendance recorded</span>
                     </div>
                 </div>
-                <div class="camera-instructions" role="status" aria-live="polite">
-                    <strong id="camera-step">@(canPunch ? $"Ready for {(nextIn ? "clock-in" : "clock-out")}" : "Shift completed")</strong>
-                    <span id="camera-status">@(!canPunch ? "Your shift attendance is complete." : faceOnlyTest ? "Local face-only test. Look at the camera to record attendance." : $"Look at the camera and allow location access within {Model.Office.RadiusMeters} metres of this office.")</span>
-                </div>
-                <div class="camera-actions">
-                    <button id="punch-button" class="primary" type="submit" disabled="@(!canPunch)">@(nextIn ? "Clock in" : "Clock out")</button>
-                    <button id="cancel-camera" type="button" hidden>Cancel</button>
+                <div class="attendance-capture-details">
+                    <div class="camera-instructions" role="status" aria-live="polite">
+                        <strong id="camera-step">@(canPunch ? $"Ready for {(nextIn ? "clock-in" : "clock-out")}" : "Shift completed")</strong>
+                        <span id="camera-status">@(!canPunch ? "Your shift attendance is complete." : faceOnlyTest ? "Local face-only test. Look at the camera to record attendance." : $"Look at the camera and allow location access within {Model.Office.RadiusMeters} metres of this office.")</span>
+                    </div>
+                    <div class="camera-actions">
+                        <button id="punch-button" class="primary" type="submit" disabled="@(!canPunch)">@(nextIn ? "Clock in" : "Clock out")</button>
+                        <button id="cancel-camera" type="button" hidden>Cancel</button>
+                    </div>
+                    <ul aria-label="Attendance verification checks" aria-live="polite" id="punch-checks">
+                        <li data-check="face" data-state="pending"><span>Face match</span><strong>Pending</strong></li>
+                        <li data-check="liveness" data-state="pending"><span>Live check</span><strong>Pending</strong></li>
+                        <li data-check="location" data-state="@(faceOnlyTest ? "skipped" : "pending")"><span>Office location</span><strong>@(faceOnlyTest ? "Skipped (test)" : "Pending")</strong></li>
+                        <li data-check="time" data-state="pending"><span>Punch order</span><strong>Pending</strong></li>
+                    </ul>
                 </div>
             </div>
-            <ul aria-label="Attendance verification checks" aria-live="polite" id="punch-checks">
-                <li data-check="face" data-state="pending"><span>Face match</span><strong>Pending</strong></li>
-                <li data-check="liveness" data-state="pending"><span>Live check</span><strong>Pending</strong></li>
-                <li data-check="location" data-state="@(faceOnlyTest ? "skipped" : "pending")"><span>Office location</span><strong>@(faceOnlyTest ? "Skipped (test)" : "Pending")</strong></li>
-                <li data-check="time" data-state="pending"><span>Punch order</span><strong>Pending</strong></li>
-            </ul>
         </form>
         <script src="~/js/camera-frame.js" asp-append-version="true" defer></script>
         <script src="~/js/attendance.js" asp-append-version="true" defer></script>

@@ -82,25 +82,27 @@ dialog::backdrop,.shade{background:#0c262a77}
 dialog h2,dialog p,dialog .avatar{margin-bottom:18px}
 dialog p{color:var(--muted);margin-top:8px}
 @media(min-width:901px){
-    body:not(.expanded){--rail:86px}
+    body:not(.expanded){--rail:64px}
     header summary{min-width:165px}
     summary > svg{margin-left:auto}
-    body:not(.expanded) nav summary{padding:10px 6px;gap:3px;font-size:11px}
+    body:not(.expanded) #rail nav summary{padding:8px 5px;gap:3px;font-size:10px;line-height:1.3}
+    body:not(.expanded) #rail nav summary::after{width:5px;height:5px;flex:none}
     body:not(.expanded) .identity{display:none}
     body:not(.expanded) aside :is(button,a){
         flex-direction:column;
         justify-content:center;
-        min-height:52px;
+        min-height:46px;
         margin:0;
-        padding:7px 3px;
-        gap:4px;
+        padding:6px 3px;
+        gap:3px;
         text-align:center;
-        font-size:11px;
+        font-size:10px;
         line-height:1.2;
     }
-    body:not(.expanded) aside a:first-of-type{min-height:52px}
-    body:not(.expanded) aside svg{width:19px;height:19px;stroke-width:2}
-    body:not(.expanded) .bottom{margin-top:0;border:0}
+    body:not(.expanded) aside svg{width:18px;height:18px;stroke-width:1.9}
+    body:not(.expanded) aside .selected{box-shadow:inset 3px 0 #b7c2ff}
+    body:not(.expanded) aside :is(a,button,summary):focus-visible{outline-offset:-3px}
+    body:not(.expanded) .bottom{margin-top:auto;border-top:1px solid #424b8b}
     .expanded .short-label{display:none}
     body:not(.expanded) .full-label{display:none}
 }
@@ -243,7 +245,7 @@ summary span:nth-child(2){max-width:18vw;white-space:nowrap;overflow:hidden;text
 .validation-summary-errors,.remove-photo{color:#a5261e}
 .validation-summary-valid{display:none}
 .validation-summary-errors ul{margin:0;padding-left:16px}
-#preview .avatar,#preview canvas{width:116px;height:116px;border-radius:var(--radius);background:#ebf2ff}
+#preview .avatar,#preview canvas{width:116px;height:116px;border-radius:50%;background:#ebf2ff}
 .staff .heading { justify-content: space-between; }
 .staff a:not(.primary) { color: var(--blue); font-weight: 600; }
 .staff a:not(.primary):hover { text-decoration: underline; }
