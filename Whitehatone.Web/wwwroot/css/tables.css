@@ -154,10 +154,12 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
 .attendance-history [data-category="pending"] { --day-bg:var(--pending); --day-border:#e8b66a; --day-color:#4d350e; }
 .attendance-history .attendance-day {
     background:var(--day-bg);
-    border-color:var(--day-border);
+    border-width:0 1px 1px 0;
+    border-color:#ffffff9e;
     color:var(--day-color);
-    border-radius:8px;
+    border-radius:0;
 }
+.attendance-history .attendance-day[data-category="untracked"] { border-color:var(--line); }
 .attendance-total { display:grid; gap:4px; padding:13px 14px; }
 .attendance-total strong { font-size:26px; line-height:1.15; font-variant-numeric:tabular-nums; }
 .attendance-total-marker { display:flex; align-items:center; gap:5px; font-size:11px; font-weight:600; min-height:18px; }
@@ -179,7 +181,10 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
 .attendance-history [data-category="incomplete"] .attendance-status-dot,
 .attendance-history [data-category="pending"] .attendance-status-dot { background:var(--pending); }
 .attendance-history [data-category="untracked"] .attendance-status-dot { background:#a3afbf; }
-.attendance-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; }
+.attendance-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:0; border:1px solid var(--line); }
+.attendance-days > * { border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
+.attendance-days > :nth-child(7n) { border-right-width:0; }
+.attendance-days > :nth-last-child(-n+7) { border-bottom-width:0; }
 .attendance-weekday { padding:5px 0; text-align:center; color:var(--muted); font-weight:600; font-size:12px; }
 .attendance-empty { min-height:66px; }
 .attendance-day { display:grid; grid-template-columns:1fr auto; gap:5px; align-content:center; align-items:center; padding:9px; min-height:66px; min-width:0; text-align:left; position:relative; }
@@ -207,7 +212,6 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
 .attendance-punch-details[open] > summary::after { content:"−"; }
 .attendance-punch-details .scroll { margin:0!important; }
 @media(max-width:1050px) {
-    .attendance-days { gap:4px; }
     .attendance-weekday { font-size:10px; }
     .attendance-empty,.attendance-day { min-height:70px; }
     .attendance-day { grid-template-columns:1fr; justify-items:center; align-content:center; padding:4px 1px; gap:3px; }
@@ -224,8 +228,6 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
     .attendance-total-marker { font-size:10px; }
     .attendance-total-marker { justify-content:center; }
     .attendance-history-body { padding:12px 10px; }
-    .attendance-days { gap:3px; }
-    .attendance-day { border-radius:8px; }
     .attendance-selected-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .attendance-selected-grid > div:last-child { grid-column:1/-1; }
 }
