@@ -4,6 +4,9 @@
     Layout = null;
     var account = await AccountDisplay.Load(Accounts, User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     var role = User.IsInRole("SuperAdmin") ? "Super Admin" : User.FindFirstValue(ClaimTypes.Role) ?? "Member";
+    var managesAttendance = User.IsInRole("SuperAdmin") || User.IsInRole("HR");
+    var attendancePath = Context.Request.Path.Value?.TrimEnd('/') ?? "";
+    var ownAttendance = new[] { "/attendance", "/attendance/punch", "/attendance/history", "/attendance/my-shift", "/attendance/register-face" }.Contains(attendancePath, StringComparer.OrdinalIgnoreCase);
 
 }
 <!doctype html>
@@ -15,9 +18,11 @@
 <link rel="stylesheet" href="~/css/radius.css" asp-append-version="true">
 <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true">
 <link rel="stylesheet" href="~/css/tables.css" asp-append-version="true">
-@if (User.IsInRole("SuperAdmin") || User.IsInRole("HR"))
+@if (managesAttendance)
 {
     <link rel="stylesheet" href="~/css/admin-attendance.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/admin-timecard.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/admin-reports.css" asp-append-version="true">
 }
 <script src="~/js/tables.js" asp-append-version="true" defer></script>
 <script src="~/js/dashboard.js" asp-append-version="true" defer></script>
@@ -56,22 +61,28 @@
                 <a href="/dashboard/activity"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#activity-history"/></svg>Activity log</a>
             </details>
         }
-        <details open="@(Context.Request.Path.StartsWithSegments("/attendance"))">
-            <summary>Operations</summary>
+        @if (managesAttendance)
+        {
+            <details open="@(attendancePath is "/attendance/reports" or "/attendance/calendar" or "/attendance/timecard" or "/attendance/manual")">
+                <summary>Attendance management</summary>
+                <a href="/attendance/reports"><svg viewBox="0 0 24 24"><use href="#report"/></svg>Daily reports</a>
+                <a href="/attendance/calendar"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg>Employee calendar</a>
+                <a href="/attendance/manual"><svg viewBox="0 0 24 24"><use href="#clock"/></svg>Manual attendance</a>
+            </details>
+            <details open="@(attendancePath.StartsWith("/attendance/employees", StringComparison.OrdinalIgnoreCase) || attendancePath.StartsWith("/attendance/roles", StringComparison.OrdinalIgnoreCase) || attendancePath is "/attendance/manage" or "/attendance/shifts")">
+                <summary>Staff &amp; settings</summary>
+                <a href="/attendance/employees"><svg viewBox="0 0 24 24"><use href="#team"/></svg>Employees</a>
+                <a href="/attendance/roles"><svg viewBox="0 0 24 24"><use href="#shield"/></svg>Job roles</a>
+                <a href="/attendance/manage"><svg viewBox="0 0 24 24"><use href="#grid"/></svg>Offices</a>
+                <a href="/attendance/shifts"><svg viewBox="0 0 24 24"><use href="#clock"/></svg>Shifts &amp; policies</a>
+            </details>
+        }
+        <details open="@ownAttendance">
+            <summary>My attendance</summary>
             <a href="/attendance"><svg viewBox="0 0 24 24"><use href="#grid"/></svg>Employee dashboard</a>
             <a href="/attendance/punch"><svg viewBox="0 0 24 24"><use href="#camera"/></svg>Record attendance</a>
             <a href="/attendance/history"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg>Attendance history</a>
             <a href="/attendance/my-shift"><svg viewBox="0 0 24 24"><use href="#clock"/></svg>My shift</a>
-            @if (User.IsInRole("SuperAdmin") || User.IsInRole("HR"))
-            {
-                <a href="/attendance/employees"><svg viewBox="0 0 24 24"><use href="#team"/></svg><span class="short-label">Employees</span><span class="full-label">Employees</span></a>
-                <a href="/attendance/roles"><svg viewBox="0 0 24 24"><use href="#shield"/></svg>Job roles</a>
-                <a href="/attendance/manage"><svg viewBox="0 0 24 24"><use href="#grid"/></svg>Offices</a>
-                <a href="/attendance/shifts"><svg viewBox="0 0 24 24"><use href="#clock"/></svg><span class="short-label">Shifts</span><span class="full-label">Shifts &amp; policies</span></a>
-                <a href="/attendance/reports"><svg viewBox="0 0 24 24"><use href="#report"/></svg><span class="short-label">Reports</span><span class="full-label">Attendance reports</span></a>
-                <a href="/attendance/calendar"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg>Employee calendar</a>
-                <a href="/attendance/manual"><svg viewBox="0 0 24 24"><use href="#clock"/></svg><span class="short-label">Manual</span><span class="full-label">Manual attendance</span></a>
-            }
         </details>
         <details open="@(Context.Request.Path.StartsWithSegments("/account"))">
             <summary>Account</summary>

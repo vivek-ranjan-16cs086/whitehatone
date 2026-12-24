@@ -1,11 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
 
 const origin = process.env.EXPO_PUBLIC_API_ORIGIN?.replace(/\/$/, '');
+
+function Button({ title, disabled, onPress, tone = 'primary' }) {
+  return <Pressable
+    accessibilityRole="button"
+    accessibilityState={{ disabled: !!disabled }}
+    disabled={disabled}
+    onPress={onPress}
+    style={({ pressed }) => [styles.button, tone === 'punch' && styles.punchButton,
+      tone === 'secondary' && styles.secondaryButton, (pressed || disabled) && styles.dimmed]}>
+    <Text style={[styles.buttonText, tone === 'secondary' && styles.secondaryText]}>{title}</Text>
+  </Pressable>;
+}
 
 export default function App() {
   const [email, setEmail] = useState('');
@@ -155,14 +167,14 @@ export default function App() {
     <Text style={styles.heading}>WhitehatOne attendance</Text>
     {token ? <>
       {registered ? <>
-      <Button disabled={busy || retrySeconds > 0} title="Check in" onPress={() => run(() => punch(true))} />
-      <Button disabled={busy || retrySeconds > 0} title="Check out" onPress={() => run(() => punch(false))} />
+      <Button tone="punch" disabled={busy || retrySeconds > 0} title="Clock in" onPress={() => run(() => punch(true))} />
+      <Button tone="secondary" disabled={busy || retrySeconds > 0} title="Clock out" onPress={() => run(() => punch(false))} />
       {retrySeconds > 0 && <Text accessibilityLiveRegion="polite">Try again in {Math.floor(retrySeconds / 60)}:{String(retrySeconds % 60).padStart(2, '0')}</Text>}
       </> : <>
         <Text>Register your face for attendance. Step {step + 1} of 5. {poses[step]}.</Text>
         <Button disabled={busy} title={step === 0 ? 'I consent to face enrollment. Open camera' : 'Capture pose'} onPress={() => run(enroll)} />
       </>}
-      <Button disabled={busy} title="Sign out" onPress={() => { setToken(''); pending.current = null; setMessage(''); startCooldown(0); }} />
+      <Button tone="secondary" disabled={busy} title="Sign out" onPress={() => { setToken(''); pending.current = null; setMessage(''); startCooldown(0); }} />
     </> : <>
       <TextInput style={styles.input} accessibilityLabel="Employee email" placeholder="Employee email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
       <TextInput style={styles.input} accessibilityLabel="Password" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
@@ -173,8 +185,14 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#fff' },
-  form: { padding: 24, gap: 18 },
-  heading: { fontSize: 26, fontWeight: '700' },
-  input: { borderRadius: 6, borderWidth: 1, padding: 12 }
+  page: { flex: 1, backgroundColor: '#f2f3fc' },
+  form: { margin: 16, padding: 20, gap: 16, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#e3e5ef', elevation: 2 },
+  heading: { fontSize: 24, fontWeight: '700', color: '#20212b' },
+  input: { borderRadius: 8, borderWidth: 1, borderColor: '#e3e5ef', color: '#20212b', padding: 12, minHeight: 48 },
+  button: { backgroundColor: '#28369d', borderRadius: 8, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 12 },
+  punchButton: { backgroundColor: '#4a873e', borderRadius: 16 },
+  secondaryButton: { backgroundColor: '#f2f3fc', borderWidth: 1, borderColor: '#e3e5ef' },
+  buttonText: { color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  secondaryText: { color: '#28369d' },
+  dimmed: { opacity: 0.55 }
 });

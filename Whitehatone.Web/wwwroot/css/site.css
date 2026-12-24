@@ -2,6 +2,25 @@ html {
   font-size: 14px;
 }
 
+body {
+  --bs-body-font-family: var(--ui-font);
+  --bs-body-color: var(--ink);
+  --bs-body-bg: var(--surface);
+  --bs-border-color: var(--line);
+  --bs-link-color: var(--blue);
+  --bs-link-hover-color: var(--blue-hover);
+  font-family: var(--ui-font);
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--blue);
+  --bs-btn-border-color: var(--blue);
+  --bs-btn-hover-bg: var(--blue-hover);
+  --bs-btn-hover-border-color: var(--blue-hover);
+}
+
 @media (min-width: 768px) {
   html {
     font-size: 16px;

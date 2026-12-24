@@ -1,0 +1,216 @@
+.admin-timecard-wrap {
+    --timecard-border:var(--line);
+    --timecard-radius:var(--card-radius);
+    max-width:650px;
+    margin:0 auto;
+}
+.admin-timecard-top {
+    display:grid;
+    grid-template-columns:38px minmax(0,1fr) 38px;
+    align-items:center;
+    min-height:44px;
+    gap:10px;
+}
+.admin-timecard-top h1 {
+    font-size:21px;
+    line-height:1.25;
+    text-align:center;
+    font-weight:700;
+}
+.admin-timecard-back,.admin-timecard-date :is(a,span) {
+    display:grid;
+    place-items:center;
+    width:36px;
+    height:36px;
+    border:1px solid var(--timecard-border);
+    border-radius:var(--timecard-radius);
+    background:white;
+    color:var(--blue);
+    font-size:23px;
+    line-height:1;
+    flex:none;
+}
+.admin-timecard-back:hover,.admin-timecard-date a:hover { background:#edf3fc; }
+.admin-timecard-date {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin:7px 0 16px;
+}
+.admin-timecard-date time { font-size:15px; font-weight:600; text-align:center; }
+.admin-timecard-date span { color:#a6b1be; background:transparent; }
+.admin-timecard,.admin-timecard-log {
+    padding:0;
+    background:#fff;
+    border:1px solid var(--timecard-border);
+    border-radius:var(--timecard-radius)!important;
+    overflow:hidden;
+    box-shadow:0 1px 3px rgba(26,43,68,.07);
+}
+.admin-timecard-person {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:17px 18px;
+    min-height:86px;
+    background:var(--surface);
+}
+.admin-timecard-avatar {
+    display:grid;
+    place-items:center;
+    overflow:hidden;
+    width:52px;
+    height:52px;
+    flex:none;
+    border-radius:50%;
+    background:#e5edf9;
+    color:var(--blue);
+}
+.admin-timecard-avatar img { width:100%; height:100%; object-fit:cover; }
+.admin-timecard-avatar svg { width:26px; height:26px; }
+.admin-timecard-identity { flex:1; min-width:0; }
+.admin-timecard-identity h2 { font-size:17px; font-weight:700; line-height:1.3; overflow-wrap:anywhere; }
+.admin-timecard-identity p { margin-top:3px; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+.admin-timecard-status {
+    display:inline-flex;
+    gap:6px;
+    align-items:center;
+    padding:5px 8px;
+    border-radius:6px;
+    background:var(--neutral);
+    color:#596877;
+    font-size:12px;
+    font-weight:700;
+    white-space:nowrap;
+}
+.admin-timecard-status::before {
+    content:"";
+    width:7px;
+    height:7px;
+    background:currentColor;
+    border-radius:50%;
+    flex:none;
+}
+.admin-timecard-status[data-state="in"] { background:#e6f1df; color:var(--green-ink); }
+.admin-timecard-rows { margin:0; }
+.admin-timecard-rows > div {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);
+    align-items:center;
+    gap:14px;
+    min-height:49px;
+    padding:12px 18px;
+    border-top:1px solid var(--timecard-border);
+    font-size:14px;
+    line-height:1.45;
+}
+.admin-timecard-rows dt { color:var(--ink); overflow-wrap:anywhere; }
+.admin-timecard-rows dd {
+    margin:0;
+    text-align:right;
+    color:var(--ink);
+    font-weight:700;
+    overflow-wrap:anywhere;
+    font-variant-numeric:tabular-nums;
+}
+.admin-timecard-category { color:#53677b; }
+.admin-timecard-category[data-category="present"] { color:var(--green-ink); }
+.admin-timecard-category[data-category="absent"] { color:#a64550; }
+.admin-timecard-category:is([data-category="pending"],[data-category="half"],[data-category="incomplete"]) { color:#986014; }
+.admin-timecard-more { position:relative; padding-bottom:46px; }
+.admin-timecard-more > summary {
+    position:absolute;
+    right:0;
+    bottom:0;
+    left:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    height:46px;
+    background:#fff;
+    border-top:1px solid var(--timecard-border);
+    color:var(--blue);
+    font-size:13px;
+    font-weight:600;
+    list-style:none;
+}
+.admin-timecard-more > summary:hover { background:#f4f7fc; }
+.admin-timecard-more > summary::before {
+    content:"";
+    width:7px;
+    height:7px;
+    border-right:2px solid currentColor;
+    border-bottom:2px solid currentColor;
+    transform:rotate(45deg) translateY(-2px);
+}
+.admin-timecard-more[open] > summary::before { transform:rotate(225deg) translateY(-1px); }
+.admin-timecard-more > summary .admin-timecard-show { display:block; }
+.admin-timecard-more > summary .admin-timecard-hide,.admin-timecard-more[open] > summary .admin-timecard-show { display:none; }
+.admin-timecard-more[open] > summary .admin-timecard-hide { display:block; }
+.admin-timecard-log { margin-top:20px; }
+.admin-timecard-log-header {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:15px 18px;
+    border-bottom:1px solid var(--timecard-border);
+}
+.admin-timecard-log-header h2 { font-size:16px; font-weight:700; }
+.admin-timecard-log-header > span { color:var(--muted); font-size:12px; }
+.admin-timecard-log ol { list-style:none; margin:0; padding:0 18px; }
+.admin-timecard-log li {
+    display:grid;
+    grid-template-columns:48px minmax(0,1fr);
+    align-items:start;
+    gap:12px;
+    padding:14px 0;
+    border-bottom:1px solid var(--timecard-border);
+}
+.admin-timecard-log li:last-child { border-bottom:0; }
+.admin-timecard-action {
+    display:inline-flex;
+    align-items:center;
+    justify-content:flex-start;
+    gap:6px;
+    color:#667482;
+    font-size:13px;
+    font-weight:700;
+    line-height:1.5;
+}
+.admin-timecard-action::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; flex:none; }
+.admin-timecard-action[data-action="in"] { color:var(--green-ink); }
+.admin-timecard-log li > div { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+.admin-timecard-log li > div > strong { font-size:14px; font-variant-numeric:tabular-nums; }
+.admin-timecard-log small { color:var(--muted); font-size:12px; }
+.admin-timecard-reason { display:grid; gap:4px; margin-top:5px; padding:10px 12px; background:#f5f8fc; border-left:2px solid #b7ccea; border-radius:4px; font-size:12px; }
+.admin-timecard-reason strong { color:var(--blue); }
+.admin-timecard-empty { padding:16px 18px; color:var(--muted); }
+.admin-timecard-manual-link {
+    padding:13px 18px;
+    border-top:1px solid var(--timecard-border);
+    color:var(--blue);
+    font-size:13px;
+    font-weight:700;
+    justify-content:space-between;
+}
+.admin-timecard-manual-link:hover { background:#f5f8fc; }
+@media(max-width:650px) {
+    .admin-timecard-wrap { width:100%; }
+    .admin-timecard-top { grid-template-columns:34px minmax(0,1fr) 34px; gap:7px; }
+    .admin-timecard-top h1 { font-size:18px; }
+    .admin-timecard-back,.admin-timecard-date :is(a,span) { width:34px; height:34px; }
+    .admin-timecard-date { margin-bottom:14px; }
+    .admin-timecard-date time { font-size:14px; }
+    .admin-timecard-person { padding:14px 12px; gap:9px; min-height:78px; }
+    .admin-timecard-avatar { width:44px; height:44px; }
+    .admin-timecard-identity h2 { font-size:15px; }
+    .admin-timecard-identity p { font-size:11px; }
+    .admin-timecard-status { font-size:11px; padding:5px 6px; gap:4px; }
+    .admin-timecard-rows > div { padding:11px 13px; gap:9px; min-height:45px; font-size:13px; }
+    .admin-timecard-log-header { padding:14px 13px; }
+    .admin-timecard-log ol { padding:0 13px; }
+    .admin-timecard-log li { gap:10px; padding:13px 0; }
+    .admin-timecard-empty,.admin-timecard-manual-link { padding-inline:13px; }
+}

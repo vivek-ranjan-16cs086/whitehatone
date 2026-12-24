@@ -75,7 +75,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
     }
 
     [HttpGet("reports"), Authorize(Roles = Admin)]
-    public async Task<IActionResult> Reports(DateOnly? from, DateOnly? to, int? employeeId)
+    public async Task<IActionResult> Reports(DateOnly? from, DateOnly? to, int? employeeId, string? layout = null)
     {
         var staff = (await service.Directory()).Employees;
         ViewBag.Staff = staff;
@@ -83,6 +83,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         ViewBag.To = (to ?? service.Today).ToString("yyyy-MM-dd");
         ViewBag.Selected = employeeId;
         ViewBag.AdminTimecards = true;
+        ViewBag.ReportCards = (from ?? service.Today) == (to ?? service.Today) && layout != "table";
         try
         {
             if (!ModelState.IsValid) throw new AttendanceError("Check dates and employee.");

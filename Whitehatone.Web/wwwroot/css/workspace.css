@@ -1,17 +1,17 @@
 *{box-sizing:border-box}
-body{margin:0;background:#f5f6f9;color:#182335;font:14px/1.45 var(--ui-font)}
+body{margin:0;background:var(--surface);color:var(--ink);font:14px/1.45 var(--ui-font)}
 header,.brand,main,section{display:flex;align-items:center}
-header{background:white;border-bottom:1px solid #dfe5ef;height:60px;padding:0 6%;justify-content:space-between}
-.brand{color:#2756a8;gap:11px;font-size:19px;font-weight:700}
+header{background:white;border-bottom:1px solid var(--line);height:60px;padding:0 6%;justify-content:space-between}
+.brand{color:var(--blue);gap:11px;font-size:19px;font-weight:700}
 main{justify-content:center;min-height:calc(100svh - 60px);padding:28px 5% 9vh}
-section{width:min(920px,100%);border:1px solid #dfe5ef;background:white;overflow:hidden;box-shadow:0 22px 70px #133e3910}
+section{width:min(920px,100%);border:1px solid var(--line);background:white;overflow:hidden;border-radius:var(--card-radius);box-shadow:var(--card-shadow)}
 h1{margin:0;font-size:21px;line-height:1.4;font-weight:400}
 p{color:#50617b;margin:10px 0 30px}
 label{display:block;font-weight:700;margin:20px 0 7px;font-size:14px}
-input,button{font:inherit;width:100%;padding:13px 16px;border:1px solid #cad6e9;color:inherit}
-button{background:#2756a8;color:white;cursor:pointer;font-weight:700;border-color:transparent}
+input,button{font:inherit;width:100%;padding:13px 16px;border:1px solid var(--line);color:inherit}
+button{background:var(--blue);color:white;cursor:pointer;font-weight:700;border-color:transparent}
 
-button:hover{background:#1e427e}
+button:hover{background:var(--blue-hover)}
 :focus-visible{outline:3px solid #7199db;outline-offset:2px}
 :disabled{cursor:not-allowed;opacity:.65}
 .notice,.validation-summary-errors,.field-validation-error{font-size:14px;color:#903d20}
@@ -29,7 +29,7 @@ button:hover{background:#1e427e}
     min-height: 100vh;
     min-height: 100dvh;
     padding: clamp(24px, 6vh, 40px) 16px 10px;
-    background: #f3f4f8;
+    background: var(--surface);
     font-family: "Segoe UI", sans-serif;
     text-align: center;
     color: #373b45;
@@ -41,7 +41,7 @@ button:hover{background:#1e427e}
     margin-bottom: clamp(24px, 6vh, 36px);
     font: 700 25px/1 Arial, sans-serif;
     letter-spacing: -1.2px;
-    color: #1934ab;
+    color: var(--blue);
 }
 .login-brand svg { width: 30px; height: 30px; }
 .login-brand span span { color: #008bd3; }
@@ -58,7 +58,7 @@ button:hover{background:#1e427e}
 }
 .login h1 { font-size: 16px; font-weight: 700; margin-bottom: 40px; }
 .login input { height: 44px; padding: 8px; font-size: 13px; border-color: #bbc1ce; }
-.login input:focus { outline: 2px solid #1934ab; outline-offset: -2px; }
+.login input:focus { outline: 2px solid var(--blue); outline-offset: -2px; }
 .login input[aria-invalid=true], .login input.input-validation-error {
     outline: 2px solid #ed443a;
     outline-offset: -2px;
@@ -72,8 +72,8 @@ button:hover{background:#1e427e}
     font-size: 12px;
     text-align: left;
 }
-.login button { background: #1934ab; padding: 6px; font-size: 14px; }
-.login button:hover:enabled { background: #102682; }
+.login button { background: var(--blue); padding: 6px; font-size: 14px; }
+.login button:hover:enabled { background: var(--blue-hover); }
 .login details { margin-top: 40px; font-size: 13px; }
 .login summary { cursor: pointer; color: #576580; list-style: none; }
 .login summary::-webkit-details-marker { display: none; }

@@ -29,7 +29,7 @@ document.addEventListener("keydown", event => {
     }
 });
 const currentPath = location.pathname.replace(/\/$/, "").toLowerCase();
-document.querySelectorAll("nav a").forEach(link => {
+document.querySelectorAll("#rail nav a").forEach(link => {
     if (link.pathname === currentPath || currentPath.startsWith(link.pathname + "/") &&
         ["/attendance/employees", "/attendance/roles"].includes(link.pathname)) {
         link.classList.add("selected");

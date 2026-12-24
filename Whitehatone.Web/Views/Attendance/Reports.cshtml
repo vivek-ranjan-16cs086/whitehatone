@@ -1,20 +1,69 @@
 @model DayReport[]
-@{ ViewData["Title"] = "Attendance reports"; }
-<partial name="_Title" />
+@{
+    ViewData["Title"] = "Attendance reports";
+    var staff = (Employee[])ViewBag.Staff;
+    var employees = staff.ToDictionary(e => e.Id);
+    var from = (string)ViewBag.From;
+    var to = (string)ViewBag.To;
+    var cards = ViewBag.ReportCards == true;
+    string PunchTime(Punch? punch) => punch?.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("hh:mm tt") ?? "—";
+}
+<div class="admin-reports-title"><h1>Attendance reports</h1><span>India Standard Time</span></div>
+@if (ViewBag.Error is string error) { <p class="notice error" role="alert">@error</p> }
 <nav class="admin-attendance-tabs" aria-label="Attendance administration">
     <a asp-action="Reports" aria-current="page">Daily reports</a>
     <a asp-action="Calendar" asp-route-employeeId="@ViewBag.Selected">Employee calendar</a>
     <a asp-action="ManualAttendance" asp-route-employeeId="@ViewBag.Selected">Manual attendance</a>
 </nav>
-<section class="hr">
-    <div class="heading"><h2>Attendance records</h2><a class="primary" asp-action="Calendar" asp-route-employeeId="@ViewBag.Selected">View monthly calendar</a></div>
-    <form class="editor" method="get">
-        <label>From<input name="from" type="date" value="@ViewBag.From" required></label>
-        <label>To<input name="to" type="date" value="@ViewBag.To" required></label>
+<section class="admin-report-section" aria-label="Attendance records">
+    <form class="admin-report-filter" method="get">
+        <label>From<input name="from" type="date" value="@from" required></label>
+        <label>To<input name="to" type="date" value="@to" required></label>
         <label>Employee<select name="employeeId"><option value="">All employees</option>
-        @foreach(Employee e in ViewBag.Staff) { <option value="@e.Id" selected="@(e.Id == ViewBag.Selected)">@e.Name · @e.Email</option> }
+        @foreach (var e in staff) { <option value="@e.Id" selected="@(e.Id == ViewBag.Selected)">@e.Name · @e.Email</option> }
         </select></label>
         <button class="primary">View report</button>
     </form>
-    <partial name="_Days" model="Model"/>
+    <div class="admin-report-toolbar">
+        <h2>@(from == to ? DateOnly.Parse(from).ToString("dddd, dd MMM yyyy") : "Attendance records")</h2>
+        @if (from == to)
+        {
+            <div class="admin-report-toggle" aria-label="Report display">
+                <a asp-action="Reports" asp-route-from="@from" asp-route-to="@to" asp-route-employeeId="@ViewBag.Selected" asp-route-layout="cards" aria-current="@(cards ? "true" : null)">Cards</a>
+                <a asp-action="Reports" asp-route-from="@from" asp-route-to="@to" asp-route-employeeId="@ViewBag.Selected" asp-route-layout="table" aria-current="@(!cards ? "true" : null)">Table</a>
+            </div>
+        }
+    </div>
+    @if (cards)
+    {
+        <div class="admin-report-cards">
+            @foreach (var report in Model.OrderBy(r => employees[r.EmployeeId].Name))
+            {
+                var employee = employees[report.EmployeeId];
+                var active = report.Punches.LastOrDefault()?.CheckIn == true;
+                var initials = string.Concat(employee.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpperInvariant(word[0])));
+                <article class="admin-report-card">
+                    <div class="admin-report-person">
+                        <span class="admin-report-avatar" aria-hidden="true">@initials</span>
+                        <div><h3>@employee.Name</h3><span>@employee.Designation · @employee.Department</span></div>
+                        <span class="admin-report-state" data-active="@(active ? "true" : "false")">@(report.Punches.Length == 0 ? "No punches" : active ? "In" : "Out")</span>
+                    </div>
+                    <div class="admin-report-clock">
+                        <div><strong>@PunchTime(report.Punches.FirstOrDefault(p => p.CheckIn))</strong><span>First in</span></div>
+                        <div><strong>@(report.Punches.Length == 0 ? "—" : $"{report.WorkedMinutes / 60}h {report.WorkedMinutes % 60:D2}m")</strong><span>Worked time</span></div>
+                        <div><strong>@PunchTime(report.Punches.LastOrDefault(p => !p.CheckIn))</strong><span>Last out</span></div>
+                    </div>
+                    <div class="admin-report-card-footer">
+                        <span>@report.Status@if (report.Late) { <text> · Late</text> }</span>
+                        <a asp-action="Timecard" asp-route-employeeId="@report.EmployeeId" asp-route-day="@report.Day.ToString("yyyy-MM-dd")">Timecard <span aria-hidden="true">›</span></a>
+                    </div>
+                </article>
+            }
+        </div>
+        @if (Model.Length == 0) { <p class="admin-attendance-empty">No attendance records for this selection.</p> }
+    }
+    else
+    {
+        <partial name="_Days" model="Model"/>
+    }
 </section>

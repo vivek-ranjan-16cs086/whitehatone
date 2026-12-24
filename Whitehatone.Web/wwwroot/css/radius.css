@@ -1,6 +1,22 @@
 :root {
-    --radius: 5px;
-    --ui-font: Arial, Helvetica, sans-serif;
+    --radius: 8px;
+    --card-radius: 10px;
+    --action-radius: 16px;
+    --ink: #20212b;
+    --muted: #646774;
+    --line: #e3e5ef;
+    --blue: #28369d;
+    --blue-hover: #202c82;
+    --surface: #f2f3fc;
+    --surface-strong: #e6e9fa;
+    --green: #6bab59;
+    --green-ink: #28552a;
+    --green-action: #4a873e;
+    --absent: #efd6d9;
+    --pending: #f2c478;
+    --neutral: #e7e8ec;
+    --card-shadow: 0 2px 6px #252c5412;
+    --ui-font: "Segoe UI", Arial, Helvetica, sans-serif;
     --bs-border-radius: var(--radius);
     --bs-border-radius-sm: var(--radius);
     --bs-border-radius-lg: var(--radius);

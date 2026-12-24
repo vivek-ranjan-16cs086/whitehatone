@@ -5,6 +5,8 @@
     var firstIn = day.Punches.FirstOrDefault(p => p.CheckIn);
     var lastOut = day.Punches.LastOrDefault(p => !p.CheckIn);
     var isIn = day.Punches.LastOrDefault()?.CheckIn == true;
+    var punchStatus = day.Punches.Length == 0 ? "No punches" : isIn ? "Clocked in" : "Clocked out";
+    var punchState = day.Punches.Length == 0 ? "empty" : isIn ? "in" : "out";
     var breaks = 0;
     for (var i = 1; i < day.Punches.Length; i++)
     {
@@ -16,54 +18,62 @@
     string Hours(int minutes) => $"{minutes / 60}h {minutes % 60:D2}m";
     string RecordedHours(int minutes) => day.Punches.Length == 0 ? "—" : Hours(minutes);
 }
-<partial name="_Title" />
 <div class="admin-timecard-wrap">
-    <a class="admin-timecard-back" asp-action="Calendar" asp-route-employeeId="@Model.Employee.Id" asp-route-month="@day.Day.ToString("yyyy-MM")">‹ Back to employee calendar</a>
+    <div class="admin-timecard-top">
+        <a class="admin-timecard-back" asp-action="Calendar" asp-route-employeeId="@Model.Employee.Id" asp-route-month="@day.Day.ToString("yyyy-MM")" aria-label="Back to employee calendar" title="Back to employee calendar">‹</a>
+        <h1>Employee timecard</h1>
+    </div>
     <div class="admin-timecard-date">
         @if (day.Day > DateOnly.MinValue)
         {
             <a asp-action="Timecard" asp-route-employeeId="@Model.Employee.Id" asp-route-day="@day.Day.AddDays(-1).ToString("yyyy-MM-dd")" aria-label="Previous day">‹</a>
         }
         else { <span aria-disabled="true">‹</span> }
-        <h2>@day.Day.ToString("dddd, dd MMM yyyy")</h2>
+        <time datetime="@day.Day.ToString("yyyy-MM-dd")">@day.Day.ToString("ddd, dd MMM yyyy")</time>
         @if (day.Day < Model.Today)
         {
             <a asp-action="Timecard" asp-route-employeeId="@Model.Employee.Id" asp-route-day="@day.Day.AddDays(1).ToString("yyyy-MM-dd")" aria-label="Next day">›</a>
         }
         else { <span aria-disabled="true">›</span> }
     </div>
-    <section class="admin-attendance-panel admin-timecard" aria-label="Daily timecard">
+    <section class="admin-timecard" aria-label="Daily timecard">
         <div class="admin-timecard-person">
             <span class="admin-timecard-avatar" aria-hidden="true">
                 @if (Model.Photo != null) { <img src="data:image/png;base64,@Model.Photo" alt=""> }
                 else { <svg viewBox="0 0 24 24"><use href="#person"/></svg> }
             </span>
-            <div><h2>@Model.Employee.Name</h2><p>@(Model.EmployeeCode ?? Model.Employee.Email)</p><p>@Model.Employee.Designation · @Model.Employee.Department</p></div>
-            <span class="admin-attendance-badge" data-category="@Model.Display.Category">@Model.Display.Label</span>
+            <div class="admin-timecard-identity">
+                <h2>@Model.Employee.Name</h2>
+                <p>@(Model.EmployeeCode ?? Model.Employee.Email)</p>
+            </div>
+            <span class="admin-timecard-status" data-state="@punchState">@punchStatus</span>
         </div>
-        <div class="admin-timecard-clock">
-            <div><span>First in</span><strong>@TimeText(firstIn)</strong></div>
-            <div><span>Worked time</span><strong>@RecordedHours(day.WorkedMinutes)</strong></div>
-            <div><span>Last out</span><strong>@TimeText(lastOut)</strong></div>
-        </div>
-        <dl class="admin-timecard-details">
-            <div><dt>Attendance status</dt><dd>@Model.Display.Label</dd></div>
-            <div><dt>Punch status</dt><dd>@(day.Punches.Length == 0 ? "No punch" : isIn ? "Clocked in" : "Clocked out")</dd></div>
-            <div><dt>Shift</dt><dd>@Model.Shift.Name · @Model.Shift.Start.ToString("hh:mm tt")</dd></div>
-            <div><dt>Office</dt><dd>@Model.Office.Name</dd></div>
-            <div><dt>Late arrival</dt><dd>@(firstIn == null ? "—" : day.Late ? "Yes" : "No")</dd></div>
+        <dl class="admin-timecard-rows">
+            <div><dt>Attendance status</dt><dd><span class="admin-timecard-category" data-category="@Model.Display.Category">@Model.Display.Label</span></dd></div>
+            <div><dt>First in time</dt><dd>@TimeText(firstIn)</dd></div>
+            <div><dt>Last out time</dt><dd>@TimeText(lastOut)</dd></div>
+            <div><dt>Worked time</dt><dd>@RecordedHours(day.WorkedMinutes)</dd></div>
             <div><dt>Break time</dt><dd>@RecordedHours(breaks)</dd></div>
-            <div><dt>Full-day target</dt><dd>@Hours(Model.Shift.FullDayMinutes)</dd></div>
-            <div><dt>Remaining to target</dt><dd>@RecordedHours(Math.Max(0, Model.Shift.FullDayMinutes - day.WorkedMinutes))</dd></div>
-            <div><dt>Time above target</dt><dd>@RecordedHours(Math.Max(0, day.WorkedMinutes - Model.Shift.FullDayMinutes))</dd></div>
-            <div><dt>Manual punches</dt><dd>@Model.ManualEntries.Length</dd></div>
         </dl>
+        <details class="admin-timecard-more" open>
+            <summary><span class="admin-timecard-show">More details</span><span class="admin-timecard-hide">Less details</span></summary>
+            <dl class="admin-timecard-rows">
+                <div><dt>Full-day target</dt><dd>@Hours(Model.Shift.FullDayMinutes)</dd></div>
+                <div><dt>Remaining to target</dt><dd>@RecordedHours(Math.Max(0, Model.Shift.FullDayMinutes - day.WorkedMinutes))</dd></div>
+                <div><dt>Time above target</dt><dd>@RecordedHours(Math.Max(0, day.WorkedMinutes - Model.Shift.FullDayMinutes))</dd></div>
+                <div><dt>Late arrival</dt><dd>@(firstIn == null ? "—" : day.Late ? "Yes" : "No")</dd></div>
+                <div><dt>Shift</dt><dd>@Model.Shift.Name · @Model.Shift.Start.ToString("hh:mm tt")</dd></div>
+                <div><dt>Job</dt><dd>@Model.Employee.Designation · @Model.Employee.Department</dd></div>
+                <div><dt>Office</dt><dd>@Model.Office.Name</dd></div>
+                <div><dt>Manual punches</dt><dd>@Model.ManualEntries.Length</dd></div>
+            </dl>
+        </details>
     </section>
-    <section class="admin-attendance-panel admin-punch-log" aria-labelledby="admin-punch-title">
-        <div class="heading"><h2 id="admin-punch-title">Punch log</h2><span>India Standard Time</span></div>
+    <section class="admin-timecard-log" aria-labelledby="admin-punch-title">
+        <div class="admin-timecard-log-header"><h2 id="admin-punch-title">Punch log</h2><span>IST</span></div>
         @if (day.Punches.Length == 0)
         {
-            <p class="admin-attendance-empty">No punches recorded for this day.</p>
+            <p class="admin-timecard-empty">No punches recorded for this day.</p>
         }
         else
         {
@@ -71,13 +81,13 @@
                 @foreach (var punch in day.Punches)
                 {
                     <li>
-                        <span class="admin-punch-action" data-action="@(punch.CheckIn ? "in" : "out")">@(punch.CheckIn ? "IN" : "OUT")</span>
+                        <span class="admin-timecard-action" data-action="@(punch.CheckIn ? "in" : "out")">@(punch.CheckIn ? "In" : "Out")</span>
                         <div>
                             <strong>@TimeText(punch)</strong>
                             <small>@(punch.DistanceMeters == Attendance.FaceOnlyTestDistance ? "Local face-only test" : punch.DistanceMeters < 0 ? "Manual attendance" : $"Office distance · {punch.DistanceMeters} m")</small>
                             @if (manual.TryGetValue(punch.Id, out var entry))
                             {
-                                <p class="admin-manual-reason"><strong>Approved by @(Model.Approvers.GetValueOrDefault(entry.ApprovedBy, "Former user"))</strong><span>@entry.Reason</span></p>
+                                <p class="admin-timecard-reason"><strong>Approved by @(Model.Approvers.GetValueOrDefault(entry.ApprovedBy, "Former user"))</strong><span>@entry.Reason</span></p>
                             }
                         </div>
                     </li>
@@ -86,7 +96,7 @@
         }
         @if (day.Day == Model.Today)
         {
-            <a class="admin-manual-link" asp-action="ManualAttendance" asp-route-employeeId="@Model.Employee.Id">Record manual attendance <span aria-hidden="true">›</span></a>
+            <a class="admin-timecard-manual-link" asp-action="ManualAttendance" asp-route-employeeId="@Model.Employee.Id">Record manual attendance <span aria-hidden="true">›</span></a>
         }
     </section>
 </div>
