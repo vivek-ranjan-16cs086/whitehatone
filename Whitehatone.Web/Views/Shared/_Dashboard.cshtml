@@ -79,7 +79,6 @@
         }
         <details open="@ownAttendance">
             <summary title="My attendance" aria-label="My attendance"><span class="full-label">My attendance</span><span class="short-label">My time</span></summary>
-            <a href="/attendance" title="Employee dashboard" aria-label="Employee dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg><span class="full-label">Employee dashboard</span><span class="short-label">Home</span></a>
             <a href="/attendance/punch" title="Record attendance" aria-label="Record attendance"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#camera"/></svg><span class="full-label">Record attendance</span><span class="short-label">Punch</span></a>
             <a href="/attendance/history" title="Attendance history" aria-label="Attendance history"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg><span class="full-label">Attendance history</span><span class="short-label">History</span></a>
             <a href="/attendance/my-shift" title="My shift" aria-label="My shift"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg><span class="full-label">My shift</span><span class="short-label">Shift</span></a>
@@ -107,7 +106,7 @@
             <a href="/account/photo">Profile photo</a>
             <a href="/account/password">Change password</a>
             @if (User.IsInRole("SuperAdmin")) { <a href="/dashboard">View dashboard</a> }
-            else { <a href="/attendance">Employee dashboard</a> }
+            else { <a href="/attendance/punch">Record attendance</a> }
             <form id="logout" method="post" action="/logout" asp-antiforgery="true"><button>Sign out</button></form>
         </div>
     </details>
@@ -116,6 +115,15 @@
 @if (TempData["AccountMessage"] is string message) { <p class="notice" role="status">@message</p> }
 @RenderBody()
 </main>
+@if (!managesAttendance)
+{
+    <nav class="employee-bottom-nav" aria-label="Employee navigation">
+        <a href="/attendance/punch" aria-current="@(attendancePath is "/attendance" or "/attendance/punch" ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#camera"/></svg>Attendance</a>
+        <a href="/attendance/history" aria-current="@(attendancePath == "/attendance/history" ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg>History</a>
+        <a href="/attendance/my-shift" aria-current="@(attendancePath == "/attendance/my-shift" ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg>Shift</a>
+        <a href="/account/profile" aria-current="@(attendancePath.StartsWith("/account", StringComparison.OrdinalIgnoreCase) ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>Profile</a>
+    </nav>
+}
 </div>
 </body>
 </html>

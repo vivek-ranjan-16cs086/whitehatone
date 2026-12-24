@@ -204,8 +204,10 @@ static class HttpChecks
             var month = new DateOnly(today.Year, today.Month, 1);
             if (personal.Contains("href=\"/dashboard\"") || personal.Contains("href=\"/dashboard/activity\"") ||
                 !personal.Contains("href=\"/attendance/punch\"") || !personal.Contains("href=\"/attendance/history\"") ||
-                personal.Contains("data-attendance-day=") || personal.Contains("id=\"gps\""))
-                throw new Exception("Employee dashboard module navigation.");
+                personal.Contains("Employee dashboard") || personal.Contains("data-attendance-day=") ||
+                !personal.Contains("class=\"attendance-today-card my-attendance-punch\"") ||
+                !personal.Contains("My job schedule") || !personal.Contains("Punch log") || !personal.Contains("id=\"punch-button\""))
+                throw new Exception("Employee landing page must open Record attendance.");
             var capture = await member.GetStringAsync("/attendance/punch");
             if (!capture.Contains("Record attendance") || !(await member.GetStringAsync("/attendance/my-shift")).Contains("Assigned office"))
                 throw new Exception("Employee capture or shift module.");

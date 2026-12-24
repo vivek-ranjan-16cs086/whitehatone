@@ -1,67 +1,99 @@
-﻿@inject Microsoft.Extensions.Configuration.IConfiguration FaceConfig
+@inject Microsoft.Extensions.Configuration.IConfiguration FaceConfig
+@inject Accounts Accounts
 @model MyAttendance
 @{ ViewData["Title"] = "Record attendance"; }
-<partial name="_Title" />
-<partial name="_ModuleBack" />
-@if (Model != null)
+@if (Model == null)
+{
+    <partial name="_Title" />
+}
+else
 {
     var day = Model.Today;
-    var nextIn = day.Punches.LastOrDefault()?.CheckIn != true;
-    var faceOnlyTest = ViewBag.FaceOnlyTest == true;
-    var canPunch = !nextIn || day.Punches.Length == 0 || Model.Shift.MultiplePunches;
-    <partial name="_TodaySummary" model="Model" />
-    <section class="my-attendance-punch" aria-labelledby="punch-title">
-        <div class="heading my-attendance-heading">
-            <div><h2 id="punch-title">Record attendance</h2></div>
-            <div class="my-attendance-office"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>@Model.Office.Name</span></div>
+    var punches = day.Punches.OrderBy(p => p.At).ToArray();
+    var nextIn = punches.LastOrDefault()?.CheckIn != true;
+    var canPunch = !nextIn || punches.Length == 0 || Model.Shift.MultiplePunches;
+    var cameraAvailable = ViewBag.FaceEnabled == true && FaceConfig.GetValue<bool>("Face:LivenessValidated");
+    var account = await AccountDisplay.Load(Accounts, Model.Employee.UserId);
+    var weekStart = day.Day.AddDays(-(((int)day.Day.DayOfWeek + 6) % 7));
+    var weekHistory = (ViewBag.WeekHistory as DayReport[] ?? []).ToDictionary(d => d.Day);
+    var attendanceStart = ViewBag.WeekAttendanceStart is DateOnly start ? start : day.Day;
+    var offset = TimeSpan.FromMinutes(330);
+    string ClockTime(Punch? punch) => punch == null ? "—" : punch.At.ToOffset(offset).ToString("hh:mm tt");
+    <div class="employee-attendance-home">
+        <div class="attendance-home-intro">
+            <span class="avatar attendance-home-avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span>
+            <div><h1>Hi, @Model.Employee.Name</h1><p>@Model.Shift.Name · @Model.Office.Name</p></div>
+            <a class="attendance-home-profile" href="/account/profile" aria-label="Edit profile" title="Edit profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg></a>
         </div>
-        @if (ViewBag.FaceEnabled != true)
-        {
-            <p>Face verification is unavailable on this site. Contact your administrator before recording attendance.</p>
-        }
-        else if (!FaceConfig.GetValue<bool>("Face:LivenessValidated"))
-        {
-            <p role="status">Your face is registered. Live verification is currently disabled in the site's settings. Contact your administrator to restore attendance access.</p>
-        }
-        else
-        {
-        <form asp-action="Punch" method="post" id="gps" class="filters" data-multiple="@Model.Shift.MultiplePunches.ToString().ToLowerInvariant()"
-              data-face-only="@(faceOnlyTest ? "true" : "false")" data-frame-url="@Url.Action("PunchCamera", "Attendance")" data-retry-after="@Model.RetryAfterSeconds">
-            @if (Model.FaceRequired) { <input type="hidden" name="FaceImage"> }
-            <input type="hidden" name="CheckIn" value="@(nextIn ? "true" : "false")">
-            <input type="hidden" name="RequestId" value="@Guid.NewGuid()">
-            <input type="hidden" name="Latitude" value="@(faceOnlyTest ? "0" : "")"><input type="hidden" name="Longitude" value="@(faceOnlyTest ? "0" : "")">
-            <div class="camera-controls">
-                <div class="attendance-camera-stage">
-                    <partial name="_CameraViewport" />
-                    <svg class="my-attendance-camera-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
-                    <div id="punch-success" class="punch-success" role="status" hidden>
-                        <div class="punch-success-icon" aria-hidden="true"></div>
-                        <strong id="punch-success-title"></strong>
-                        <span id="punch-success-time"></span>
-                        <span class="punch-success-note">Face verified · Attendance recorded</span>
+        @if ((ViewBag.Error ?? TempData["Error"]) is string error) { <p class="notice error" role="alert">@error</p> }
+        else if (TempData["Saved"] is string saved) { <p class="notice" role="status">@saved</p> }
+        <div class="attendance-home-grid">
+            <div class="attendance-home-main">
+                <section class="attendance-today-card my-attendance-punch" aria-labelledby="punch-title">
+                    <div class="attendance-card-top">
+                        <div><h2 id="punch-title">Today's attendance</h2><time datetime="@day.Day.ToString("yyyy-MM-dd")">@day.Day.ToString("ddd, dd MMM yyyy") · IST</time></div>
+                        <span class="attendance-current-state" data-active="@(!nextIn ? "true" : "false")">@(punches.Length == 0 ? "Not clocked in" : !nextIn ? "Clocked in" : "Clocked out")</span>
                     </div>
-                </div>
-                <div class="attendance-capture-details">
-                    <div class="camera-instructions" role="status" aria-live="polite">
-                        <strong id="camera-step">@(canPunch ? $"Ready for {(nextIn ? "clock-in" : "clock-out")}" : "Shift completed")</strong>
-                        <span id="camera-status">@(!canPunch ? "Your shift attendance is complete." : faceOnlyTest ? "Local face-only test. Look at the camera to record attendance." : $"Look at the camera and allow location access within {Model.Office.RadiusMeters} metres of this office.")</span>
+                    <div class="attendance-home-times">
+                        <div><span>In time</span><strong>@ClockTime(punches.FirstOrDefault(p => p.CheckIn))</strong></div>
+                        <div><span>Worked</span><strong id="today-worked">@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</strong></div>
+                        <div><span>Out time</span><strong>@ClockTime(punches.LastOrDefault(p => !p.CheckIn))</strong></div>
                     </div>
-                    <div class="camera-actions">
-                        <button id="punch-button" class="primary" type="submit" disabled="@(!canPunch)">@(nextIn ? "Clock in" : "Clock out")</button>
-                        <button id="cancel-camera" type="button" hidden>Cancel</button>
+                    <div class="attendance-card-bottom">
+                        <div><span>Attendance status</span><strong id="today-status">@day.Status</strong></div>
+                        <button id="punch-button" form="gps" class="primary attendance-home-clock" type="submit" disabled="@(!canPunch || !cameraAvailable)">@(nextIn ? "Clock in" : "Clock out")</button>
                     </div>
-                    <ul aria-label="Attendance verification checks" aria-live="polite" id="punch-checks">
-                        <li data-check="face" data-state="pending"><span>Face match</span><strong>Pending</strong></li>
-                        <li data-check="liveness" data-state="pending"><span>Live check</span><strong>Pending</strong></li>
-                        <li data-check="location" data-state="@(faceOnlyTest ? "skipped" : "pending")"><span>Office location</span><strong>@(faceOnlyTest ? "Skipped (test)" : "Pending")</strong></li>
-                        <li data-check="time" data-state="pending"><span>Punch order</span><strong>Pending</strong></li>
-                    </ul>
-                </div>
+                    @if (!cameraAvailable)
+                    {
+                        <p class="attendance-home-feedback" role="status">Face verification is unavailable. Contact your administrator to restore attendance access.</p>
+                    }
+                    <p id="dashboard-punch-feedback" class="attendance-home-feedback" role="status" aria-live="polite"></p>
+                    @if (cameraAvailable)
+                    {
+                        <partial name="_PunchCamera" model="Model" />
+                        <script src="~/js/camera-frame.js" asp-append-version="true" defer></script>
+                        <script src="~/js/attendance.js" asp-append-version="true" defer></script>
+                    }
+                </section>
+                <section class="attendance-home-week" aria-labelledby="schedule-title">
+                    <div class="attendance-home-section-heading"><div><h2 id="schedule-title">My job schedule</h2><p>@Model.Shift.Name · Starts @Model.Shift.Start.ToString("hh:mm tt")</p></div><a href="/attendance/history" aria-label="Attendance calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg>Calendar</a></div>
+                    <div class="attendance-week-strip">
+                        @for (var i = 0; i < 7; i++)
+                        {
+                            var date = weekStart.AddDays(i);
+                            var report = date == day.Day ? day : weekHistory.GetValueOrDefault(date);
+                            var display = report == null ? new AttendanceDayDisplay("untracked", "Upcoming") : AttendanceDayDisplay.From(report, day.Day, attendanceStart);
+                            <div class="attendance-week-date" data-category="@display.Category" aria-current="@(date == day.Day ? "date" : null)" title="@date.ToString("dddd, dd MMM yyyy") · @display.Label">
+                                <span>@date.ToString("ddd")</span><time datetime="@date.ToString("yyyy-MM-dd")">@date.Day</time><small>@(report != null && report.WorkedMinutes > 0 ? $"{report.WorkedMinutes / 60}h {report.WorkedMinutes % 60}m" : "—")</small>
+                            </div>
+                        }
+                    </div>
+                </section>
             </div>
-        </form>
-        <script src="~/js/camera-frame.js" asp-append-version="true" defer></script>
-        <script src="~/js/attendance.js" asp-append-version="true" defer></script>
-        }
-    </section>
+            <div class="attendance-home-side">
+                <section class="attendance-home-log" aria-labelledby="punch-log-title">
+                    <div class="attendance-home-section-heading"><div><h2 id="punch-log-title">Punch log</h2><p>Today's recorded activity</p></div><a href="/attendance/history">History</a></div>
+                    @if (punches.Length == 0) { <p class="attendance-home-empty">Your clock-ins and clock-outs will appear here.</p> }
+                    else
+                    {
+                        <ol class="attendance-home-punches">
+                            @foreach (var punch in punches)
+                            {
+                                <li data-action="@(punch.CheckIn ? "in" : "out")"><span class="attendance-log-marker"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="@(punch.CheckIn ? "#enter" : "#exit")"/></svg></span><div><strong>@ClockTime(punch)</strong><span>@(punch.CheckIn ? "Clock in" : "Clock out") · @punch.At.ToOffset(offset).ToString("dd MMM yyyy")</span></div><span class="attendance-punch-tag">@(punch.CheckIn ? "In" : "Out")</span></li>
+                            }
+                        </ol>
+                    }
+                </section>
+                <section class="attendance-home-quick" aria-labelledby="quick-title">
+                    <div class="attendance-home-section-heading"><h2 id="quick-title">Quick actions</h2></div>
+                    <nav class="attendance-quick-actions" aria-label="Quick actions">
+                        <a href="/attendance/history"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg>Attendance history</a>
+                        <a href="/attendance/my-shift"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg>My shift</a>
+                        <a href="/account/profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>Edit profile</a>
+                        <a href="/account/photo"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#camera"/></svg>Profile photo</a>
+                    </nav>
+                </section>
+            </div>
+        </div>
+    </div>
 }

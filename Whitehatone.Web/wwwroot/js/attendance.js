@@ -9,6 +9,7 @@
     const message = document.getElementById("camera-status");
     const list = document.getElementById("punch-checks");
     const button = document.getElementById("punch-button");
+    const dashboardFeedback = document.getElementById("dashboard-punch-feedback");
     const cancel = document.getElementById("cancel-camera");
     const success = document.getElementById("punch-success");
     const successTitle = document.getElementById("punch-success-title");
@@ -51,6 +52,7 @@
                 setFrameState("idle");
                 heading.textContent = "Ready to retry";
                 message.textContent = "You can try face verification again.";
+                if (dashboardFeedback) dashboardFeedback.textContent = message.textContent;
                 return;
             }
             button.disabled = true;
@@ -59,6 +61,7 @@
             setFrameState("failed", "Retry paused");
             heading.textContent = "Try again in " + time;
             message.textContent = "Face verification is temporarily paused. Please wait for the countdown.";
+            if (dashboardFeedback) dashboardFeedback.textContent = heading.textContent + ". " + message.textContent;
         }
         update();
         cooldownTimer = setInterval(update, 1000);
@@ -192,9 +195,14 @@
         button.disabled = true;
         cancel.hidden = false;
         resetPreview();
+        if (dashboardFeedback) {
+            dashboardFeedback.textContent = "";
+            form.hidden = false;
+        }
         const session = new AbortController();
         captureSession = session;
         const action = button.textContent.trim();
+        let recorded = false;
         show();
         try {
             heading.textContent = "Opening camera";
@@ -223,6 +231,12 @@
                 setFrameState("failed", result.checks?.liveness === false ? "Live check failed" : result.checks?.face === false ? "Face verification failed" : "Attendance failed");
                 heading.textContent = action + " failed";
                 message.textContent = result.message || "Refresh the page and retry.";
+                return;
+            }
+            if (dashboardFeedback) {
+                recorded = true;
+                dashboardFeedback.textContent = result.message || "Attendance recorded successfully.";
+                window.location.reload();
                 return;
             }
             setFrameState("captured", "Face matched");
@@ -256,7 +270,12 @@
         } finally {
             cancel.hidden = true;
             captureSession = null;
-            button.disabled = shiftComplete || cooldownUntil > Date.now();
+            button.disabled = recorded || shiftComplete || cooldownUntil > Date.now();
+            if (dashboardFeedback) {
+                form.hidden = true;
+                if (!recorded && cooldownUntil <= Date.now()) dashboardFeedback.textContent = heading.textContent + ". " + message.textContent;
+                if (!button.disabled) button.focus({preventScroll:true});
+            }
         }
     });
     const remaining = Number(form.dataset.retryAfter);

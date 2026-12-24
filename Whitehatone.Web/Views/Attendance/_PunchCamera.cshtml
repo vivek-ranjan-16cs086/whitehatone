@@ -1,0 +1,40 @@
+@model MyAttendance
+@{
+    var faceOnlyTest = ViewBag.FaceOnlyTest == true;
+    var nextIn = Model.Today.Punches.LastOrDefault()?.CheckIn != true;
+    var canPunch = !nextIn || Model.Today.Punches.Length == 0 || Model.Shift.MultiplePunches;
+}
+<form asp-action="Punch" method="post" id="gps" class="filters" hidden data-dashboard="true" data-multiple="@Model.Shift.MultiplePunches.ToString().ToLowerInvariant()"
+      data-face-only="@(faceOnlyTest ? "true" : "false")" data-frame-url="@Url.Action("PunchCamera", "Attendance")" data-retry-after="@Model.RetryAfterSeconds">
+    @if (Model.FaceRequired) { <input type="hidden" name="FaceImage"> }
+    <input type="hidden" name="CheckIn" value="@(nextIn ? "true" : "false")">
+    <input type="hidden" name="RequestId" value="@Guid.NewGuid()">
+    <input type="hidden" name="Latitude" value="@(faceOnlyTest ? "0" : "")"><input type="hidden" name="Longitude" value="@(faceOnlyTest ? "0" : "")">
+    <div class="camera-controls">
+        <div class="attendance-camera-stage">
+            <partial name="_CameraViewport" />
+            <svg class="my-attendance-camera-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
+            <div id="punch-success" class="punch-success" role="status" hidden>
+                <div class="punch-success-icon" aria-hidden="true"></div>
+                <strong id="punch-success-title"></strong>
+                <span id="punch-success-time"></span>
+                <span class="punch-success-note">Face verified · Attendance recorded</span>
+            </div>
+        </div>
+        <div class="attendance-capture-details">
+            <div class="camera-instructions" role="status" aria-live="polite">
+                <strong id="camera-step">@(canPunch ? $"Ready for {(nextIn ? "clock-in" : "clock-out")}" : "Shift completed")</strong>
+                <span id="camera-status">@(!canPunch ? "Your shift attendance is complete." : faceOnlyTest ? "Local face-only test. Look at the camera to record attendance." : $"Look at the camera and allow location access within {Model.Office.RadiusMeters} metres of this office.")</span>
+            </div>
+            <div class="camera-actions">
+                <button id="cancel-camera" type="button" hidden>Cancel</button>
+            </div>
+            <ul aria-label="Attendance verification checks" aria-live="polite" id="punch-checks">
+                <li data-check="face" data-state="pending"><span>Face match</span><strong>Pending</strong></li>
+                <li data-check="liveness" data-state="pending"><span>Live check</span><strong>Pending</strong></li>
+                <li data-check="location" data-state="@(faceOnlyTest ? "skipped" : "pending")"><span>Office location</span><strong>@(faceOnlyTest ? "Skipped (test)" : "Pending")</strong></li>
+                <li data-check="time" data-state="pending"><span>Punch order</span><strong>Pending</strong></li>
+            </ul>
+        </div>
+    </div>
+</form>

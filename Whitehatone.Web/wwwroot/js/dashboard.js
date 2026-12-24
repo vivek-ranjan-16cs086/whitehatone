@@ -28,7 +28,8 @@ document.addEventListener("keydown", event => {
         navigation();
     }
 });
-const currentPath = location.pathname.replace(/\/$/, "").toLowerCase();
+const path = location.pathname.replace(/\/$/, "").toLowerCase();
+const currentPath = path === "/attendance" ? "/attendance/punch" : path;
 document.querySelectorAll("#rail nav a").forEach(link => {
     if (link.pathname === currentPath || currentPath.startsWith(link.pathname + "/") &&
         ["/attendance/employees", "/attendance/roles"].includes(link.pathname)) {

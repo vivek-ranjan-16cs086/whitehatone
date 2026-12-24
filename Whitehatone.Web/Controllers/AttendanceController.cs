@@ -22,7 +22,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
     public async Task<IActionResult> Index(string? month = null)
     {
         if (!string.IsNullOrEmpty(month)) return RedirectToAction(nameof(History), new { month });
-        return await EmployeePage(nameof(Index));
+        return await EmployeePage(nameof(Capture));
     }
 
     [HttpGet("punch")]
@@ -42,6 +42,12 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
             if (!profile.FaceRequired) return RedirectToAction(nameof(Registration));
             ViewBag.FaceEnabled = service.FaceEnabled;
             ViewBag.FaceOnlyTest = FaceOnlyTest;
+            if (view == nameof(Capture))
+            {
+                var weekStart = profile.Today.Day.AddDays(-(((int)profile.Today.Day.DayOfWeek + 6) % 7));
+                ViewBag.WeekHistory = await service.History(Account, weekStart, profile.Today.Day);
+                ViewBag.WeekAttendanceStart = await service.AttendanceStartDate(profile.Employee.Id);
+            }
             if (view != nameof(History)) return View(view, profile);
             var today = profile.Today.Day;
             var currentMonth = new DateOnly(today.Year, today.Month, 1);
