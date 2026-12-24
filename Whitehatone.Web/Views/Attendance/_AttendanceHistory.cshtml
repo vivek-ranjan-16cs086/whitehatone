@@ -8,7 +8,7 @@
     var totals = new[] {
         ("present", "Present", days.Count(d => d.Display.Category == "present")),
         ("absent", "Absent", days.Count(d => d.Display.Category == "absent")),
-        ("other", "Other", days.Count(d => d.Display.Category != "present" && d.Display.Category != "absent"))
+        ("other", "Partial / pending", days.Count(d => d.Display.Category is not ("present" or "absent" or "untracked")))
     };
     var firstDay = days[0].Report.Day;
     var leadingDays = ((int)firstDay.DayOfWeek + 6) % 7;
@@ -46,7 +46,7 @@
             {
                     <div class="attendance-total" data-category="@total.Item1">
                         <strong data-attendance-count="@total.Item1">@total.Item3</strong>
-                        <span class="attendance-total-marker" aria-label="@total.Item2"><span aria-hidden="true"></span></span>
+                        <span class="attendance-total-marker"><span aria-hidden="true"></span>@total.Item2</span>
                 </div>
             }
         </div>
@@ -66,7 +66,7 @@
                         aria-pressed="@(d.Day == selectedDate ? "true" : "false")" aria-current="@(isToday ? "date" : null)"
                         aria-label="@d.Day.ToString("dd MMM yyyy"), @item.Display.Label">
                     <div class="attendance-date">
-                        <time datetime="@d.Day.ToString("yyyy-MM-dd")">@d.Day.ToString("dd") <small>@d.Day.ToString("MMM")</small></time>
+                        <time datetime="@d.Day.ToString("yyyy-MM-dd")">@d.Day.Day</time>
                         @if (isToday) { <span class="attendance-today" title="Today"></span> }
                     </div>
                     <span class="attendance-status-dot" aria-hidden="true"></span>
@@ -75,10 +75,11 @@
             }
             @for (var i = 0; i < trailingDays; i++) { <div class="attendance-empty" aria-hidden="true"></div> }
         </div>
+        <div class="attendance-calendar-legend" data-category="untracked"><span class="attendance-status-dot" aria-hidden="true"></span>Upcoming or not tracked</div>
         <div class="attendance-selected" aria-live="polite">
             <h3 id="attendance-selected-date">@selectedDate.ToString("dddd, dd MMM yyyy")</h3>
             <div class="attendance-selected-grid">
-                <div><span>Status</span><strong id="attendance-selected-status" data-category="@selected.Display.Category"><span class="attendance-status-dot" aria-hidden="true"></span><span class="visually-hidden" data-attendance-label>@selected.Display.Label</span></strong></div>
+                <div><span>Status</span><strong id="attendance-selected-status" data-category="@selected.Display.Category"><span class="attendance-status-dot" aria-hidden="true"></span><span data-attendance-label>@selected.Display.Label</span></strong></div>
                 <div><span>Time worked</span><strong id="attendance-selected-worked">@(selected.Display.Category == "untracked" ? "—" : $"{selected.Report.WorkedMinutes / 60}h {selected.Report.WorkedMinutes % 60}m")</strong></div>
                 <div><span>Punches (IST)</span><strong id="attendance-selected-punches">@PunchTimes(selected.Report)</strong></div>
             </div>

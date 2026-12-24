@@ -7,13 +7,16 @@
     var day = Model.Today;
     var nextIn = day.Punches.LastOrDefault()?.CheckIn != true;
     var faceOnlyTest = ViewBag.FaceOnlyTest == true;
-    <div class="stats">
-        <article><div>Today<strong id="today-status">@day.Status</strong></div></article>
+    <div class="stats my-attendance-summary">
+        <article class="my-attendance-status"><div><time datetime="@day.Day.ToString("yyyy-MM-dd")">@day.Day.ToString("ddd, dd MMM")</time><strong id="today-status">@day.Status</strong></div></article>
         <article><div>Time worked<strong id="today-worked">@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</strong></div></article>
-        <article><div>@Model.Shift.Name starts at<strong>@Model.Shift.Start.ToString("HH:mm")</strong></div></article>
+        <article><div>@Model.Shift.Name starts<strong>@Model.Shift.Start.ToString("HH:mm")</strong></div></article>
     </div>
-    <section>
-        <div class="heading"><h2>@Model.Employee.Name · @Model.Office.Name</h2></div>
+    <section class="my-attendance-punch" aria-labelledby="punch-title">
+        <div class="heading my-attendance-heading">
+            <div><h2 id="punch-title">Record attendance</h2><span>@Model.Employee.Name</span></div>
+            <div class="my-attendance-office"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>@Model.Office.Name</span></div>
+        </div>
         @if (ViewBag.FaceEnabled != true)
         {
             <p>Face verification is unavailable on this site. Contact your administrator before recording attendance.</p>
@@ -30,15 +33,10 @@
             <input type="hidden" name="CheckIn" value="@(nextIn ? "true" : "false")">
             <input type="hidden" name="RequestId" value="@Guid.NewGuid()">
             <input type="hidden" name="Latitude" value="@(faceOnlyTest ? "0" : "")"><input type="hidden" name="Longitude" value="@(faceOnlyTest ? "0" : "")">
-            <ul aria-live="polite" id="punch-checks">
-                <li data-check="face" data-state="pending"><span>Face match</span><strong>Pending</strong></li>
-                <li data-check="liveness" data-state="pending"><span>Live check</span><strong>Pending</strong></li>
-                <li data-check="location" data-state="@(faceOnlyTest ? "skipped" : "pending")"><span>Office location</span><strong>@(faceOnlyTest ? "Skipped (test)" : "Pending")</strong></li>
-                <li data-check="time" data-state="pending"><span>Punch order</span><strong>Pending</strong></li>
-            </ul>
             <div class="camera-controls">
                 <div class="attendance-camera-stage">
                     <partial name="_CameraViewport" />
+                    <svg class="my-attendance-camera-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
                     <div id="punch-success" class="punch-success" role="status" hidden>
                         <div class="punch-success-icon" aria-hidden="true"></div>
                         <strong id="punch-success-title"></strong>
@@ -55,6 +53,12 @@
                     <button id="cancel-camera" type="button" hidden>Cancel</button>
                 </div>
             </div>
+            <ul aria-label="Attendance verification checks" aria-live="polite" id="punch-checks">
+                <li data-check="face" data-state="pending"><span>Face match</span><strong>Pending</strong></li>
+                <li data-check="liveness" data-state="pending"><span>Live check</span><strong>Pending</strong></li>
+                <li data-check="location" data-state="@(faceOnlyTest ? "skipped" : "pending")"><span>Office location</span><strong>@(faceOnlyTest ? "Skipped (test)" : "Pending")</strong></li>
+                <li data-check="time" data-state="pending"><span>Punch order</span><strong>Pending</strong></li>
+            </ul>
         </form>
         <script src="~/js/camera-frame.js" asp-append-version="true" defer></script>
         <script src="~/js/attendance.js" asp-append-version="true" defer></script>
