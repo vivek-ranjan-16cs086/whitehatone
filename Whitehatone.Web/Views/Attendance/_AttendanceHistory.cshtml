@@ -29,13 +29,13 @@
         <nav class="attendance-month-nav" aria-label="Attendance month">
             @if (previousMonth != null)
             {
-                <a asp-action="Index" asp-route-month="@previousMonth" asp-fragment="attendance-calendar" aria-label="Previous month">‹ Previous</a>
+                <a asp-action="History" asp-route-month="@previousMonth" asp-fragment="attendance-calendar" aria-label="Previous month">‹ Previous</a>
             }
             else { <span aria-disabled="true">‹ Previous</span> }
             <strong>@Model.Month.ToString("MMMM yyyy")</strong>
             @if (nextMonth != null)
             {
-                <a asp-action="Index" asp-route-month="@nextMonth" asp-fragment="attendance-calendar" aria-label="Next month">Next ›</a>
+                <a asp-action="History" asp-route-month="@nextMonth" asp-fragment="attendance-calendar" aria-label="Next month">Next ›</a>
             }
             else { <span aria-disabled="true">Next ›</span> }
         </nav>

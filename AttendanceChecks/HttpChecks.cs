@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Whitehatone.Endpoints;
 using Whitehatone.Web.Controllers;
@@ -21,16 +22,18 @@ static class HttpChecks
         public void StoreElement(System.Xml.Linq.XElement element, string name) => keys.Add(element);
     }
 
-    public static async Task Run()
+    public static async Task Run(bool preview = false)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions {
-            EnvironmentName = "Development", ApplicationName = typeof(HomeController).Assembly.GetName().Name
+            EnvironmentName = "Development", ApplicationName = typeof(HomeController).Assembly.GetName().Name,
+            WebRootPath = preview ? Path.GetFullPath("Whitehatone.Web/wwwroot") : null
         });
         builder.Services.AddDataProtection().AddKeyManagementOptions(o =>
             o.XmlRepository = new TestKeys());
         builder.Logging.ClearProviders().AddConsole().SetMinimumLevel(LogLevel.Error);
         builder.Configuration["ConnectionStrings:Default"] = "Server=localhost;Database=unused";
         builder.Configuration["Jwt:Key"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        if (preview) builder.Configuration["Face:LivenessValidated"] = "true";
         builder.Services.AddControllersWithViews();
         builder.Services.AddSingleton<ActivityHistory>();
         builder.AddWhitehatApi();
@@ -44,6 +47,7 @@ static class HttpChecks
             .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning)).Options;
         builder.Services.AddScoped(_ => new Accounts(options));
         await using var app = builder.Build();
+        if (preview) app.UseStaticFiles();
         app.UseRouting();
         app.UseWhitehatApi();
         app.MapDefaultControllerRoute();
@@ -62,9 +66,31 @@ static class HttpChecks
             var hr = new IdentityUser { Email="hr@example.org", UserName="hr@example.org" };
             await users.CreateAsync(hr, password);
             await users.AddToRoleAsync(hr, "HR");
+            if (preview)
+            {
+                var attendance = scope.ServiceProvider.GetRequiredService<Attendance>();
+                await attendance.AddOffice(new("Sample office, Noida", 28.5, 77.4, 100));
+                await attendance.AddShift(new("Day", new TimeOnly(10, 0), 10, 240, 480, true));
+                await attendance.AddEmployee(new("employee@example.org", "Demo Employee", "Operations", "Associate", 1, 1));
+                var employee = await users.FindByEmailAsync("employee@example.org");
+                await attendance.EnrollSelf(employee!.Id, [1], true);
+                var db = scope.ServiceProvider.GetRequiredService<Accounts>();
+                var profile = await attendance.Profile(employee.Id);
+                var date = attendance.Today.AddDays(-2);
+                var start = new DateTimeOffset(date.ToDateTime(new TimeOnly(10, 0)), TimeSpan.FromMinutes(330));
+                db.Add(new Punch(profile.Employee.Id, date, true, start, 0, Guid.NewGuid(), profile.Office.Id, profile.Shift.Id));
+                db.Add(new Punch(profile.Employee.Id, date, false, start.AddHours(8), 0, Guid.NewGuid(), profile.Office.Id, profile.Shift.Id));
+                await db.SaveChangesAsync();
+            }
         }
-        app.Urls.Add("http://127.0.0.1:0");
+        app.Urls.Add(preview ? "http://127.0.0.1:5120" : "http://127.0.0.1:0");
         await app.StartAsync();
+        if (preview)
+        {
+            Console.WriteLine("Local employee preview: http://localhost:5120/ (employee@example.org / ExampleOnly!230, temporary sample data)");
+            await app.WaitForShutdownAsync();
+            return;
+        }
         using var http = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         async Task Post(string path, Dictionary<string,string> fields)
         {
@@ -160,11 +186,18 @@ static class HttpChecks
             var today = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(330));
             var month = new DateOnly(today.Year, today.Month, 1);
             if (personal.Contains("href=\"/dashboard\"") || personal.Contains("href=\"/dashboard/activity\"") ||
-                Regex.Matches(personal, "data-attendance-day=").Count != DateTime.DaysInMonth(today.Year, today.Month) ||
-                !personal.Contains(month.ToString("MMMM yyyy")) || !personal.Contains("aria-label=\"Previous month\""))
-                throw new Exception("Employee attendance navigation or monthly history.");
+                !personal.Contains("href=\"/attendance/punch\"") || !personal.Contains("href=\"/attendance/history\"") ||
+                personal.Contains("data-attendance-day=") || personal.Contains("id=\"gps\""))
+                throw new Exception("Employee dashboard module navigation.");
+            var capture = await member.GetStringAsync("/attendance/punch");
+            if (!capture.Contains("Record attendance") || !(await member.GetStringAsync("/attendance/my-shift")).Contains("Assigned office"))
+                throw new Exception("Employee capture or shift module.");
+            var monthly = await member.GetStringAsync("/attendance/history");
+            if (Regex.Matches(monthly, "data-attendance-day=").Count != DateTime.DaysInMonth(today.Year, today.Month) ||
+                !monthly.Contains(month.ToString("MMMM yyyy")) || !monthly.Contains("aria-label=\"Previous month\""))
+                throw new Exception("Employee monthly history.");
             var previousMonth = month.AddMonths(-1);
-            var previous = await member.GetStringAsync("/attendance?month=" + previousMonth.ToString("yyyy-MM"));
+            var previous = await member.GetStringAsync("/attendance/history?month=" + previousMonth.ToString("yyyy-MM"));
             if (Regex.Matches(previous, "data-attendance-day=").Count != DateTime.DaysInMonth(previousMonth.Year, previousMonth.Month) ||
                 !previous.Contains(previousMonth.ToString("MMMM yyyy")) || !previous.Contains("aria-label=\"Next month\""))
                 throw new Exception("Previous month navigation failed.");

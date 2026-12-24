@@ -54,7 +54,10 @@
         }
         <details open="@(Context.Request.Path.StartsWithSegments("/attendance"))">
             <summary>Operations</summary>
-            <a href="/attendance"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg><span class="short-label">Attendance</span><span class="full-label">@(User.IsInRole("SuperAdmin") ? "My attendance" : "Employee dashboard")</span></a>
+            <a href="/attendance"><svg viewBox="0 0 24 24"><use href="#grid"/></svg>Employee dashboard</a>
+            <a href="/attendance/punch"><svg viewBox="0 0 24 24"><use href="#camera"/></svg>Record attendance</a>
+            <a href="/attendance/history"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg>Attendance history</a>
+            <a href="/attendance/my-shift"><svg viewBox="0 0 24 24"><use href="#clock"/></svg>My shift</a>
             @if (User.IsInRole("SuperAdmin") || User.IsInRole("HR"))
             {
                 <a href="/attendance/employees"><svg viewBox="0 0 24 24"><use href="#team"/></svg><span class="short-label">Employees</span><span class="full-label">Employees</span></a>

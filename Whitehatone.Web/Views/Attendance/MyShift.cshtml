@@ -1,0 +1,18 @@
+﻿@model MyAttendance
+@{ ViewData["Title"] = "My shift"; }
+<partial name="_Title" />
+<partial name="_ModuleBack" />
+@if (Model != null)
+{
+    <section class="employee-shift-card" aria-labelledby="employee-shift-title">
+        <div class="employee-card-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg><h2 id="employee-shift-title">My shift · @Model.Shift.Name</h2></div>
+        <dl class="employee-shift-details">
+            <div><dt>Start time</dt><dd>@Model.Shift.Start.ToString("HH:mm")</dd></div>
+            <div><dt>Full day</dt><dd>@(Model.Shift.FullDayMinutes / 60)h @(Model.Shift.FullDayMinutes % 60)m</dd></div>
+            <div><dt>Half day</dt><dd>@(Model.Shift.HalfDayMinutes / 60)h @(Model.Shift.HalfDayMinutes % 60)m</dd></div>
+            <div><dt>Grace period</dt><dd>@Model.Shift.GraceMinutes min</dd></div>
+        </dl>
+        <p class="employee-shift-note"><strong>Assigned office</strong> · @Model.Office.Name</p>
+        <p class="employee-shift-note">@(Model.Shift.MultiplePunches ? "Multiple punches allowed" : "One clock-in and clock-out per shift") · @Model.Office.RadiusMeters m office radius</p>
+    </section>
+}

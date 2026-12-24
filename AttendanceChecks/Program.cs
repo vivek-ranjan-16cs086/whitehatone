@@ -10,6 +10,11 @@ catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode =
 
 static async Task RunChecks(string[] args)
 {
+    if (args.Contains("--employee-preview"))
+    {
+        await HttpChecks.Run(preview: true);
+        return;
+    }
     if (args.Contains("--face-retry-check"))
     {
         var retryClock = new TestClock();

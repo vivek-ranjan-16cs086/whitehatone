@@ -20,12 +20,28 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
     [HttpGet]
     public async Task<IActionResult> Index(string? month = null)
     {
+        if (!string.IsNullOrEmpty(month)) return RedirectToAction(nameof(History), new { month });
+        return await EmployeePage(nameof(Index));
+    }
+
+    [HttpGet("punch")]
+    public Task<IActionResult> Capture() => EmployeePage(nameof(Capture));
+
+    [HttpGet("my-shift")]
+    public Task<IActionResult> MyShift() => EmployeePage(nameof(MyShift));
+
+    [HttpGet("history")]
+    public Task<IActionResult> History(string? month = null) => EmployeePage(nameof(History), month);
+
+    private async Task<IActionResult> EmployeePage(string view, string? month = null)
+    {
         try
         {
             var profile = await service.Profile(Account);
             if (!profile.FaceRequired) return RedirectToAction(nameof(Registration));
             ViewBag.FaceEnabled = service.FaceEnabled;
             ViewBag.FaceOnlyTest = FaceOnlyTest;
+            if (view != nameof(History)) return View(view, profile);
             var today = profile.Today.Day;
             var currentMonth = new DateOnly(today.Year, today.Month, 1);
             var selectedMonth = DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
@@ -35,9 +51,9 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
             var reportEnd = monthEnd < today ? monthEnd : today;
             var attendanceStart = await service.AttendanceStartDate(profile.Employee.Id);
             ViewBag.History = new AttendanceHistoryView(await service.History(Account, selectedMonth, reportEnd), today, selectedMonth, attendanceStart);
-            return View(profile);
+            return View(view, profile);
         }
-        catch (AttendanceError e) { ViewBag.Error = e.Message; return View(); }
+        catch (AttendanceError e) { ViewBag.Error = e.Message; return View(view); }
     }
 
     [HttpGet("register-face")]
@@ -148,7 +164,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
             if (json) return BadRequest(new { message, checks });
             TempData["Error"] = message;
         }
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Capture));
     }
 
     [HttpPost("punch-camera"), RequestSizeLimit(800000)]

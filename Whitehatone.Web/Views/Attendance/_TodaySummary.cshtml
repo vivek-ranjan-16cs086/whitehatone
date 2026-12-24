@@ -1,0 +1,7 @@
+﻿@model MyAttendance
+@{ var day = Model.Today; }
+<div class="stats my-attendance-summary">
+        <article class="my-attendance-status"><div><time datetime="@day.Day.ToString("yyyy-MM-dd")">@day.Day.ToString("ddd, dd MMM")</time><strong id="today-status">@day.Status</strong></div></article>
+        <article><div>Time worked<strong id="today-worked">@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</strong></div></article>
+        <article><div>@Model.Shift.Name starts<strong>@Model.Shift.Start.ToString("HH:mm")</strong></div></article>
+    </div>

@@ -1,0 +1,10 @@
+﻿@model MyAttendance
+@{ ViewData["Title"] = "Attendance history"; }
+<partial name="_Title" />
+<partial name="_ModuleBack" />
+@if (Model != null)
+{
+    <div class="employee-history-module">
+        <partial name="_AttendanceHistory" model="(AttendanceHistoryView)ViewBag.History" />
+    </div>
+}
