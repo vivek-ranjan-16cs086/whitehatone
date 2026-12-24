@@ -54,7 +54,7 @@
         }
         <details open="@(Context.Request.Path.StartsWithSegments("/attendance"))">
             <summary>Operations</summary>
-            <a href="/attendance"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg><span class="short-label">Attendance</span><span class="full-label">My attendance</span></a>
+            <a href="/attendance"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg><span class="short-label">Attendance</span><span class="full-label">@(User.IsInRole("SuperAdmin") ? "My attendance" : "Employee dashboard")</span></a>
             @if (User.IsInRole("SuperAdmin") || User.IsInRole("HR"))
             {
                 <a href="/attendance/employees"><svg viewBox="0 0 24 24"><use href="#team"/></svg><span class="short-label">Employees</span><span class="full-label">Employees</span></a>
@@ -88,7 +88,7 @@
             <a href="/account/photo">Profile photo</a>
             <a href="/account/password">Change password</a>
             @if (User.IsInRole("SuperAdmin")) { <a href="/dashboard">View dashboard</a> }
-            else { <a href="/attendance">My attendance</a> }
+            else { <a href="/attendance">Employee dashboard</a> }
             <form id="logout" method="post" action="/logout" asp-antiforgery="true"><button>Sign out</button></form>
         </div>
     </details>

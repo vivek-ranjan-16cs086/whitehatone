@@ -65,12 +65,14 @@ public static class WhitehatApi
     private const string Issuer = "Whitehatone";
     private const string Audience = "Whitehatone.Api";
     private const int Lifetime = 900;
-    private sealed record Credentials(string Email, string Password, string? Invite = null)
+    private record LoginCredentials(string Email, string Password)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public bool Valid => Email is { Length: > 0 and <= 254 } && new EmailAddressAttribute().IsValid(Email)
             && Password is { Length: >= 12 and <= 128 };
     }
+    private sealed record RegistrationCredentials(string Email, string Password, string? Invite = null)
+        : LoginCredentials(Email, Password);
 
     public static void AddWhitehatApi(this WebApplicationBuilder builder)
     {
@@ -239,7 +241,7 @@ public static class WhitehatApi
         api.MapAttendance();
     }
 
-    private static async Task<IResult> Register(Credentials input, IConfiguration config,
+    private static async Task<IResult> Register(RegistrationCredentials input, IConfiguration config,
         [Microsoft.AspNetCore.Mvc.FromServices] Accounts db, [Microsoft.AspNetCore.Mvc.FromServices] UserManager<IdentityUser> users, IHostEnvironment environment)
     {
         if (config["Registration:Invite"] is not { Length: >= 32 } expected || input.Invite is null
@@ -254,7 +256,7 @@ public static class WhitehatApi
 
     private record TokenResponse(string AccessToken, string TokenType, int ExpiresIn);
 
-    private static async Task<IResult> Login(Credentials input, [Microsoft.AspNetCore.Mvc.FromServices] AccountLogin login,
+    private static async Task<IResult> Login(LoginCredentials input, [Microsoft.AspNetCore.Mvc.FromServices] AccountLogin login,
         [Microsoft.AspNetCore.Mvc.FromServices] SymmetricSecurityKey key, HttpResponse response)
     {
         if (!input.Valid) return Results.Unauthorized();

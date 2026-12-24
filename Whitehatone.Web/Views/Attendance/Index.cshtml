@@ -1,20 +1,36 @@
 @inject Microsoft.Extensions.Configuration.IConfiguration FaceConfig
 @model MyAttendance
-@{ ViewData["Title"] = "My attendance"; }
-<partial name="_Title" />
+@{ ViewData["Title"] = "Employee dashboard"; }
+@if (Model == null)
+{
+    <partial name="_Title" />
+}
 @if (Model != null)
 {
     var day = Model.Today;
     var nextIn = day.Punches.LastOrDefault()?.CheckIn != true;
     var faceOnlyTest = ViewBag.FaceOnlyTest == true;
+    var canPunch = !nextIn || day.Punches.Length == 0 || Model.Shift.MultiplePunches;
+    <div class="employee-welcome">
+        <div>
+            <p class="employee-welcome-date"><time datetime="@day.Day.ToString("yyyy-MM-dd")">@day.Day.ToString("dddd, dd MMMM yyyy")</time> · IST</p>
+            <h1>Welcome, @Model.Employee.Name</h1>
+            <p>@string.Join(" · ", new[] { Model.Employee.Designation, Model.Employee.Department }.Where(value => !string.IsNullOrWhiteSpace(value)))</p>
+        </div>
+        <a href="#attendance-calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg>Attendance calendar</a>
+    </div>
+    @if ((ViewBag.Error ?? TempData["Error"]) is string error) { <p class="notice error" role="alert">@error</p> }
+    else if (TempData["Saved"] is string message) { <p class="notice" role="status">@message</p> }
     <div class="stats my-attendance-summary">
         <article class="my-attendance-status"><div><time datetime="@day.Day.ToString("yyyy-MM-dd")">@day.Day.ToString("ddd, dd MMM")</time><strong id="today-status">@day.Status</strong></div></article>
         <article><div>Time worked<strong id="today-worked">@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</strong></div></article>
         <article><div>@Model.Shift.Name starts<strong>@Model.Shift.Start.ToString("HH:mm")</strong></div></article>
     </div>
+    <div class="employee-dashboard-grid">
+    <div class="employee-dashboard-main">
     <section class="my-attendance-punch" aria-labelledby="punch-title">
         <div class="heading my-attendance-heading">
-            <div><h2 id="punch-title">Record attendance</h2><span>@Model.Employee.Name</span></div>
+            <div><h2 id="punch-title">Record attendance</h2></div>
             <div class="my-attendance-office"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>@Model.Office.Name</span></div>
         </div>
         @if (ViewBag.FaceEnabled != true)
@@ -45,11 +61,11 @@
                     </div>
                 </div>
                 <div class="camera-instructions" role="status" aria-live="polite">
-                    <strong id="camera-step">Ready for @(nextIn ? "clock-in" : "clock-out")</strong>
-                    <span id="camera-status">@(faceOnlyTest ? "Local face-only test. Look at the camera to record attendance." : $"Look at the camera and allow location access within {Model.Office.RadiusMeters} metres of this office.")</span>
+                    <strong id="camera-step">@(canPunch ? $"Ready for {(nextIn ? "clock-in" : "clock-out")}" : "Shift completed")</strong>
+                    <span id="camera-status">@(!canPunch ? "Your shift attendance is complete." : faceOnlyTest ? "Local face-only test. Look at the camera to record attendance." : $"Look at the camera and allow location access within {Model.Office.RadiusMeters} metres of this office.")</span>
                 </div>
                 <div class="camera-actions">
-                    <button id="punch-button" class="primary" type="submit" disabled="@(nextIn && day.Punches.Length > 0 && !Model.Shift.MultiplePunches)">@(nextIn ? "Clock in" : "Clock out")</button>
+                    <button id="punch-button" class="primary" type="submit" disabled="@(!canPunch)">@(nextIn ? "Clock in" : "Clock out")</button>
                     <button id="cancel-camera" type="button" hidden>Cancel</button>
                 </div>
             </div>
@@ -64,5 +80,28 @@
         <script src="~/js/attendance.js" asp-append-version="true" defer></script>
         }
     </section>
+    <section class="employee-shift-card" aria-labelledby="employee-shift-title">
+        <div class="employee-card-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg><h2 id="employee-shift-title">My shift · @Model.Shift.Name</h2></div>
+        <dl class="employee-shift-details">
+            <div><dt>Start time</dt><dd>@Model.Shift.Start.ToString("HH:mm")</dd></div>
+            <div><dt>Full day</dt><dd>@(Model.Shift.FullDayMinutes / 60)h @(Model.Shift.FullDayMinutes % 60)m</dd></div>
+            <div><dt>Half day</dt><dd>@(Model.Shift.HalfDayMinutes / 60)h @(Model.Shift.HalfDayMinutes % 60)m</dd></div>
+            <div><dt>Grace period</dt><dd>@Model.Shift.GraceMinutes min</dd></div>
+        </dl>
+        <p class="employee-shift-note">@(Model.Shift.MultiplePunches ? "Multiple punches allowed" : "One clock-in and clock-out per shift") · @Model.Office.RadiusMeters m office radius</p>
+    </section>
+    </div>
+    <div class="employee-dashboard-history">
     <partial name="_AttendanceHistory" model="(AttendanceHistoryView)ViewBag.History" />
+    </div>
+    <section class="employee-account-card" aria-labelledby="employee-account-title">
+        <div class="employee-card-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg><h2 id="employee-account-title">My account</h2></div>
+        <div class="employee-account-links">
+            <a href="/account/profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg><span><strong>Edit profile</strong><small>Personal details</small></span><span aria-hidden="true">›</span></a>
+            <a href="/account/photo"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#camera"/></svg><span><strong>Profile photo</strong><small>Update your picture</small></span><span aria-hidden="true">›</span></a>
+            <a href="/account/password"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg><span><strong>Change password</strong><small>Account security</small></span><span aria-hidden="true">›</span></a>
+            <button form="logout"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#exit"/></svg><span><strong>Sign out</strong><small>End your session</small></span><span aria-hidden="true">›</span></button>
+        </div>
+    </section>
+    </div>
 }
