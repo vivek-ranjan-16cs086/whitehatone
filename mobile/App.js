@@ -157,7 +157,7 @@ export default function App() {
     const session = { cancelled: false, ready: null, submitting: false };
     const cameraReady = new Promise(resolve => { session.ready = resolve; });
     cameraSession.current = session;
-    setCameraPrompt('Live check 1 of 4. Look straight at the camera.');
+    setCameraPrompt('Live check 1 of 5. Look straight at the camera.');
     setCameraResult(null);
     setPictureSize(undefined);
     setCameraVisible(true);
@@ -172,11 +172,12 @@ export default function App() {
         .sort((a,b) => a.dimensions[0] * a.dimensions[1] - b.dimensions[0] * b.dimensions[1]);
       if (smallSizes.length) { setPictureSize(smallSizes[0].size); await delay(500); }
       if (session.cancelled) return;
-      await speakPrompt('Look straight at the camera.');
-      let lastSpokenStep = 1;
+      void speakPrompt('Look straight at the camera.');
+      let lastSpokenAction = 'match';
+      let matchedAnnounced = false;
       const deadline = Date.now() + 135000;
       while (!session.cancelled && Date.now() < deadline) {
-        await delay(650);
+        await delay(lastSpokenAction === 'blink' ? 60 : 160);
         if (session.cancelled) return;
         const photo = await camera.current.takePictureAsync({base64:true, quality:0.25, shutterSound:false});
         try {
@@ -186,21 +187,22 @@ export default function App() {
           const result = await post('attendance/me/punch-frames', { requestId, checkIn, ticket, frame: photo.base64 });
           if (session.cancelled) return;
           pending.current.ticket = result.ticket || ticket;
-          setCameraPrompt(`Live check ${result.step} of 4. ${result.message}${result.holdSecondsRemaining ? ` ${result.holdSecondsRemaining}s remaining.` : ''}`);
-          if (!result.ready && result.face === true && result.step > lastSpokenStep) {
-            lastSpokenStep = result.step;
+          setCameraPrompt(`${result.action === 'finish' ? 'Finishing live check' : `Live check ${result.step} of ${result.totalSteps || 5}`}. ${result.message}`);
+          if (!result.ready && result.face === true && result.action !== lastSpokenAction) {
+            const action = result.action;
+            lastSpokenAction = action;
             const prompts = {
-              2:'Turn left and hold for three seconds.',
-              3:'Turn right and hold for three seconds.',
-              4:'Turn straight and look at the camera.'
+              left:'Turn your head slightly left.',
+              right:'Turn your head slightly right.',
+              straight:'Look straight at the camera.',
+              blink:'Look straight and blink once, slowly.',
+              finish:'Look straight briefly to finish verification.'
             };
-            if (result.step === 2) {
-              setCameraPrompt('Live check 1 of 4. Face matched. Now verifying liveness and anti-spoofing.');
-              await speakPrompt('Face matched. Now verifying liveness and anti-spoofing.');
-              if (session.cancelled) return;
-              setCameraPrompt(`Live check 2 of 4. ${prompts[2]}`);
-            }
-            if (prompts[result.step]) await speakPrompt(prompts[result.step]);
+            const prefix = matchedAnnounced ? '' : 'Face matched. Now verifying liveness and anti-spoofing. ';
+            matchedAnnounced = true;
+            if (prompts[action]) void Speech.stop().then(() => {
+              if (!session.cancelled && lastSpokenAction === action) return speakPrompt(prefix + prompts[action]);
+            }).catch(() => {});
           }
           if (!result.ready) continue;
           session.submitting = true;
@@ -211,6 +213,7 @@ export default function App() {
           setCameraResult('passed');
           setCameraPrompt(checkIn ? 'Clocked in successfully.' : 'Clocked out successfully.');
           setMessage(checkIn ? 'Clocked in successfully.' : 'Clocked out successfully.');
+          await Speech.stop().catch(() => {});
           await Promise.all([delay(2300), speakPrompt(checkIn ? 'Liveness verified. Clocked in successfully.' : 'Liveness verified. Clocked out successfully.')]);
           return;
         } finally {

@@ -436,7 +436,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         if (!local.LivenessValidated) throw new AttendanceError("Live verification is disabled in the site configuration.");
         await retries.CheckAttempt(employee.Id, userId);
         var result = await challenge.CheckFrame(userId, input.RequestId, input.CheckIn, input.Frame, input.Ticket,
-            (checkLiveness, observe) => local.VerifyCameraFrame(userId, face, input.Frame, checkLiveness, observe));
+            (checkLiveness, checkEyes, observe) => local.VerifyCameraFrame(userId, face, input.Frame, checkLiveness, checkEyes, observe));
         if (result.Ready) await retries.Complete(employee.Id, userId);
         return result;
     }

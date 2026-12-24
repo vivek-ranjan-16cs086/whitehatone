@@ -22,6 +22,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
     private FaceDetectorYN? detector;
     private Net? encoder;
     private PassiveLiveness? liveness;
+    private EyeStateDetector? eyes;
 
     public string? UnavailableReason
     {
@@ -33,7 +34,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
             if (!OperatingSystem.IsWindows() || !Environment.Is64BitProcess)
                 return "The face matcher requires a 64-bit Windows application process.";
             if (!File.Exists(DetectorFile) || !File.Exists(EncoderFile) ||
-                (config.GetValue("Face:LivenessValidated", false) && !File.Exists(Path.Combine(Models, "MiniFAS-minifasnet_v2.onnx"))))
+                (config.GetValue("Face:LivenessValidated", false) && (!File.Exists(Path.Combine(Models, "MiniFAS-minifasnet_v2.onnx")) || !File.Exists(Path.Combine(Models, "ocec_s.onnx")))))
                 return "The face model files are missing from the deployment.";
             return null;
         }
@@ -49,11 +50,11 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
     public Task Verify(string account, byte[] reference, byte[]? image) => Match(account, reference, image, true);
 
     public Task ComparePortraits(string account, byte[] reference, byte[] image) => Match(account, reference, image);
-    public Task VerifyCameraFrame(string account, byte[] reference, byte[] image, bool checkLiveness, Action<double, double, double, double> observe) =>
-        Match(account, reference, image, attendance: true, observe: observe, checkLiveness: checkLiveness);
+    public Task VerifyCameraFrame(string account, byte[] reference, byte[] image, bool checkLiveness, bool checkEyes, Action<CameraPose> observe) =>
+        Match(account, reference, image, attendance: true, observe: observe, checkLiveness: checkLiveness, checkEyes: checkEyes);
 
     private async Task<byte[]> Match(string account, byte[]? reference, byte[]? image, bool attendance = false,
-        Action<double, double, double, double>? observe = null, bool checkLiveness = true)
+        Action<CameraPose>? observe = null, bool checkLiveness = true, bool checkEyes = false)
     {
         if (!Enabled) throw new AttendanceError("Local face verification requires a configured 64-bit Windows host.");
         if (image is not { Length: > 3 and <= 2097152 })
@@ -68,7 +69,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
                 if (diagnostics) logger.LogInformation("Face verification stopped before comparison: liveness validation pending");
                 throw new AttendanceError("Automatic punches are pending liveness validation. Contact HR for manual attendance.");
             }
-            using var live = Encode(image, requireLiveness && checkLiveness, observe);
+            using var live = Encode(image, requireLiveness && checkLiveness, observe, checkEyes);
             if (reference == null)
             {
                 if (!live.GetArray(out float[] features) || features.Length != 128)
@@ -138,10 +139,10 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         {
             (double Yaw, double Width, double X, double Y) pose = default;
             if (!config.GetValue("Face:LivenessValidated", false)) throw new AttendanceError("Live enrollment requires validated liveness.");
-            using var embedding = Encode(frame, requireLiveness, observe: (yaw, width, x, y) =>
+            using var embedding = Encode(frame, requireLiveness, observe: measured =>
             {
-                pose = (yaw, width, x, y);
-                onPosition?.Invoke(x, y);
+                pose = (measured.Yaw, measured.Width, measured.X, measured.Y);
+                onPosition?.Invoke(measured.X, measured.Y);
             });
             if (!embedding.GetArray(out float[] features) || features.Length != 128)
                 throw new AttendanceError("Face measurement unavailable.");
@@ -150,7 +151,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         finally { gate.Release(); }
     }
 
-    private Mat Encode(byte[] bytes, bool requireLiveness = false, Action<double,double,double,double>? observe = null)
+    private Mat Encode(byte[] bytes, bool requireLiveness = false, Action<CameraPose>? observe = null, bool checkEyes = false)
     {
         if (!(bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 }) ||
             bytes.AsSpan().StartsWith(new byte[] { 137,80,78,71,13,10,26,10 })))
@@ -185,9 +186,25 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
             var eyeLeft = faces.At<float>(0, 4);
             var eyeRight = faces.At<float>(0, 6);
             var yaw = (faces.At<float>(0, 8) - (eyeLeft + eyeRight) / 2) / Math.Max(1, eyeRight - eyeLeft);
-            observe(yaw, faceWidth / scaled.Width,
+            var eyeState = EyeState.Unknown;
+            if (checkEyes && Math.Abs(yaw) <= .20)
+            {
+                try
+                {
+                    eyes ??= new EyeStateDetector(Path.Combine(Models, "ocec_s.onnx"));
+                    eyeState = eyes.Observe(original,
+                        new Point2f((float)(eyeLeft / scale), (float)(faces.At<float>(0, 5) / scale)),
+                        new Point2f((float)(eyeRight / scale), (float)(faces.At<float>(0, 7) / scale)));
+                }
+                catch (Microsoft.ML.OnnxRuntime.OnnxRuntimeException ex)
+                {
+                    logger.LogError(ex, "Eye state inference unavailable");
+                    throw new AttendanceError("Blink verification is unavailable. Contact HR.");
+                }
+            }
+            observe(new CameraPose(yaw, faceWidth / scaled.Width,
                 (faceX + faceWidth / 2) / scaled.Width,
-                (faceY + faceHeight / 2) / scaled.Height);
+                (faceY + faceHeight / 2) / scaled.Height, eyeState));
         }
 
         // YuNet landmarks in SFace order: eyes, nose and mouth corners.
@@ -238,6 +255,7 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         detector?.Dispose();
         encoder?.Dispose();
         liveness?.Dispose();
+        eyes?.Dispose();
         gate.Dispose();
     }
 }

@@ -160,6 +160,13 @@
         if (!navigator.mediaDevices?.getUserMedia)
             throw new Error("Camera unavailable. Open the site over HTTPS with a supported browser.");
         let stream;
+        let blinkTimer;
+        const blinkFrames = [];
+        function stopBlinkFrames() {
+            clearInterval(blinkTimer);
+            blinkTimer = undefined;
+            blinkFrames.length = 0;
+        }
         try {
             stream = await camera.open();
             if (signal.aborted) return;
@@ -169,18 +176,33 @@
             await video.play();
             if (signal.aborted) return;
             sizePreview();
-            heading.textContent = "Live check 1 of 4";
+            heading.textContent = "Live check 1 of 5";
             message.textContent = "Center your face in the guide and look straight ahead.";
-            await speak("Look straight at the camera.", "step-1");
+            void speak("Look straight at the camera.", "step-1");
             const context = canvas.getContext("2d");
             const deadline = Date.now() + 135000;
             let ticket = "";
             let matchedAnnounced = false;
-            while (!signal.aborted && Date.now() < deadline) {
-                await new Promise(resolve => setTimeout(resolve, 650));
-                if (signal.aborted) return;
+            let currentAction = "match";
+            function sampleFrame() {
                 camera.draw(video, canvas, context);
-                const encoded = camera.jpeg(canvas);
+                return camera.jpeg(canvas);
+            }
+            function startBlinkFrames() {
+                if (blinkTimer !== undefined) return;
+                blinkTimer = setInterval(() => {
+                    if (signal.aborted) return;
+                    try {
+                        blinkFrames.push({encoded:sampleFrame(), at:Date.now()});
+                        if (blinkFrames.length > 8) blinkFrames.shift();
+                    } catch { /* Wait for the next available video frame. */ }
+                }, 100);
+            }
+            while (!signal.aborted && Date.now() < deadline) {
+                await delay(currentAction === "blink" ? 80 : 160);
+                if (signal.aborted) return;
+                while (blinkFrames.length && Date.now() - blinkFrames[0].at > 1200) blinkFrames.shift();
+                const encoded = blinkFrames.shift()?.encoded || sampleFrame();
                 const data = new FormData();
                 data.append("frame", encoded);
                 data.append("requestId", form.elements.RequestId.value);
@@ -194,29 +216,31 @@
                 if (signal.aborted) return;
                 if (!response.ok) throw new Error(result.message || "Camera verification is unavailable.");
                 ticket = result.ticket || ticket;
-                const liveStep = Math.min(result.step, 4);
-                heading.textContent = `Live check ${liveStep} of 4`;
+                if (result.action && result.action !== currentAction) {
+                    stopBlinkFrames();
+                    currentAction = result.action;
+                    if (currentAction === "blink") startBlinkFrames();
+                }
+                const totalSteps = result.totalSteps || 5;
+                const liveStep = Math.min(result.step, totalSteps);
+                heading.textContent = result.action === "finish" ? "Finishing live check" : `Live check ${liveStep} of ${totalSteps}`;
                 setFrameState(result.inFrame ? "ready" : "searching");
-                const remaining = result.holdSecondsRemaining;
-                message.textContent = (result.message || "Center your face in the guide.") +
-                    (remaining != null && remaining < 3 ? ` Hold for ${remaining} more second${remaining === 1 ? "" : "s"}.` : "");
+                message.textContent = result.message || "Center your face in the guide.";
                 const prompts = {
-                    2: "Turn left and hold for three seconds.",
-                    3: "Turn right and hold for three seconds.",
-                    4: "Turn straight and look at the camera."
+                    left: "Turn your head slightly left.",
+                    right: "Turn your head slightly right.",
+                    straight: "Look straight at the camera.",
+                    blink: "Look straight and blink once, slowly.",
+                    finish: "Look straight briefly to finish verification."
                 };
                 show({face: result.face, liveness: result.liveness});
                 if (result.face === false || result.liveness === false) setFrameState("searching", result.face === false ? "Face mismatch" : "Liveness pending");
-                if (!matchedAnnounced && liveStep === 2 && result.face === true) {
+                if (!matchedAnnounced && result.face === true) {
                     matchedAnnounced = true;
-                    heading.textContent = "Live check 1 of 4 — Face matched";
-                    message.textContent = "Now verifying liveness and anti-spoofing.";
-                    await speak("Face matched. Now verifying liveness and anti-spoofing.", "face-matched");
-                    if (signal.aborted) return;
-                    heading.textContent = "Live check 2 of 4";
-                    message.textContent = prompts[2];
+                    void speak("Face matched. Now verifying liveness and anti-spoofing. " + (prompts[result.action] || ""), result.action);
+                } else if (!result.ready && prompts[result.action] && result.face === true) {
+                    void speak(prompts[result.action], result.action);
                 }
-                if (!result.ready && prompts[liveStep] && result.face === true) await speak(prompts[liveStep], `step-${liveStep}`);
                 if (result.ready) {
                     canvas.hidden = false;
                     setFrameState("captured");
@@ -225,6 +249,7 @@
             }
             if (!signal.aborted) throw new Error("Capture timed out. Center your face and try again.");
         } finally {
+            stopBlinkFrames();
             stream?.getTracks().forEach(track => track.stop());
             stopCamera();
         }
