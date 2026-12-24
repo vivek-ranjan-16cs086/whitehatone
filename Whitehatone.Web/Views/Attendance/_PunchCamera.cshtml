@@ -5,7 +5,7 @@
     var canPunch = !nextIn || Model.Today.Punches.Length == 0 || Model.Shift.MultiplePunches;
 }
 <form asp-action="Punch" method="post" id="gps" class="filters" hidden data-dashboard="true" data-multiple="@Model.Shift.MultiplePunches.ToString().ToLowerInvariant()"
-      data-face-only="@(faceOnlyTest ? "true" : "false")" data-frame-url="@Url.Action("PunchCamera", "Attendance")" data-retry-after="@Model.RetryAfterSeconds">
+      data-face-only="@(faceOnlyTest ? "true" : "false")" data-frame-url="@Url.Action("PunchCamera", "Attendance")" data-time-url="@Url.Action("PunchTime", "Attendance")" data-location-url="@Url.Action("PunchLocation", "Attendance")" data-retry-after="@Model.RetryAfterSeconds">
     @if (Model.FaceRequired) { <input type="hidden" name="FaceImage"> }
     <input type="hidden" name="CheckIn" value="@(nextIn ? "true" : "false")">
     <input type="hidden" name="RequestId" value="@Guid.NewGuid()">
@@ -18,7 +18,7 @@
                 <div class="punch-success-icon" aria-hidden="true"></div>
                 <strong id="punch-success-title"></strong>
                 <span id="punch-success-time"></span>
-                <span class="punch-success-note">Face verified · Attendance recorded</span>
+                <span id="punch-result-note" class="punch-success-note"></span>
             </div>
         </div>
         <div class="attendance-capture-details">
@@ -29,12 +29,12 @@
             <div class="camera-actions">
                 <button id="cancel-camera" type="button" hidden>Cancel</button>
             </div>
-            <ul aria-label="Attendance verification checks" aria-live="polite" id="punch-checks">
-                <li data-check="face" data-state="pending"><span>Face match</span><strong>Pending</strong></li>
-                <li data-check="liveness" data-state="pending"><span>Live check</span><strong>Pending</strong></li>
-                <li data-check="location" data-state="@(faceOnlyTest ? "skipped" : "pending")"><span>Office location</span><strong>@(faceOnlyTest ? "Skipped (test)" : "Pending")</strong></li>
-                <li data-check="time" data-state="pending"><span>Punch order</span><strong>Pending</strong></li>
-            </ul>
         </div>
+        <ul aria-label="Attendance verification checks" aria-live="polite" id="punch-checks">
+            <li data-check="time" data-state="pending"><span>Time</span><strong>Pending</strong></li>
+            <li data-check="location" data-state="@(faceOnlyTest ? "skipped" : "pending")"><span>Location</span><strong>@(faceOnlyTest ? "Skipped (test)" : "Pending")</strong></li>
+            <li data-check="face" data-state="pending"><span>Face match</span><strong>Pending</strong></li>
+            <li data-check="liveness" data-state="pending"><span>Live check</span><strong>Pending</strong></li>
+        </ul>
     </div>
 </form>

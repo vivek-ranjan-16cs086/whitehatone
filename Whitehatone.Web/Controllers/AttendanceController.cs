@@ -214,6 +214,23 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         return RedirectToAction(nameof(Capture));
     }
 
+    [HttpPost("punch-time")]
+    public async Task<IActionResult> PunchTime([FromForm] Guid requestId, [FromForm] bool checkIn)
+    {
+        if (!ModelState.IsValid || !Request.Form.ContainsKey("CheckIn")) return BadRequest(new { message = "Invalid attendance action." });
+        try { await service.CheckPunchTime(Account, requestId, checkIn, FaceOnlyTest); return Ok(new { passed = true }); }
+        catch (AttendanceError e) { return BadRequest(new { message = e.Message }); }
+    }
+
+    [HttpPost("punch-location")]
+    public async Task<IActionResult> PunchLocation([FromForm] double latitude, [FromForm] double longitude)
+    {
+        if (!ModelState.IsValid || (!FaceOnlyTest && (!Request.Form.ContainsKey("Latitude") || !Request.Form.ContainsKey("Longitude"))))
+            return BadRequest(new { message = "Invalid attendance location." });
+        try { await service.CheckPunchLocation(Account, latitude, longitude, FaceOnlyTest); return Ok(new { passed = true }); }
+        catch (AttendanceError e) { return BadRequest(new { message = e.Message }); }
+    }
+
     [HttpPost("punch-camera"), RequestSizeLimit(800000)]
     public async Task<IActionResult> PunchCamera([FromForm] byte[]? frame, [FromForm] Guid requestId,
         [FromForm] bool checkIn, [FromForm] string? ticket)

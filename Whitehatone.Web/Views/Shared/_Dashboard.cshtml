@@ -118,10 +118,9 @@
 @if (!managesAttendance)
 {
     <nav class="employee-bottom-nav" aria-label="Employee navigation">
-        <a href="/attendance/punch" aria-current="@(attendancePath is "/attendance" or "/attendance/punch" ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#camera"/></svg>Attendance</a>
-        <a href="/attendance/history" aria-current="@(attendancePath == "/attendance/history" ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg>History</a>
-        <a href="/attendance/my-shift" aria-current="@(attendancePath == "/attendance/my-shift" ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg>Shift</a>
+        <a href="/attendance/punch" aria-current="@(attendancePath is "/attendance" or "/attendance/punch" ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Home</a>
         <a href="/account/profile" aria-current="@(attendancePath.StartsWith("/account", StringComparison.OrdinalIgnoreCase) ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>Profile</a>
+        <button type="button" id="employee-more" aria-controls="rail" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#menu"/></svg>More</button>
     </nav>
 }
 </div>

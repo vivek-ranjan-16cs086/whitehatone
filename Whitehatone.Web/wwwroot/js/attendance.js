@@ -14,32 +14,39 @@
     const success = document.getElementById("punch-success");
     const successTitle = document.getElementById("punch-success-title");
     const successTime = document.getElementById("punch-success-time");
+    const resultNote = document.getElementById("punch-result-note");
     const cameraStage = document.querySelector(".attendance-camera-stage");
     const camera = window.attendanceCamera;
     const faceOnly = form.dataset.faceOnly === "true";
-    const checkKeys = ["face", "liveness", "location", "time"];
+    const checkKeys = ["time", "location", "face", "liveness"];
+    let checkStates = {};
     let captureSession;
     let shiftComplete = button.disabled;
     let cooldownUntil = 0;
     let cooldownTimer;
     let lastSpoken = "";
 
-    function speak(messageText) {
-        if (!("speechSynthesis" in window) || !messageText) return;
-        const prompt = /turn.*left/i.test(messageText) ? "Turn left"
-            : /turn.*right/i.test(messageText) ? "Turn right"
-            : /(look straight ahead|center)/i.test(messageText) ? "Center" : null;
-        if (!prompt || prompt === lastSpoken) return;
-        lastSpoken = prompt;
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(prompt);
-        utterance.lang = "en-IN";
-        utterance.rate = 0.9;
-        const indianVoice = window.speechSynthesis.getVoices().find(voice =>
-            voice.lang?.toLowerCase().replace("_", "-").startsWith("en-in"));
-        if (indianVoice) utterance.voice = indianVoice;
-        window.speechSynthesis.speak(utterance);
+    function speak(prompt, key = prompt) {
+        if (!("speechSynthesis" in window) || !prompt || key === lastSpoken) return Promise.resolve();
+        lastSpoken = key;
+        return new Promise(resolve => {
+            const done = () => { clearTimeout(timeout); resolve(); };
+            const timeout = setTimeout(done, 9000);
+            try {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(prompt);
+                utterance.lang = "en-IN";
+                utterance.rate = 0.9;
+                const indianVoice = window.speechSynthesis.getVoices().find(voice =>
+                    voice.lang?.toLowerCase().replace("_", "-").startsWith("en-in"));
+                if (indianVoice) utterance.voice = indianVoice;
+                utterance.onend = utterance.onerror = done;
+                window.speechSynthesis.speak(utterance);
+            } catch { done(); }
+        });
     }
+
+    const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
     function setCooldown(seconds) {
         clearInterval(cooldownTimer);
@@ -76,13 +83,17 @@
     video.addEventListener("resize", sizePreview);
     window.addEventListener("resize", sizePreview);
 
-    function show(checks = {}) {
+    function show(checks = null) {
+        if (checks === null) checkStates = {};
+        else for (const key of checkKeys) {
+            if (checks[key] !== undefined && checks[key] !== null) checkStates[key] = checks[key];
+        }
         for (const key of checkKeys) {
             const state = key === "location" && faceOnly ? "skipped"
-                : checks[key] === true ? "passed" : checks[key] === false ? "failed" : "pending";
+                : checkStates[key] === true ? "passed" : checkStates[key] === false ? "failed" : "pending";
             const item = list.querySelector('[data-check="' + key + '"]');
             item.dataset.state = state;
-            item.querySelector("strong").textContent = {skipped:"Skipped (test)", passed:"✓ Passed", failed:"✗ Failed", pending:"Pending"}[state];
+            item.querySelector("strong").textContent = {skipped:"Skipped (test)", passed:"Passed", failed:"Failed", pending:"Pending"}[state];
         }
     }
     function stopCamera() {
@@ -93,6 +104,7 @@
     function resetPreview() {
         stopCamera();
         success.hidden = true;
+        success.removeAttribute("data-result");
         cameraStage?.removeAttribute("data-complete");
         canvas.hidden = true;
         image.style.width = image.style.height = "100%";
@@ -100,12 +112,14 @@
     }
     cancel.onclick = () => {
         captureSession?.abort();
+        window.speechSynthesis?.cancel();
         resetPreview();
         heading.textContent = "Capture cancelled";
         message.textContent = "Click the attendance button when you are ready.";
     };
     window.addEventListener("pagehide", () => {
         captureSession?.abort();
+        window.speechSynthesis?.cancel();
         stopCamera();
         clearInterval(cooldownTimer);
     });
@@ -125,6 +139,23 @@
         return result;
     }
 
+    async function preflight(url, data, signal) {
+        const response = await fetch(url, {method:"POST", body:data, headers:{Accept:"application/json"}, redirect:"manual", signal});
+        const result = await readJson(response);
+        if (!response.ok || !result.passed) throw new Error(result.message || "Attendance verification failed.");
+    }
+
+    async function showResult(passed, title, note, time, audioPrompt) {
+        cancel.hidden = true;
+        success.dataset.result = passed ? "passed" : "failed";
+        successTitle.textContent = title;
+        successTime.textContent = time || "";
+        if (resultNote) resultNote.textContent = note;
+        success.hidden = false;
+        cameraStage?.setAttribute("data-complete", "true");
+        await Promise.all([delay(2200), speak(audioPrompt, passed ? "result-success" : "result-failed")]);
+    }
+
     async function capture(signal) {
         if (!navigator.mediaDevices?.getUserMedia)
             throw new Error("Camera unavailable. Open the site over HTTPS with a supported browser.");
@@ -138,11 +169,13 @@
             await video.play();
             if (signal.aborted) return;
             sizePreview();
-            heading.textContent = "Position your face";
+            heading.textContent = "Live check 1 of 4";
             message.textContent = "Center your face in the guide and look straight ahead.";
+            await speak("Look straight at the camera.", "step-1");
             const context = canvas.getContext("2d");
             const deadline = Date.now() + 135000;
             let ticket = "";
+            let matchedAnnounced = false;
             while (!signal.aborted && Date.now() < deadline) {
                 await new Promise(resolve => setTimeout(resolve, 650));
                 if (signal.aborted) return;
@@ -161,11 +194,29 @@
                 if (signal.aborted) return;
                 if (!response.ok) throw new Error(result.message || "Camera verification is unavailable.");
                 ticket = result.ticket || ticket;
-                heading.textContent = `Live check ${result.ready ? 3 : Math.min(result.step, 3)} of 3`;
+                const liveStep = Math.min(result.step, 4);
+                heading.textContent = `Live check ${liveStep} of 4`;
                 setFrameState(result.inFrame ? "ready" : "searching");
-                message.textContent = result.message || "Center your face in the guide.";
-                speak(message.textContent);
+                const remaining = result.holdSecondsRemaining;
+                message.textContent = (result.message || "Center your face in the guide.") +
+                    (remaining != null && remaining < 3 ? ` Hold for ${remaining} more second${remaining === 1 ? "" : "s"}.` : "");
+                const prompts = {
+                    2: "Turn left and hold for three seconds.",
+                    3: "Turn right and hold for three seconds.",
+                    4: "Turn straight and look at the camera."
+                };
                 show({face: result.face, liveness: result.liveness});
+                if (result.face === false || result.liveness === false) setFrameState("searching", result.face === false ? "Face mismatch" : "Liveness pending");
+                if (!matchedAnnounced && liveStep === 2 && result.face === true) {
+                    matchedAnnounced = true;
+                    heading.textContent = "Live check 1 of 4 — Face matched";
+                    message.textContent = "Now verifying liveness and anti-spoofing.";
+                    await speak("Face matched. Now verifying liveness and anti-spoofing.", "face-matched");
+                    if (signal.aborted) return;
+                    heading.textContent = "Live check 2 of 4";
+                    message.textContent = prompts[2];
+                }
+                if (!result.ready && prompts[liveStep] && result.face === true) await speak(prompts[liveStep], `step-${liveStep}`);
                 if (result.ready) {
                     canvas.hidden = false;
                     setFrameState("captured");
@@ -203,25 +254,40 @@
         captureSession = session;
         const action = button.textContent.trim();
         let recorded = false;
+        let activeCheck = "time";
+        lastSpoken = "";
         show();
         try {
+            const data = new FormData(form);
+            heading.textContent = "Checking time";
+            message.textContent = "Verifying your attendance punch order.";
+            void speak("Checking attendance time.", "preflight-time");
+            await preflight(form.dataset.timeUrl, data, session.signal);
+            if (session.signal.aborted) return;
+            show({time:true});
+            activeCheck = "location";
+            heading.textContent = "Checking location";
+            message.textContent = "Verifying your assigned office location.";
+            if (!faceOnly) {
+                const {coords} = await locate();
+                if (session.signal.aborted) return;
+                data.set("Latitude", coords.latitude);
+                data.set("Longitude", coords.longitude);
+                await preflight(form.dataset.locationUrl, data, session.signal);
+                if (session.signal.aborted) return;
+                show({location:true});
+            }
+            activeCheck = "face";
             heading.textContent = "Opening camera";
             message.textContent = "Allow camera access to continue.";
-            const data = new FormData(form);
             const captured = await capture(session.signal);
             if (session.signal.aborted || !captured) return;
             cancel.hidden = true;
             data.set("FaceImage", captured.photo);
             data.set("CaptureTicket", captured.ticket);
-            if (!faceOnly) {
-                heading.textContent = "Checking location";
-                message.textContent = "Getting your location…";
-                const {coords} = await locate();
-                data.set("Latitude", coords.latitude);
-                data.set("Longitude", coords.longitude);
-            }
+            activeCheck = "liveness";
             heading.textContent = "Verifying attendance";
-            message.textContent = "Checking your face…";
+            message.textContent = "Saving your verified attendance.";
             const response = await fetch(form.action, {
                 method: "POST", body: data, headers: {Accept: "application/json"}, redirect: "manual"
             });
@@ -231,22 +297,27 @@
                 setFrameState("failed", result.checks?.liveness === false ? "Live check failed" : result.checks?.face === false ? "Face verification failed" : "Attendance failed");
                 heading.textContent = action + " failed";
                 message.textContent = result.message || "Refresh the page and retry.";
+                await showResult(false, "Verification failed", message.textContent, "", "Verification failed. Please try again.");
                 return;
             }
             if (dashboardFeedback) {
                 recorded = true;
-                dashboardFeedback.textContent = result.message || "Attendance recorded successfully.";
+                const clockedIn = action.toLowerCase() === "clock in";
+                const title = clockedIn ? "Clocked in successfully" : "Clocked out successfully";
+                dashboardFeedback.textContent = result.message || title;
+                await showResult(true, title, "Liveness and anti-spoofing verified.", result.recordedAt,
+                    "Liveness verified. " + title + ".");
                 window.location.reload();
                 return;
             }
             setFrameState("captured", "Face matched");
-            successTitle.textContent = action === "Clock in" ? "Clocked in successfully" : "Clocked out successfully";
+            successTitle.textContent = action.toLowerCase() === "clock in" ? "Clocked in successfully" : "Clocked out successfully";
             successTime.textContent = result.recordedAt;
             success.hidden = false;
             cameraStage?.setAttribute("data-complete", "true");
             form.elements.RequestId.value = result.requestId;
             form.elements.CheckIn.value = String(result.nextIn);
-            button.textContent = result.nextIn ? "Clock in" : "Clock out";
+            button.textContent = result.nextIn ? "Clock In" : "Clock Out";
             shiftComplete = result.nextIn && form.dataset.multiple === "false";
             heading.textContent = shiftComplete ? "Shift completed" : result.nextIn ? "Ready for clock-in" : "Ready for clock-out";
             message.textContent = shiftComplete ? "Your shift attendance is complete." : "Use the button when you are ready for your next punch.";
@@ -259,14 +330,19 @@
                 new CustomEvent('attendance:punch', {detail: {...result, worked}}));
         } catch (error) {
             if (session.signal.aborted) return;
+            if (activeCheck === "face" && checkStates.face === true) activeCheck = "liveness";
+            show({[activeCheck]:false});
             if (error.retryAfterSeconds > 0) {
                 setCooldown(error.retryAfterSeconds);
+                await showResult(false, "Verification paused", message.textContent, "", "Verification failed. Please try again later.");
                 return;
             }
             setFrameState("failed");
             heading.textContent = action + " failed";
             message.textContent = error.name === "NotAllowedError" ? "Camera access was denied. Allow access and retry."
                 : error instanceof TypeError ? "Connection failed. Retry to confirm attendance." : error.message;
+            await showResult(false, activeCheck === "time" ? "Time check failed" : activeCheck === "location" ? "Location check failed" : "Verification failed",
+                message.textContent, "", "Verification failed. Please try again.");
         } finally {
             cancel.hidden = true;
             captureSession = null;

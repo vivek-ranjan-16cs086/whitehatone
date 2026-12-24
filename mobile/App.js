@@ -1,11 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { Camera, CameraView } from 'expo-camera';
 import * as Location from 'expo-location';
 import * as Crypto from 'expo-crypto';
+import * as Speech from 'expo-speech';
 import { File } from 'expo-file-system';
 
 const origin = process.env.EXPO_PUBLIC_API_ORIGIN?.replace(/\/$/, '');
+const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+function speakPrompt(text) {
+  return new Promise(resolve => {
+    const done = () => { clearTimeout(timeout); resolve(); };
+    const timeout = setTimeout(done, 9000);
+    try { Speech.speak(text, {language:'en-IN', rate:0.9, onDone:done, onStopped:done, onError:done}); }
+    catch { done(); }
+  });
+}
 
 function Button({ title, disabled, onPress, tone = 'primary' }) {
   return <Pressable
@@ -29,6 +40,12 @@ export default function App() {
   const [retryUntil, setRetryUntil] = useState(0);
   const [retrySeconds, setRetrySeconds] = useState(0);
   const [step, setStep] = useState(0);
+  const [cameraVisible, setCameraVisible] = useState(false);
+  const [cameraPrompt, setCameraPrompt] = useState('');
+  const [cameraResult, setCameraResult] = useState(null);
+  const [pictureSize, setPictureSize] = useState(undefined);
+  const camera = useRef(null);
+  const cameraSession = useRef(null);
   const ticket = useRef('');
   const poses = ['Face forward', 'Turn gently to either side', 'Turn to the opposite side', 'Return to the center and face forward', 'Hold still'];
   const pending = useRef(null);
@@ -127,40 +144,102 @@ export default function App() {
 
   async function punch(checkIn) {
     if (retryUntil > Date.now()) return;
-    if (!(await Location.requestForegroundPermissionsAsync()).granted ||
-        !(await ImagePicker.requestCameraPermissionsAsync()).granted)
-      throw new Error('Camera and location access are required for a punch.');
     if (pending.current?.checkIn !== checkIn)
       pending.current = { checkIn, requestId: Crypto.randomUUID(), ticket: null };
-    const capture = await ImagePicker.launchCameraAsync({
-      cameraType: ImagePicker.CameraType.front, mediaTypes: ['images'], base64: true, quality: 0.25
-    });
-    if (capture.canceled) return;
-    const photo = capture.assets[0];
+    const { requestId } = pending.current;
+    setMessage('Checking attendance time.');
+    await post('attendance/me/punch-time', {requestId, checkIn});
+    setMessage('Checking office location.');
+    if (!(await Location.requestForegroundPermissionsAsync()).granted) throw new Error('Location access is required for a punch.');
+    const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    await post('attendance/me/punch-location', {latitude:coords.latitude, longitude:coords.longitude});
+    if (!(await Camera.requestCameraPermissionsAsync()).granted) throw new Error('Camera access is required for a punch.');
+    const session = { cancelled: false, ready: null, submitting: false };
+    const cameraReady = new Promise(resolve => { session.ready = resolve; });
+    cameraSession.current = session;
+    setCameraPrompt('Live check 1 of 4. Look straight at the camera.');
+    setCameraResult(null);
+    setPictureSize(undefined);
+    setCameraVisible(true);
     try {
-      if (!photo.base64 || photo.base64.length > 699052)
-        throw new Error('Retake a smaller camera frame.');
-      const { requestId, ticket } = pending.current;
-      const result = await post('attendance/me/punch-frames', { requestId, checkIn, ticket, frame: photo.base64 });
-      pending.current.ticket = result.ticket || ticket;
-      if (!result.ready) {
-        setMessage(`Live check ${result.step} of 4. ${result.message} Tap the attendance button to capture the next pose.`);
-        return;
+      const ready = await Promise.race([cameraReady, delay(12000).then(() => false)]);
+      if (session.cancelled) return;
+      if (!ready || !camera.current) throw new Error('The camera could not start. Try again.');
+      const sizes = await camera.current.getAvailablePictureSizesAsync();
+      if (session.cancelled) return;
+      const smallSizes = sizes.map(size => ({size, dimensions:size.split('x').map(Number)}))
+        .filter(({dimensions}) => dimensions.length === 2 && Math.min(...dimensions) >= 480)
+        .sort((a,b) => a.dimensions[0] * a.dimensions[1] - b.dimensions[0] * b.dimensions[1]);
+      if (smallSizes.length) { setPictureSize(smallSizes[0].size); await delay(500); }
+      if (session.cancelled) return;
+      await speakPrompt('Look straight at the camera.');
+      let lastSpokenStep = 1;
+      const deadline = Date.now() + 135000;
+      while (!session.cancelled && Date.now() < deadline) {
+        await delay(650);
+        if (session.cancelled) return;
+        const photo = await camera.current.takePictureAsync({base64:true, quality:0.25, shutterSound:false});
+        try {
+          if (session.cancelled) return;
+          if (!photo?.base64 || photo.base64.length > 699052) throw new Error('Camera frame is too large. Try again.');
+          const ticket = pending.current.ticket;
+          const result = await post('attendance/me/punch-frames', { requestId, checkIn, ticket, frame: photo.base64 });
+          if (session.cancelled) return;
+          pending.current.ticket = result.ticket || ticket;
+          setCameraPrompt(`Live check ${result.step} of 4. ${result.message}${result.holdSecondsRemaining ? ` ${result.holdSecondsRemaining}s remaining.` : ''}`);
+          if (!result.ready && result.face === true && result.step > lastSpokenStep) {
+            lastSpokenStep = result.step;
+            const prompts = {
+              2:'Turn left and hold for three seconds.',
+              3:'Turn right and hold for three seconds.',
+              4:'Turn straight and look at the camera.'
+            };
+            if (result.step === 2) {
+              setCameraPrompt('Live check 1 of 4. Face matched. Now verifying liveness and anti-spoofing.');
+              await speakPrompt('Face matched. Now verifying liveness and anti-spoofing.');
+              if (session.cancelled) return;
+              setCameraPrompt(`Live check 2 of 4. ${prompts[2]}`);
+            }
+            if (prompts[result.step]) await speakPrompt(prompts[result.step]);
+          }
+          if (!result.ready) continue;
+          session.submitting = true;
+          setCameraPrompt('Liveness verified. Recording attendance.');
+          await post('attendance/me/punches', { requestId, checkIn, latitude:coords.latitude, longitude:coords.longitude,
+            faceImage:photo.base64, captureTicket:result.ticket });
+          pending.current = null;
+          setCameraResult('passed');
+          setCameraPrompt(checkIn ? 'Clocked in successfully.' : 'Clocked out successfully.');
+          setMessage(checkIn ? 'Clocked in successfully.' : 'Clocked out successfully.');
+          await Promise.all([delay(2300), speakPrompt(checkIn ? 'Liveness verified. Clocked in successfully.' : 'Liveness verified. Clocked out successfully.')]);
+          return;
+        } finally {
+          if (photo?.uri) { const file = new File(photo.uri); if (file.exists) file.delete(); }
+        }
       }
-      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      await post('attendance/me/punches', {
-        requestId, checkIn, latitude: coords.latitude, longitude: coords.longitude,
-        faceImage: photo.base64, captureTicket: result.ticket
-      });
-      pending.current = null;
-      setMessage(checkIn ? 'Checked in.' : 'Checked out.');
+      if (!session.cancelled) throw new Error('Live capture timed out. Please try again.');
     } catch (error) {
       if (pending.current) pending.current.ticket = null;
+      if (session.cancelled) return;
+      setCameraResult('failed');
+      setCameraPrompt(error.message);
+      await Promise.all([delay(2300), speakPrompt('Verification failed. Please try again.')]);
       throw error;
     } finally {
-      const file = new File(photo.uri);
-      if (file.exists) file.delete();
+      if (pending.current) pending.current.ticket = null;
+      cameraSession.current = null;
+      setCameraVisible(false);
     }
+  }
+
+  function cancelPunch() {
+    const session = cameraSession.current;
+    if (!session || session.submitting) return;
+    session.cancelled = true;
+    Speech.stop().catch(() => {});
+    session.ready?.(false);
+    setCameraVisible(false);
+    setMessage('Capture cancelled.');
   }
 
   return <SafeAreaView style={styles.page}><ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
@@ -180,8 +259,19 @@ export default function App() {
       <TextInput style={styles.input} accessibilityLabel="Password" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
       <Button disabled={busy} title="Sign in" onPress={() => run(login)} />
     </>}
-    <Text accessibilityLiveRegion="polite">{busy ? 'Working…' : message}</Text>
-  </ScrollView></SafeAreaView>;
+    <Text accessibilityLiveRegion="polite">{message || (busy ? 'Working…' : '')}</Text>
+  </ScrollView>
+    <Modal visible={cameraVisible} animationType="fade" presentationStyle="fullScreen" onRequestClose={cancelPunch}>
+      <View style={styles.cameraPage}>
+        {!cameraResult && <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="front" pictureSize={pictureSize}
+          onCameraReady={() => cameraSession.current?.ready?.(true)} onMountError={() => cameraSession.current?.ready?.(false)} />}
+        {!cameraResult && <View pointerEvents="none" style={styles.faceGuide} />}
+        {cameraResult && <View style={styles.resultArea}><View style={[styles.resultCircle, cameraResult === 'failed' && styles.failedCircle]}><Text style={styles.resultSymbol}>{cameraResult === 'passed' ? '✓' : '×'}</Text></View></View>}
+        <View style={styles.cameraFooter}><Text style={styles.cameraPrompt} accessibilityLiveRegion="polite">{cameraPrompt}</Text>
+          {!cameraResult && <Button title="Cancel" tone="secondary" onPress={cancelPunch} />}</View>
+      </View>
+    </Modal>
+  </SafeAreaView>;
 }
 
 const styles = StyleSheet.create({
@@ -194,5 +284,13 @@ const styles = StyleSheet.create({
   secondaryButton: { backgroundColor: '#f2f3fc', borderWidth: 1, borderColor: '#e3e5ef' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center' },
   secondaryText: { color: '#28369d' },
-  dimmed: { opacity: 0.55 }
+  dimmed: { opacity: 0.55 },
+  cameraPage: { flex: 1, backgroundColor: '#090b0e', alignItems: 'center', justifyContent: 'center' },
+  faceGuide: { width: '76%', height: '54%', borderWidth: 3, borderStyle: 'dashed', borderColor: '#68ad5c', borderRadius: 240 },
+  cameraFooter: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 24, gap: 12, backgroundColor: '#090b0ed9' },
+  cameraPrompt: { color: '#fff', fontSize: 18, fontWeight: '600', textAlign: 'center' },
+  resultArea: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  resultCircle: { width: 110, height: 110, borderRadius: 55, backgroundColor: '#55a969', alignItems: 'center', justifyContent: 'center' },
+  failedCircle: { backgroundColor: '#c94040' },
+  resultSymbol: { color: '#fff', fontSize: 65, fontWeight: '700' }
 });

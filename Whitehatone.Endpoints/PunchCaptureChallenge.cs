@@ -4,30 +4,41 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Whitehatone.Endpoints;
 
 public sealed record PunchCameraResult(bool InFrame, bool Ready, int Step, string Message,
-    string? Ticket = null, bool? Liveness = null, bool? Face = null);
+    string? Ticket = null, bool? Liveness = null, bool? Face = null, int? HoldSecondsRemaining = null);
 
 public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock)
 {
-    private const int FinalStep = 2;
-    private sealed class Capture(string account, Guid requestId, bool checkIn, double yaw, int direction, DateTimeOffset acceptedAt, byte[] digest)
+    private const int FinalStep = 3;
+    private static readonly TimeSpan HoldDuration = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan MaximumFrameGap = TimeSpan.FromSeconds(2.5);
+    private sealed class Capture(string account, Guid requestId, bool checkIn, double yaw, DateTimeOffset acceptedAt, byte[] digest)
     {
         public string Account { get; } = account;
         public Guid RequestId { get; } = requestId;
         public bool CheckIn { get; } = checkIn;
         public double Yaw { get; } = yaw;
-        public int Direction { get; } = direction;
         public int Step { get; set; } = 1;
         public DateTimeOffset AcceptedAt { get; set; } = acceptedAt;
         public List<byte[]> Digests { get; } = [digest];
+        public DateTimeOffset? HoldStartedAt { get; set; }
+        public DateTimeOffset? LastPoseAt { get; set; }
+        public int PoseSamples { get; set; }
         public bool Consumed { get; set; }
+
+        public void ResetHold()
+        {
+            HoldStartedAt = LastPoseAt = null;
+            PoseSamples = 0;
+        }
     }
 
     private static string Key(string ticket) => "punch-camera:" + ticket;
-    private static string Prompt(int step, int direction) => step switch
+    private static string Prompt(int step) => step switch
     {
         0 => "Look straight ahead and hold still.",
-        1 => direction > 0 ? "Slowly turn your head to your left." : "Slowly turn your head to your right.",
-        2 => direction > 0 ? "Now turn your head to your right." : "Now turn your head to your left.",
+        1 => "Turn left and hold for 3 seconds.",
+        2 => "Turn right and hold for 3 seconds.",
+        3 => "Turn straight and look at the camera.",
         _ => "Complete the live check."
     };
 
@@ -55,7 +66,10 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
                     throw new AttendanceError("The live camera challenge has ended. Start again.");
                 step = capture.Step;
                 if (capture.Digests.Any(accepted => CryptographicOperations.FixedTimeEquals(accepted, digest)))
+                {
+                    capture.ResetHold();
                     return new(false, false, step + 1, "Show the requested live head movement.", ticket);
+                }
             }
         }
         var inFrame = false;
@@ -72,24 +86,27 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
                 var correctPose = step switch
                 {
                     0 => Math.Abs(yaw) <= .20,
-                    1 => delta * capture!.Direction >= .10 && yaw * capture.Direction >= .08,
-                    2 => delta * capture!.Direction <= -.10 && yaw * capture.Direction <= -.08,
+                    1 => delta >= .10 && yaw >= .08,
+                    2 => delta <= -.10 && yaw <= -.08,
                     _ => Math.Abs(yaw) <= .22
                 };
-                if (!correctPose) throw new AttendanceError(Prompt(step, capture?.Direction ?? 0));
+                if (!correctPose) throw new AttendanceError(Prompt(step));
             });
         }
         catch (FaceLivenessError)
         {
+            ResetCurrentHold(capture, step);
             return new(inFrame, false, step + 1, "Live check pending. Face a light source and hold still.", ticket, false);
         }
         catch (FaceMismatchError)
         {
+            ResetCurrentHold(capture, step);
             return new(inFrame, false, step + 1, "Face does not match the registered face. Keep your own face in view.", ticket,
-                checkLiveness ? true : null, false);
+                null, false);
         }
         catch (AttendanceError error)
         {
+            ResetCurrentHold(capture, step);
             return new(inFrame, false, step + 1, error.Message, ticket);
         }
 
@@ -97,22 +114,50 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         if (capture == null)
         {
             ticket = Guid.NewGuid().ToString("N");
-            var direction = RandomNumberGenerator.GetInt32(2) == 0 ? -1 : 1;
-            cache.Set(Key(ticket), new Capture(account, requestId, checkIn, yaw, direction, now, digest), TimeSpan.FromMinutes(2));
-            return new(true, false, 1, Prompt(1, direction), ticket, true, true);
+            cache.Set(Key(ticket), new Capture(account, requestId, checkIn, yaw, now, digest), TimeSpan.FromMinutes(2));
+            return new(true, false, 2, "Face matched. Now verifying liveness and anti-spoofing. " + Prompt(1), ticket, null, true, 3);
         }
         lock (capture)
         {
             if (capture.Consumed || capture.Step != step)
                 throw new AttendanceError("The live camera challenge changed. Start again.");
-            if (now - capture.AcceptedAt < TimeSpan.FromMilliseconds(500))
-                return new(true, false, step + 1, Prompt(step, capture.Direction), ticket, null, true);
+            if (capture.Digests.Any(accepted => CryptographicOperations.FixedTimeEquals(accepted, digest)))
+            {
+                capture.ResetHold();
+                return new(false, false, step + 1, "Show the requested live head movement.", ticket);
+            }
             capture.Digests.Add(digest);
+            if (step is 1 or 2)
+            {
+                if (capture.LastPoseAt is not { } last || now - last > MaximumFrameGap)
+                    capture.ResetHold();
+                capture.HoldStartedAt ??= now;
+                capture.LastPoseAt = now;
+                capture.PoseSamples++;
+                var elapsed = now - capture.HoldStartedAt.Value;
+                if (elapsed < HoldDuration || capture.PoseSamples < 3)
+                {
+                    var remaining = Math.Max(1, (int)Math.Ceiling((HoldDuration - elapsed).TotalSeconds));
+                    return new(true, false, step + 1, Prompt(step), ticket, null, true, remaining);
+                }
+            }
+            else if (now - capture.AcceptedAt < TimeSpan.FromMilliseconds(500))
+                return new(true, false, step + 1, Prompt(step), ticket, null, true);
+            capture.ResetHold();
             capture.AcceptedAt = now;
             capture.Step++;
             return capture.Step > FinalStep
                 ? new(true, true, FinalStep + 1, "Live challenge completed. Recording attendance.", ticket, true, true)
-                : new(true, false, capture.Step, Prompt(capture.Step, capture.Direction), ticket, null, true);
+                : new(true, false, capture.Step + 1, Prompt(capture.Step), ticket, null, true, capture.Step == 2 ? 3 : null);
+        }
+    }
+
+    private static void ResetCurrentHold(Capture? capture, int step)
+    {
+        if (capture == null) return;
+        lock (capture)
+        {
+            if (capture.Step == step) capture.ResetHold();
         }
     }
 

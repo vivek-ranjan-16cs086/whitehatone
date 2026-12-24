@@ -4,6 +4,7 @@
     "slug": "whitehatone-attendance",
     "plugins": [
       ["expo-image-picker", { "cameraPermission": "Capture a face photo for your attendance punch.", "microphonePermission": false }],
+      ["expo-camera", { "cameraPermission": "Verify your live face for attendance.", "recordAudioAndroid": false }],
       ["expo-location", { "locationWhenInUsePermission": "Check that you are at your assigned office when you punch." }]
     ]
   }

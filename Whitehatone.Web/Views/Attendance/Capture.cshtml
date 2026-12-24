@@ -22,7 +22,7 @@ else
     <div class="employee-attendance-home">
         <div class="attendance-home-intro">
             <span class="avatar attendance-home-avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span>
-            <div><h1>Hi, @Model.Employee.Name</h1><p>@Model.Shift.Name · @Model.Office.Name</p></div>
+            <div><h1>Hi @Model.Employee.Name</h1><p>@Model.Shift.Name · @Model.Office.Name</p></div>
             <a class="attendance-home-profile" href="/account/profile" aria-label="Edit profile" title="Edit profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg></a>
         </div>
         @if ((ViewBag.Error ?? TempData["Error"]) is string error) { <p class="notice error" role="alert">@error</p> }
@@ -31,17 +31,17 @@ else
             <div class="attendance-home-main">
                 <section class="attendance-today-card my-attendance-punch" aria-labelledby="punch-title">
                     <div class="attendance-card-top">
-                        <div><h2 id="punch-title">Today's attendance</h2><time datetime="@day.Day.ToString("yyyy-MM-dd")">@day.Day.ToString("ddd, dd MMM yyyy") · IST</time></div>
-                        <span class="attendance-current-state" data-active="@(!nextIn ? "true" : "false")">@(punches.Length == 0 ? "Not clocked in" : !nextIn ? "Clocked in" : "Clocked out")</span>
+                        <div><h2 id="punch-title">Today's Attendance</h2><time datetime="@day.Day.ToString("yyyy-MM-dd")">@day.Day.ToString("ddd, dd MMM yyyy") · IST</time></div>
+                        <span class="attendance-current-state" data-active="@(!nextIn ? "true" : "false")">@(punches.Length == 0 ? "Not Clocked In" : !nextIn ? "In" : "Out")</span>
                     </div>
                     <div class="attendance-home-times">
-                        <div><span>In time</span><strong>@ClockTime(punches.FirstOrDefault(p => p.CheckIn))</strong></div>
+                        <div><span>In Time</span><strong>@ClockTime(punches.FirstOrDefault(p => p.CheckIn))</strong></div>
                         <div><span>Worked</span><strong id="today-worked">@(day.WorkedMinutes / 60)h @(day.WorkedMinutes % 60)m</strong></div>
-                        <div><span>Out time</span><strong>@ClockTime(punches.LastOrDefault(p => !p.CheckIn))</strong></div>
+                        <div><span>Out Time</span><strong>@ClockTime(punches.LastOrDefault(p => !p.CheckIn))</strong></div>
                     </div>
                     <div class="attendance-card-bottom">
-                        <div><span>Attendance status</span><strong id="today-status">@day.Status</strong></div>
-                        <button id="punch-button" form="gps" class="primary attendance-home-clock" type="submit" disabled="@(!canPunch || !cameraAvailable)">@(nextIn ? "Clock in" : "Clock out")</button>
+                        <div><span>Attendance Status</span><strong id="today-status">@day.Status</strong></div>
+                        <button id="punch-button" form="gps" class="primary attendance-home-clock" type="submit" disabled="@(!canPunch || !cameraAvailable)">@(nextIn ? "Clock In" : "Clock Out")</button>
                     </div>
                     @if (!cameraAvailable)
                     {
@@ -56,7 +56,7 @@ else
                     }
                 </section>
                 <section class="attendance-home-week" aria-labelledby="schedule-title">
-                    <div class="attendance-home-section-heading"><div><h2 id="schedule-title">My job schedule</h2><p>@Model.Shift.Name · Starts @Model.Shift.Start.ToString("hh:mm tt")</p></div><a href="/attendance/history" aria-label="Attendance calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg>Calendar</a></div>
+                    <div class="attendance-home-section-heading"><div><h2 id="schedule-title">My Job Schedule</h2><p>@Model.Shift.Name · Starts @Model.Shift.Start.ToString("hh:mm tt")</p></div><a href="/attendance/history" aria-label="Attendance calendar"><span>@day.Day.ToString("MMM yyyy")</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg></a></div>
                     <div class="attendance-week-strip">
                         @for (var i = 0; i < 7; i++)
                         {
@@ -72,21 +72,21 @@ else
             </div>
             <div class="attendance-home-side">
                 <section class="attendance-home-log" aria-labelledby="punch-log-title">
-                    <div class="attendance-home-section-heading"><div><h2 id="punch-log-title">Punch log</h2><p>Today's recorded activity</p></div><a href="/attendance/history">History</a></div>
+                    <div class="attendance-home-section-heading"><div><h2 id="punch-log-title">Punch Log</h2><p>Today's recorded activity</p></div><a href="/attendance/history">History</a></div>
                     @if (punches.Length == 0) { <p class="attendance-home-empty">Your clock-ins and clock-outs will appear here.</p> }
                     else
                     {
                         <ol class="attendance-home-punches">
                             @foreach (var punch in punches)
                             {
-                                <li data-action="@(punch.CheckIn ? "in" : "out")"><span class="attendance-log-marker"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="@(punch.CheckIn ? "#enter" : "#exit")"/></svg></span><div><strong>@ClockTime(punch)</strong><span>@(punch.CheckIn ? "Clock in" : "Clock out") · @punch.At.ToOffset(offset).ToString("dd MMM yyyy")</span></div><span class="attendance-punch-tag">@(punch.CheckIn ? "In" : "Out")</span></li>
+                                <li data-action="@(punch.CheckIn ? "in" : "out")"><span class="attendance-log-marker"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="@(punch.CheckIn ? "#enter" : "#exit")"/></svg></span><div><strong>@ClockTime(punch)</strong><span>@(punch.CheckIn ? "Clock In" : "Clock Out") · @punch.At.ToOffset(offset).ToString("dd MMM yyyy")</span></div><span class="attendance-punch-tag">@(punch.CheckIn ? "In" : "Out")</span></li>
                             }
                         </ol>
                     }
                 </section>
                 <section class="attendance-home-quick" aria-labelledby="quick-title">
-                    <div class="attendance-home-section-heading"><h2 id="quick-title">Quick actions</h2></div>
-                    <nav class="attendance-quick-actions" aria-label="Quick actions">
+                    <div class="attendance-home-section-heading"><h2 id="quick-title">Quick Actions</h2></div>
+                    <nav class="attendance-quick-actions" aria-label="Quick Actions">
                         <a href="/attendance/history"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg>Attendance history</a>
                         <a href="/attendance/my-shift"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg>My shift</a>
                         <a href="/account/profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>Edit profile</a>

@@ -2,11 +2,13 @@
 const $ = selector => document.querySelector(selector);
 const menu = $("header details");
 const mobile = matchMedia("(max-width:900px)");
+const employeeMore = $("#employee-more");
 function navigation(toggle = false) {
     const mode = mobile.matches ? "open" : "expanded";
     if (toggle) document.body.classList.toggle(mode);
     else document.body.classList.remove("open");
     $("#toggle").setAttribute("aria-expanded", document.body.classList.contains(mode));
+    employeeMore?.setAttribute("aria-expanded", mobile.matches && document.body.classList.contains("open"));
 }
 navigation();
 mobile.onchange = () => navigation();
@@ -19,6 +21,7 @@ $("#toggle").onclick = () => {
     if (!mobile.matches) sessionStorage.setItem("expanded", document.body.classList.contains("expanded"));
 };
 $(".shade").onclick = () => navigation();
+employeeMore?.addEventListener("click", () => navigation(true));
 document.addEventListener("click", event => {
     if (!menu.contains(event.target)) menu.open = false;
 });

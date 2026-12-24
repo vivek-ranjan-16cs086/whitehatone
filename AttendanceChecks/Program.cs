@@ -86,7 +86,8 @@ static async Task RunChecks(string[] args)
     if (args.Contains("--punch-challenge-check"))
     {
         using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
-        var challenge = new PunchCaptureChallenge(cache, TimeProvider.System);
+        var challengeClock = new TestClock();
+        var challenge = new PunchCaptureChallenge(cache, challengeClock);
         var requestId = Guid.NewGuid();
         Task<PunchCameraResult> Frame(byte value, double yaw, string? ticket = null, string account = "employee") =>
             challenge.CheckFrame(account, requestId, true, [255, 216, 255, value], ticket,
@@ -103,21 +104,30 @@ static async Task RunChecks(string[] args)
         MustReject(() => challenge.Consume("employee", submission));
         var stationary = await Frame(2, 0, initial.Ticket);
         if (stationary.Ready || stationary.Step != 2) throw new Exception("Stationary face advanced the challenge.");
-        var direction = initial.Message.Contains("left") ? 1 : -1;
-        await Task.Delay(550);
-        var firstTurn = await Frame(3, .23 * direction, initial.Ticket);
-        if (firstTurn.Ready || firstTurn.Step != 3) throw new Exception("First turn not accepted.");
-        var sameDirection = await Frame(4, .25 * direction, initial.Ticket);
+        byte frameId = 3;
+        async Task<PunchCameraResult> NextFrame(double yaw) {
+            challengeClock.AdvanceSeconds(1);
+            return await Frame(frameId++, yaw, initial.Ticket);
+        }
+        var firstPose = await NextFrame(.23);
+        if (firstPose.Ready || firstPose.Step != 2 || firstPose.HoldSecondsRemaining != 3) throw new Exception("First turn advanced without a hold.");
+        if ((await NextFrame(.23)).Step != 2 || (await NextFrame(0)).Step != 2) throw new Exception("Invalid hold accepted.");
+        if ((await NextFrame(.23)).HoldSecondsRemaining != 3) throw new Exception("Interrupted hold was not reset.");
+        if ((await NextFrame(.23)).Step != 2 || (await NextFrame(.23)).Step != 2) throw new Exception("First hold ended early.");
+        var firstTurn = await NextFrame(.23);
+        if (firstTurn.Ready || firstTurn.Step != 3) throw new Exception("Three-second first hold not accepted.");
+        var sameDirection = await NextFrame(.25);
         if (sameDirection.Ready || sameDirection.Step != 3) throw new Exception("Repeated turn accepted.");
-        await Task.Delay(550);
-        var secondTurn = await Frame(5, -.23 * direction, initial.Ticket);
-        if (secondTurn.Ready || secondTurn.Step != 4) throw new Exception("Opposite turn not accepted.");
-        await Task.Delay(550);
-        var final = await Frame(6, 0, initial.Ticket);
+        if ((await NextFrame(-.23)).Step != 3 || (await NextFrame(-.23)).Step != 3 || (await NextFrame(-.23)).Step != 3)
+            throw new Exception("Second hold ended early.");
+        var secondTurn = await NextFrame(-.23);
+        if (secondTurn.Ready || secondTurn.Step != 4) throw new Exception("Three-second opposite hold not accepted.");
+        var finalFrame = frameId;
+        var final = await NextFrame(0);
         if (!final.Ready) throw new Exception("Frontal return not accepted.");
-        MustReject(() => challenge.Consume("other", submission with { FaceImage = [255, 216, 255, 6] }));
+        MustReject(() => challenge.Consume("other", submission with { FaceImage = [255, 216, 255, finalFrame] }));
         MustReject(() => challenge.Consume("employee", submission));
-        var valid = submission with { FaceImage = [255, 216, 255, 6] };
+        var valid = submission with { FaceImage = [255, 216, 255, finalFrame] };
         MustReject(() => challenge.Consume("employee", valid with { RequestId = Guid.NewGuid() }));
         challenge.Consume("employee", valid);
         MustReject(() => challenge.Consume("employee", valid));

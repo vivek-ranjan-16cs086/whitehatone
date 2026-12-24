@@ -206,11 +206,25 @@ static class HttpChecks
                 !personal.Contains("href=\"/attendance/punch\"") || !personal.Contains("href=\"/attendance/history\"") ||
                 personal.Contains("Employee dashboard") || personal.Contains("data-attendance-day=") ||
                 !personal.Contains("class=\"attendance-today-card my-attendance-punch\"") ||
-                !personal.Contains("My job schedule") || !personal.Contains("Punch log") || !personal.Contains("id=\"punch-button\""))
+                !personal.Contains("My Job Schedule") || !personal.Contains("Punch Log") || !personal.Contains("id=\"punch-button\""))
                 throw new Exception("Employee landing page must open Record attendance.");
             var capture = await member.GetStringAsync("/attendance/punch");
             if (!capture.Contains("Record attendance") || !(await member.GetStringAsync("/attendance/my-shift")).Contains("Assigned office"))
                 throw new Exception("Employee capture or shift module.");
+            var punchToken = await Token(member, "/attendance/punch");
+            var punchId = Guid.NewGuid().ToString();
+            Task<HttpResponseMessage> Preflight(string path, Dictionary<string, string> fields)
+            {
+                fields["__RequestVerificationToken"] = punchToken;
+                return member.PostAsync(path, new FormUrlEncodedContent(fields));
+            }
+            var wrongOrder = await Preflight("/attendance/punch-time", new() { ["RequestId"]=punchId, ["CheckIn"]="true" });
+            var correctOrder = await Preflight("/attendance/punch-time", new() { ["RequestId"]=punchId, ["CheckIn"]="false" });
+            var wrongLocation = await Preflight("/attendance/punch-location", new() { ["Latitude"]="0", ["Longitude"]="0" });
+            var correctLocation = await Preflight("/attendance/punch-location", new() { ["Latitude"]="20", ["Longitude"]="80" });
+            if ((int)wrongOrder.StatusCode != 400 || !correctOrder.IsSuccessStatusCode ||
+                (int)wrongLocation.StatusCode != 400 || !correctLocation.IsSuccessStatusCode)
+                throw new Exception("Attendance time and location preflight checks failed.");
             var monthly = await member.GetStringAsync("/attendance/history");
             if (Regex.Matches(monthly, "data-attendance-day=").Count != DateTime.DaysInMonth(today.Year, today.Month) ||
                 !monthly.Contains(month.ToString("MMMM yyyy")) || !monthly.Contains("aria-label=\"Previous month\""))

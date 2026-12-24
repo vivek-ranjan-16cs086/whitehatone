@@ -68,6 +68,16 @@ internal static class AttendanceApi
         self.MapGet("/history", ([FromServices] Attendance service, ClaimsPrincipal user, DateOnly from, DateOnly to) =>
             service.History(user.FindFirstValue("sub")!, from, to))
             .WithSummary("Personal history • inclusive YYYY-MM-DD dates, maximum 31 days");
+        self.MapPost("/punch-time", async ([FromServices] Attendance service, ClaimsPrincipal user, PunchTimeRequest input) =>
+        {
+            await service.CheckPunchTime(user.FindFirstValue("sub")!, input.RequestId, input.CheckIn);
+            return Results.Ok(new { passed = true });
+        }).WithSummary("Check the proposed punch order and time");
+        self.MapPost("/punch-location", async ([FromServices] Attendance service, ClaimsPrincipal user, PunchLocationRequest input) =>
+        {
+            await service.CheckPunchLocation(user.FindFirstValue("sub")!, input.Latitude, input.Longitude);
+            return Results.Ok(new { passed = true });
+        }).WithSummary("Check the employee's assigned office radius");
         self.MapPost("/punch-frames", ([FromServices] Attendance service, ClaimsPrincipal user, PunchCameraFrame input) =>
             service.CheckPunchCamera(user.FindFirstValue("sub")!, input))
             .WithSummary("Complete the live facial challenge for a punch")
