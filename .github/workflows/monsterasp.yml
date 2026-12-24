@@ -94,11 +94,6 @@ jobs:
         with:
           name: website
           path: publish
-      - name: Enable Swagger in production
-        working-directory: publish
-        run: |
-          jq '.Swagger.Enabled = true' appsettings.json > appsettings.json.tmp
-          mv appsettings.json.tmp appsettings.json
       - name: Upload to MonsterASP over explicit FTPS
         env:
           FTP_PASSWORD: ${{ secrets.MONSTERASP_FTP_PASSWORD }}
@@ -109,3 +104,10 @@ jobs:
             exit 1
           fi
           python3 .github/deploy.py
+      - name: Verify production Swagger
+        run: |
+          base=https://whitehatone.tryasp.net/swagger
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 15 "$base/index.html" > swagger-ui.html
+          grep -q 'id="swagger-ui"' swagger-ui.html
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 15 "$base/v1/swagger.json" > swagger.json
+          jq -e '.openapi and (.paths | length > 0)' swagger.json
