@@ -158,7 +158,7 @@ header details[open] summary{background:var(--blue-hover)}
 .dashboard-actions a:not(.primary):hover { background: var(--surface); }
 .dashboard-bar + .stats { gap: 12px; margin: 12px 0; font-size: 12px; }
 .dashboard-bar + .stats article { padding: 14px; gap: 10px; }
-.dashboard-bar + .stats article > span { background: var(--surface); border-radius: 8px; }
+.dashboard-bar + .stats article > span { background: var(--surface); border-radius: var(--radius); }
 .dashboard-bar + .stats strong { font-size: 20px; margin-top: 3px; }
 @media (max-width: 660px) {
     .dashboard-actions { width: 100%; }
@@ -243,7 +243,7 @@ summary span:nth-child(2){max-width:18vw;white-space:nowrap;overflow:hidden;text
 .validation-summary-errors,.remove-photo{color:#a5261e}
 .validation-summary-valid{display:none}
 .validation-summary-errors ul{margin:0;padding-left:16px}
-#preview .avatar,#preview canvas{width:116px;height:116px;border-radius:50%;background:#ebf2ff}
+#preview .avatar,#preview canvas{width:116px;height:116px;border-radius:var(--radius);background:#ebf2ff}
 .staff .heading { justify-content: space-between; }
 .staff a:not(.primary) { color: var(--blue); font-weight: 600; }
 .staff a:not(.primary):hover { text-decoration: underline; }
@@ -264,7 +264,7 @@ summary span:nth-child(2){max-width:18vw;white-space:nowrap;overflow:hidden;text
     padding: 8px 12px;
     color: var(--blue);
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius);
     font-weight: 600;
 }
 .office-actions button:hover,.office-actions a:hover { background: var(--surface); }

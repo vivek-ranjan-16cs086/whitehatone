@@ -186,11 +186,11 @@ export default function App() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#f2f3fc' },
-  form: { margin: 16, padding: 20, gap: 16, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#e3e5ef', elevation: 2 },
+  form: { margin: 16, padding: 20, gap: 16, backgroundColor: '#fff', borderRadius: 0, borderWidth: 1, borderColor: '#e3e5ef', elevation: 2 },
   heading: { fontSize: 24, fontWeight: '700', color: '#20212b' },
-  input: { borderRadius: 8, borderWidth: 1, borderColor: '#e3e5ef', color: '#20212b', padding: 12, minHeight: 48 },
-  button: { backgroundColor: '#28369d', borderRadius: 8, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 12 },
-  punchButton: { backgroundColor: '#4a873e', borderRadius: 16 },
+  input: { borderRadius: 0, borderWidth: 1, borderColor: '#e3e5ef', color: '#20212b', padding: 12, minHeight: 48 },
+  button: { backgroundColor: '#28369d', borderRadius: 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 12 },
+  punchButton: { backgroundColor: '#4a873e' },
   secondaryButton: { backgroundColor: '#f2f3fc', borderWidth: 1, borderColor: '#e3e5ef' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center' },
   secondaryText: { color: '#28369d' },

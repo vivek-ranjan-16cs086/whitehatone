@@ -1,7 +1,7 @@
 :root {
-    --radius: 8px;
-    --card-radius: 10px;
-    --action-radius: 16px;
+    --radius: 0px;
+    --card-radius: var(--radius);
+    --action-radius: var(--radius);
     --ink: #20212b;
     --muted: #646774;
     --line: #e3e5ef;
@@ -22,6 +22,7 @@
     --bs-border-radius-lg: var(--radius);
     --bs-border-radius-xl: var(--radius);
     --bs-border-radius-xxl: var(--radius);
+    --bs-border-radius-pill: var(--radius);
 }
 
 input, select, textarea, dialog, .notice, .primary, footer button,
@@ -30,11 +31,11 @@ input, select, textarea, dialog, .notice, .primary, footer button,
 }
 
 .dropdown {
-    border-radius: 0 0 var(--radius) var(--radius);
+    border-radius: var(--radius);
 }
 
 .avatar, .online i, .brand svg {
-    border-radius: 50%;
+    border-radius: var(--radius);
 }
 @media screen and (min-width: 1600px) {
     body { zoom: clamp(1, calc(100vw / 1536px), 1.25); }

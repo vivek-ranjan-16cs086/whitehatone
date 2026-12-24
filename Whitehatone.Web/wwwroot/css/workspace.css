@@ -48,7 +48,7 @@ button:hover{background:var(--blue-hover)}
 .login-page section {
     width: min(378px, 100%);
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius);
     box-shadow: 0 5px 18px #20284416;
 }
 .login {
