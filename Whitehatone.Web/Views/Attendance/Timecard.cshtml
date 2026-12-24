@@ -4,6 +4,7 @@
     var day = Model.Day;
     var firstIn = day.Punches.FirstOrDefault(p => p.CheckIn);
     var lastOut = day.Punches.LastOrDefault(p => !p.CheckIn);
+    var lastIn = day.Punches.LastOrDefault(p => p.CheckIn);
     var isIn = day.Punches.LastOrDefault()?.CheckIn == true;
     var punchStatus = day.Punches.Length == 0 ? "No punches" : isIn ? "Clocked in" : "Clocked out";
     var punchState = day.Punches.Length == 0 ? "empty" : isIn ? "in" : "out";
@@ -71,6 +72,16 @@
     </section>
     <section class="admin-timecard-log" aria-labelledby="admin-punch-title">
         <div class="admin-timecard-log-header"><h2 id="admin-punch-title">Punch log</h2><span>IST</span></div>
+        <div class="punch-capture-previews admin-punch-capture-previews" aria-label="Latest punch captures">
+            @if (lastIn != null)
+            {
+                <figure><img src="@Url.Action("PunchPhoto", "Attendance", new { punchId = lastIn.Id })" alt="Latest clock-in capture"><figcaption>Clock in · @TimeText(lastIn)</figcaption></figure>
+            }
+            @if (lastOut != null)
+            {
+                <figure><img src="@Url.Action("PunchPhoto", "Attendance", new { punchId = lastOut.Id })" alt="Latest clock-out capture"><figcaption>Clock out · @TimeText(lastOut)</figcaption></figure>
+            }
+        </div>
         @if (day.Punches.Length == 0)
         {
             <p class="admin-timecard-empty">No punches recorded for this day.</p>

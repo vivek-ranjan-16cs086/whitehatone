@@ -158,6 +158,8 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
         using var original = Cv2.ImDecode(bytes, ImreadModes.Color);
         if (original.Empty() || original.Total() > 16000000)
             throw new AttendanceError("Use a clear JPEG or PNG up to 16 megapixels.");
+        if (original.Depth() != MatType.CV_8U)
+            throw new AttendanceError("Use an 8-bit camera image.");
         detector ??= FaceDetectorYN.Create(DetectorFile, "", Input, 0.85f);
         encoder ??= CvDnn.ReadNetFromOnnx(EncoderFile) ?? throw new AttendanceError("Face model unavailable.");
         var scale = 640.0 / Math.Max(original.Cols, original.Rows);

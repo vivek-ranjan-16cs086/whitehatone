@@ -10,6 +10,8 @@ else
 {
     var day = Model.Today;
     var punches = day.Punches.OrderBy(p => p.At).ToArray();
+    var lastIn = punches.LastOrDefault(p => p.CheckIn);
+    var lastOut = punches.LastOrDefault(p => !p.CheckIn);
     var nextIn = punches.LastOrDefault()?.CheckIn != true;
     var canPunch = !nextIn || punches.Length == 0 || Model.Shift.MultiplePunches;
     var cameraAvailable = ViewBag.FaceEnabled == true && FaceConfig.GetValue<bool>("Face:LivenessValidated");
@@ -42,6 +44,16 @@ else
                     <div class="attendance-card-bottom">
                         <div><span>Attendance Status</span><strong id="today-status">@day.Status</strong></div>
                         <button id="punch-button" form="gps" class="primary attendance-home-clock" type="submit" disabled="@(!canPunch || !cameraAvailable)">@(nextIn ? "Clock In" : "Clock Out")</button>
+                    </div>
+                    <div class="punch-capture-previews" aria-label="Latest punch captures">
+                        @if (lastIn != null)
+                        {
+                            <figure><img src="@Url.Action("PunchPhoto", "Attendance", new { punchId = lastIn.Id })" alt="Latest clock-in capture"><figcaption>Clock in · @ClockTime(lastIn)</figcaption></figure>
+                        }
+                        @if (lastOut != null)
+ {
+                            <figure><img src="@Url.Action("PunchPhoto", "Attendance", new { punchId = lastOut.Id })" alt="Latest clock-out capture"><figcaption>Clock out · @ClockTime(lastOut)</figcaption></figure>
+                        }
                     </div>
                     @if (!cameraAvailable)
                     {

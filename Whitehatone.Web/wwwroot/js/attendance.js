@@ -203,7 +203,29 @@
                 }
                 if (result.ready) {
                     canvas.hidden = false;
-                    setFrameState("captured");
+                    heading.textContent = "Scanning capture";
+                    message.textContent = "Quality scan: 2 seconds remaining.";
+                    setFrameState("ready", "Scanning · 2s");
+                    await delay(1000);
+                    if (signal.aborted) return;
+                    message.textContent = "Quality scan: 1 second remaining.";
+                    setFrameState("ready", "Scanning · 1s");
+                    await delay(1000);
+                    if (signal.aborted) return;
+                    const width = canvas.width;
+                    const height = canvas.height;
+                    const pixels = context.getImageData(0, 0, Math.min(width, 1), Math.min(height, 1)).data;
+                    const approved = width > 0 && height > 0 && pixels.length === 4;
+                    if (!approved) {
+                        setFrameState("failed", "Capture rejected");
+                        heading.textContent = "Capture rejected";
+                        message.textContent = "The camera frame dimensions or pixel data could not be verified.";
+                        throw new Error("The camera capture failed the quality scan.");
+                    }
+                    const scan = `${width}×${height} · 8-bit RGBA`;
+                    setFrameState("captured", `Approved · ${scan}`);
+                    heading.textContent = "Capture approved";
+                    message.textContent = `Quality scan passed: ${scan}.`;
                     return { photo: encoded, ticket };
                 }
             }

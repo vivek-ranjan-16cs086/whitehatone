@@ -245,6 +245,18 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         catch (AttendanceError e) { return BadRequest(new { message = e.Message }); }
     }
 
+    [HttpGet("punch-photo/{punchId:int}")]
+    [IgnoreAntiforgeryToken]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> PunchPhoto(int punchId)
+    {
+        var (photo, _, userId) = await service.PunchPhoto(punchId);
+        if (photo == null) return NotFound();
+        if (!User.IsInRole("HR") && !User.IsInRole("SuperAdmin") && !string.Equals(userId, Account, StringComparison.Ordinal))
+            return Forbid();
+        return File(photo, "image/jpeg");
+    }
+
     private IActionResult Cooldown(FaceRetryCooldownError error)
     {
         Response.Headers["Retry-After"] = error.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);

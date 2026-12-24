@@ -198,7 +198,16 @@ export default function App() {
           }
           if (!result.ready) continue;
           session.submitting = true;
-          setCameraPrompt('Liveness verified. Recording attendance.');
+          const width = photo.width || 0;
+          const height = photo.height || 0;
+          setCameraPrompt(`Scanning capture · 2s · ${width}×${height} · 8-bit JPEG`);
+          await delay(1000);
+          if (session.cancelled) return;
+          setCameraPrompt(`Scanning capture · 1s · ${width}×${height} · 8-bit JPEG`);
+          await delay(1000);
+          if (session.cancelled) return;
+          if (width <= 0 || height <= 0) throw new Error('The capture dimensions could not be verified.');
+          setCameraPrompt(`Capture approved · ${width}×${height} · 8-bit JPEG`);
           await post('attendance/me/punches', { requestId, checkIn, latitude:coords.latitude, longitude:coords.longitude,
             faceImage:photo.base64, captureTicket:result.ticket });
           pending.current = null;

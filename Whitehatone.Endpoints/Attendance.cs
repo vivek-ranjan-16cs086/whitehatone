@@ -163,6 +163,17 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
     public bool FaceEnabled => verifier is ILocalFaceVerifier { Enabled: true };
     public Task<EmployeeDetails?> Details(int id) => db.Set<EmployeeDetails>().AsNoTracking()
         .SingleOrDefaultAsync(d => d.EmployeeId == id);
+    public async Task<(byte[]? Photo, int EmployeeId, string UserId)> PunchPhoto(int punchId)
+    {
+        var punch = await db.Set<Punch>().AsNoTracking().SingleOrDefaultAsync(p => p.Id == punchId);
+        if (punch == null) return (null, 0, "");
+        var employee = await db.Set<Employee>().AsNoTracking().SingleAsync(e => e.Id == punch.EmployeeId);
+        if (punch.Photo == null) return (null, punch.EmployeeId, employee.UserId);
+        var photo = protectionProvider == null
+            ? punch.Photo
+            : protectionProvider.CreateProtector("AttendancePunchPhoto.v1", employee.UserId).Unprotect(punch.Photo);
+        return (photo, punch.EmployeeId, employee.UserId);
+    }
 
     public Task<ManualEntry[]> ManualEntries(int employeeId, DateOnly day) => db.Set<ManualEntry>().AsNoTracking()
         .Where(entry => entry.Punch.EmployeeId == employeeId && entry.Punch.Day == day).ToArrayAsync();

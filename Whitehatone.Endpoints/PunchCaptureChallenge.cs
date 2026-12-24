@@ -175,6 +175,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         lock (capture)
         {
             if (capture.Consumed || capture.Step != capture.FinalStep + 1 ||
+                clock.GetUtcNow() - capture.AcceptedAt < TimeSpan.FromSeconds(2) ||
                 clock.GetUtcNow() - capture.AcceptedAt > TimeSpan.FromSeconds(35) ||
                 !CryptographicOperations.FixedTimeEquals(capture.Digests[^1], SHA256.HashData(request.FaceImage)))
                 throw new AttendanceError("Live camera verification is incomplete or expired. Start again.");
