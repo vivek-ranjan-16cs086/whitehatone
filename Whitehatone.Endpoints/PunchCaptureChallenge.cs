@@ -22,7 +22,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         public double LastYaw { get; set; } = yaw;
         public string[] Actions { get; } = actions;
         public int FinalStep => Actions.Length;
-        public int Step { get; set; } = 0;
+        public int Step { get; set; } = 1;
         public DateTimeOffset AcceptedAt { get; set; } = acceptedAt;
         public List<byte[]> Digests { get; } = [digest];
         public bool Consumed { get; set; }
@@ -32,14 +32,18 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
 
     private static string[] SelectActions()
     {
-        return [];
+        // Used only when passive liveness is inconclusive.
+        return [RandomNumberGenerator.GetInt32(2) == 0 ? "left" : "right", "straight"];
     }
+
+    private static string[] SelectPassiveActions() => [];
 
     private static string CurrentAction(Capture? capture, int step) => step == 0 ? "match" : capture!.Actions[step - 1];
 
     private static string Prompt(string action) => action switch
     {
         "match" => "Look straight at the camera.",
+        "passive" => "Keep your face steady in the guide.",
         "left" => "Turn your head slightly left.",
         "right" => "Turn your head slightly right.",
         "straight" => "Look straight at the camera to finish verification.",
@@ -97,6 +101,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
                 var delta = pose.Yaw - (capture?.Yaw ?? 0);
                 var correctPose = action switch
                 {
+                    "passive" => Math.Abs(pose.Yaw) <= .20,
                     "left" => delta >= .07,
                     "right" => delta <= -.07,
                     "straight" => Math.Abs(pose.Yaw) <= .20 && Math.Abs(delta) <= .12 && Math.Abs(pose.Yaw - capture!.LastYaw) >= .05,
@@ -107,6 +112,15 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         }
         catch (FaceLivenessError)
         {
+            if (capture == null)
+            {
+                ticket = Guid.NewGuid().ToString("N");
+                capture = new Capture(account, requestId, checkIn, pose.Yaw, clock.GetUtcNow(), digest, SelectActions());
+                cache.Set(Key(ticket), capture, TimeSpan.FromMinutes(2));
+                action = CurrentAction(capture, capture.Step);
+                return Result(capture, capture.Step, inFrame, false,
+                    "Passive check needs a quick confirmation. " + Prompt(action), ticket, false, null);
+            }
             return Result(capture, step, inFrame, false, "Final live check is retrying. Look straight with even light on your face.", ticket, false);
         }
         catch (FaceMismatchError)
@@ -122,15 +136,11 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         if (capture == null)
         {
             ticket = Guid.NewGuid().ToString("N");
-            capture = new Capture(account, requestId, checkIn, pose.Yaw, now, digest, SelectActions());
+            capture = new Capture(account, requestId, checkIn, pose.Yaw, now, digest, SelectPassiveActions());
             cache.Set(Key(ticket), capture, TimeSpan.FromMinutes(2));
-            if (capture.FinalStep == 0)
-            {
-                capture.Step = 1;
-                return Result(capture, capture.FinalStep, true, true, "Live verification completed. Recording attendance.", ticket, true, true);
-            }
-            action = CurrentAction(capture, capture.Step);
-            return Result(capture, capture.Step, true, false, "Face matched. Now verifying liveness and anti-spoofing. " + Prompt(action), ticket, null, true);
+            capture.Step = 1;
+            return Result(capture, capture.FinalStep, true, true,
+                "Passive live verification completed. Recording attendance.", ticket, true, true);
         }
 
         lock (capture)

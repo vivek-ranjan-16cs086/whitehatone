@@ -17,9 +17,12 @@ Leave `Face__LivenessValidated=false` for the pilot and use HR manual attendance
 The CLI evaluates the same passive classifier used by attendance. Run
 `dotnet run --project AttendanceChecks -- --liveness-check AttendanceChecks/Models/MiniFAS-minifasnet_v2.onnx live.jpg spoof.jpg`.
 The trial threshold of 0.95 incorrectly accepted upstream sample image_F1.jpg
-(0.9647). Clock-in and clock-out use passive liveness with a frontal camera
-capture. The final photo and challenge ticket are bound to the employee,
-request UUID and punch action. Passive liveness reduces simple photo replay risk;
+(0.9647). Clock-in and clock-out normally use a low-friction passive frontal
+check: face matching and passive liveness without staff head movement. If the
+passive check is inconclusive, the server issues an active randomized turn
+challenge as a fallback. The final photo and challenge ticket are bound to the
+employee, request UUID and punch action. Passive plus conditional active liveness
+reduces some replay risk;
 it still requires validation against phone screens, prints and video replays. Use independent,
 consented captures on the target devices and record false accepts, genuine
 rejections and latency before deciding whether to enable unattended punches.
