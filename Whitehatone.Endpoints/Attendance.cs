@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
 
@@ -30,7 +31,8 @@ public sealed record Employee(string Email, string Name, string Department, stri
     [ConcurrencyCheck, System.Text.Json.Serialization.JsonIgnore] public int Revision { get; set; }
 }
 
-public sealed record PunchRequest(bool CheckIn, double Latitude, double Longitude, Guid RequestId, byte[]? FaceImage = null, string? CaptureTicket = null);
+public sealed record PunchRequest(bool CheckIn, double Latitude, double Longitude, Guid RequestId, byte[]? FaceImage = null,
+    string? CaptureTicket = null, string? SecuritySessionId = null);
 public sealed record PunchCameraFrame(Guid RequestId, bool CheckIn, byte[] Frame, string? Ticket = null);
 public sealed record PunchTimeRequest(Guid RequestId, bool CheckIn);
 public sealed record PunchLocationRequest(double Latitude, double Longitude);
@@ -46,6 +48,7 @@ public sealed record Punch(int EmployeeId, DateOnly Day, bool CheckIn, DateTimeO
     int DistanceMeters, Guid RequestId, int OfficeId, int ShiftId)
 {
     public int Id { get; init; }
+    public byte[]? Photo { get; set; }
 }
 public sealed record DayReport(int EmployeeId, DateOnly Day, int WorkedMinutes, bool Late,
     string Status, Punch[] Punches);
@@ -64,7 +67,7 @@ public sealed class PunchChecks
 }
 
 public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null, PunchCaptureChallenge? challenge = null,
-    FaceRetryTracker? retries = null)
+    FaceRetryTracker? retries = null, IDataProtectionProvider? protectionProvider = null)
 {
     public const int FaceOnlyTestDistance = -2;
     public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Offset).DateTime);
@@ -514,7 +517,10 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             if (verifier is LocalFaceVerifier) checks.Liveness = true;
         }
         e.Revision++;
-        db.Add(new Punch(e.Id, day, input.CheckIn, now, distance, input.RequestId, office.Id, shift.Id));
+        var photo = protectionProvider == null
+            ? input.FaceImage
+            : protectionProvider.CreateProtector("AttendancePunchPhoto.v1", userId).Protect(input.FaceImage!);
+        db.Add(new Punch(e.Id, day, input.CheckIn, now, distance, input.RequestId, office.Id, shift.Id) { Photo = photo });
         await Save();
         return (await Reports(day, day, e.Id)).Single();
     }

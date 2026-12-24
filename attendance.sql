@@ -53,11 +53,20 @@ CREATE TABLE IF NOT EXISTS `hr_punches` (
     `RequestId` varchar(36) NOT NULL,
     `OfficeId` int NOT NULL,
     `ShiftId` int NOT NULL,
+    `Photo` longblob NULL,
     PRIMARY KEY (`Id`),
     KEY `IX_hr_punches_Day_EmployeeId` (`Day`, `EmployeeId`),
     UNIQUE KEY `IX_hr_punches_EmployeeId_RequestId` (`EmployeeId`, `RequestId`),
     CONSTRAINT `FK_hr_punches_hr_employees_EmployeeId` FOREIGN KEY (`EmployeeId`) REFERENCES `hr_employees` (`Id`) ON DELETE RESTRICT
 );
+
+SET @punch_photo_upgrade = IF(EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'hr_punches' AND COLUMN_NAME = 'Photo'
+), 'SELECT 1', 'ALTER TABLE hr_punches ADD COLUMN Photo longblob NULL');
+PREPARE upgrade_punch_photo FROM @punch_photo_upgrade;
+EXECUTE upgrade_punch_photo;
+DEALLOCATE PREPARE upgrade_punch_photo;
 
 -- Upgrade the original employee table without changing existing assignments.
 SET @role_upgrade = IF(EXISTS (

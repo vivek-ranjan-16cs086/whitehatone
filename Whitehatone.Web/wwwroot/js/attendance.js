@@ -27,23 +27,7 @@
     let lastSpoken = "";
 
     function speak(prompt, key = prompt) {
-        if (!("speechSynthesis" in window) || !prompt || key === lastSpoken) return Promise.resolve();
-        lastSpoken = key;
-        return new Promise(resolve => {
-            const done = () => { clearTimeout(timeout); resolve(); };
-            const timeout = setTimeout(done, 9000);
-            try {
-                window.speechSynthesis.cancel();
-                const utterance = new SpeechSynthesisUtterance(prompt);
-                utterance.lang = "en-IN";
-                utterance.rate = 0.9;
-                const indianVoice = window.speechSynthesis.getVoices().find(voice =>
-                    voice.lang?.toLowerCase().replace("_", "-").startsWith("en-in"));
-                if (indianVoice) utterance.voice = indianVoice;
-                utterance.onend = utterance.onerror = done;
-                window.speechSynthesis.speak(utterance);
-            } catch { done(); }
-        });
+        return Promise.resolve();
     }
 
     const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));

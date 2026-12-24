@@ -51,6 +51,7 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
         staff.HasOne<Office>().WithMany().HasForeignKey(e => e.OfficeId).OnDelete(DeleteBehavior.Restrict);
         staff.HasOne<Shift>().WithMany().HasForeignKey(e => e.ShiftId).OnDelete(DeleteBehavior.Restrict);
         var logs = model.Entity<Punch>().ToTable("hr_punches");
+        logs.Property(p => p.Photo).HasColumnType("longblob");
         model.Entity<ManualEntry>().ToTable("hr_manual_entries").HasIndex(entry => entry.PunchId).IsUnique();
         logs.HasOne<Employee>().WithMany().HasForeignKey(p => p.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         logs.HasIndex(p => new { p.EmployeeId, p.RequestId }).IsUnique();

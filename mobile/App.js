@@ -4,19 +4,11 @@ import * as ImagePicker from 'expo-image-picker';
 import { Camera, CameraView } from 'expo-camera';
 import * as Location from 'expo-location';
 import * as Crypto from 'expo-crypto';
-import * as Speech from 'expo-speech';
 import { File } from 'expo-file-system';
 
 const origin = process.env.EXPO_PUBLIC_API_ORIGIN?.replace(/\/$/, '');
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
-function speakPrompt(text) {
-  return new Promise(resolve => {
-    const done = () => { clearTimeout(timeout); resolve(); };
-    const timeout = setTimeout(done, 9000);
-    try { Speech.speak(text, {language:'en-IN', rate:0.9, onDone:done, onStopped:done, onError:done}); }
-    catch { done(); }
-  });
-}
+const speakPrompt = () => Promise.resolve();
 
 function Button({ title, disabled, onPress, tone = 'primary' }) {
   return <Pressable
@@ -201,9 +193,8 @@ export default function App() {
             };
             const prefix = matchedAnnounced ? '' : 'Face matched. Now verifying liveness and anti-spoofing. ';
             matchedAnnounced = true;
-            if (prompts[action]) void Speech.stop().then(() => {
-              if (!session.cancelled && lastSpokenAction === action) return speakPrompt(prefix + prompts[action]);
-            }).catch(() => {});
+            if (prompts[action] && !session.cancelled && lastSpokenAction === action)
+              void speakPrompt(prefix + prompts[action]);
           }
           if (!result.ready) continue;
           session.submitting = true;
@@ -214,7 +205,6 @@ export default function App() {
           setCameraResult('passed');
           setCameraPrompt(checkIn ? 'Clocked in successfully.' : 'Clocked out successfully.');
           setMessage(checkIn ? 'Clocked in successfully.' : 'Clocked out successfully.');
-          await Speech.stop().catch(() => {});
           await Promise.all([delay(2300), speakPrompt(checkIn ? 'Liveness verified. Clocked in successfully.' : 'Liveness verified. Clocked out successfully.')]);
           return;
         } finally {
@@ -240,7 +230,6 @@ export default function App() {
     const session = cameraSession.current;
     if (!session || session.submitting) return;
     session.cancelled = true;
-    Speech.stop().catch(() => {});
     session.ready?.(false);
     setCameraVisible(false);
     setMessage('Capture cancelled.');
