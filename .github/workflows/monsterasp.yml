@@ -94,6 +94,11 @@ jobs:
         with:
           name: website
           path: publish
+      - name: Enable Swagger in production
+        working-directory: publish
+        run: |
+          jq '.Swagger.Enabled = true' appsettings.json > appsettings.json.tmp
+          mv appsettings.json.tmp appsettings.json
       - name: Upload to MonsterASP over explicit FTPS
         env:
           FTP_PASSWORD: ${{ secrets.MONSTERASP_FTP_PASSWORD }}
