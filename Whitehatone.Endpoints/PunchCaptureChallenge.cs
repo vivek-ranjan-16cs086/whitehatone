@@ -22,7 +22,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         public double LastYaw { get; set; } = yaw;
         public string[] Actions { get; } = actions;
         public int FinalStep => Actions.Length;
-        public int Step { get; set; } = 1;
+        public int Step { get; set; } = 0;
         public DateTimeOffset AcceptedAt { get; set; } = acceptedAt;
         public List<byte[]> Digests { get; } = [digest];
         public bool Consumed { get; set; }
@@ -32,9 +32,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
 
     private static string[] SelectActions()
     {
-        // A random turn followed by a return to the original position provides
-        // two live movements. The return frame is also the final passive check.
-        return [RandomNumberGenerator.GetInt32(2) == 0 ? "left" : "right", "straight"];
+        return [];
     }
 
     private static string CurrentAction(Capture? capture, int step) => step == 0 ? "match" : capture!.Actions[step - 1];
@@ -91,7 +89,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         CameraPose pose = default;
         try
         {
-            await verify(step == capture?.FinalStep, measured =>
+            await verify(capture == null || step == capture.FinalStep, measured =>
             {
                 pose = measured;
                 inFrame = Math.Abs(pose.X - .5) <= .24 && Math.Abs(pose.Y - .5) <= .30;
@@ -126,6 +124,11 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
             ticket = Guid.NewGuid().ToString("N");
             capture = new Capture(account, requestId, checkIn, pose.Yaw, now, digest, SelectActions());
             cache.Set(Key(ticket), capture, TimeSpan.FromMinutes(2));
+            if (capture.FinalStep == 0)
+            {
+                capture.Step = 1;
+                return Result(capture, capture.FinalStep, true, true, "Live verification completed. Recording attendance.", ticket, true, true);
+            }
             action = CurrentAction(capture, capture.Step);
             return Result(capture, capture.Step, true, false, "Face matched. Now verifying liveness and anti-spoofing. " + Prompt(action), ticket, null, true);
         }

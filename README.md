@@ -17,10 +17,9 @@ Leave `Face__LivenessValidated=false` for the pilot and use HR manual attendance
 The CLI evaluates the same passive classifier used by attendance. Run
 `dotnet run --project AttendanceChecks -- --liveness-check AttendanceChecks/Models/MiniFAS-minifasnet_v2.onnx live.jpg spoof.jpg`.
 The trial threshold of 0.95 incorrectly accepted upstream sample image_F1.jpg
-(0.9647). Clock-in and clock-out therefore require a server-issued challenge:
-a frontal capture, two opposite head turns in randomized order, and a final
-frontal capture. The final photo and challenge ticket are bound to the employee,
-request UUID and punch action. The challenge reduces simple photo replay risk;
+(0.9647). Clock-in and clock-out use passive liveness with a frontal camera
+capture. The final photo and challenge ticket are bound to the employee,
+request UUID and punch action. Passive liveness reduces simple photo replay risk;
 it still requires validation against phone screens, prints and video replays. Use independent,
 consented captures on the target devices and record false accepts, genuine
 rejections and latency before deciding whether to enable unattended punches.
@@ -117,7 +116,7 @@ base URL on physical devices. Never ship the registration invitation in an app.
 2. GET `/api/v1/attendance/me` for the assigned office, shift and today's punches.
 3. POST camera frames to `/api/v1/attendance/me/punch-frames` with `requestId`,
    `checkIn`, `frame` (base64 JPEG), and the returned `ticket` while following the
-   server's pose prompts. When `ready` is true, POST `/api/v1/attendance/me/punches`
+   server's camera prompt. When `ready` is true, POST `/api/v1/attendance/me/punches`
    with the same request UUID and action, final `faceImage`, `captureTicket`,
    and current decimal coordinates.
    Reuse the UUID only when retrying the same action. Read the returned day report.
