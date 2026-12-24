@@ -160,13 +160,6 @@
         if (!navigator.mediaDevices?.getUserMedia)
             throw new Error("Camera unavailable. Open the site over HTTPS with a supported browser.");
         let stream;
-        let blinkTimer;
-        const blinkFrames = [];
-        function stopBlinkFrames() {
-            clearInterval(blinkTimer);
-            blinkTimer = undefined;
-            blinkFrames.length = 0;
-        }
         try {
             stream = await camera.open();
             if (signal.aborted) return;
@@ -176,33 +169,21 @@
             await video.play();
             if (signal.aborted) return;
             sizePreview();
-            heading.textContent = "Live check 1 of 5";
+            heading.textContent = "Face verification";
             message.textContent = "Center your face in the guide and look straight ahead.";
             void speak("Look straight at the camera.", "step-1");
             const context = canvas.getContext("2d");
             const deadline = Date.now() + 135000;
             let ticket = "";
             let matchedAnnounced = false;
-            let currentAction = "match";
             function sampleFrame() {
                 camera.draw(video, canvas, context);
                 return camera.jpeg(canvas);
             }
-            function startBlinkFrames() {
-                if (blinkTimer !== undefined) return;
-                blinkTimer = setInterval(() => {
-                    if (signal.aborted) return;
-                    try {
-                        blinkFrames.push({encoded:sampleFrame(), at:Date.now()});
-                        if (blinkFrames.length > 8) blinkFrames.shift();
-                    } catch { /* Wait for the next available video frame. */ }
-                }, 100);
-            }
             while (!signal.aborted && Date.now() < deadline) {
-                await delay(currentAction === "blink" ? 80 : 160);
+                await delay(160);
                 if (signal.aborted) return;
-                while (blinkFrames.length && Date.now() - blinkFrames[0].at > 1200) blinkFrames.shift();
-                const encoded = blinkFrames.shift()?.encoded || sampleFrame();
+                const encoded = sampleFrame();
                 const data = new FormData();
                 data.append("frame", encoded);
                 data.append("requestId", form.elements.RequestId.value);
@@ -216,21 +197,16 @@
                 if (signal.aborted) return;
                 if (!response.ok) throw new Error(result.message || "Camera verification is unavailable.");
                 ticket = result.ticket || ticket;
-                if (result.action && result.action !== currentAction) {
-                    stopBlinkFrames();
-                    currentAction = result.action;
-                    if (currentAction === "blink") startBlinkFrames();
-                }
-                const totalSteps = result.totalSteps || 5;
+                const totalSteps = result.totalSteps;
                 const liveStep = Math.min(result.step, totalSteps);
-                heading.textContent = result.action === "finish" ? "Finishing live check" : `Live check ${liveStep} of ${totalSteps}`;
+                heading.textContent = result.action === "match" || !totalSteps ? "Face verification"
+                    : result.action === "finish" || result.ready ? "Finishing live check" : `Live check ${liveStep} of ${totalSteps}`;
                 setFrameState(result.inFrame ? "ready" : "searching");
                 message.textContent = result.message || "Center your face in the guide.";
                 const prompts = {
                     left: "Turn your head slightly left.",
                     right: "Turn your head slightly right.",
                     straight: "Look straight at the camera.",
-                    blink: "Look straight and blink once, slowly.",
                     finish: "Look straight briefly to finish verification."
                 };
                 show({face: result.face, liveness: result.liveness});
@@ -249,7 +225,6 @@
             }
             if (!signal.aborted) throw new Error("Capture timed out. Center your face and try again.");
         } finally {
-            stopBlinkFrames();
             stream?.getTracks().forEach(track => track.stop());
             stopCamera();
         }

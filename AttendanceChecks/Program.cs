@@ -95,22 +95,22 @@ static async Task RunChecks(string[] args)
             byte frameId = 1;
             string? ticket = null;
             bool sawFinalLiveness = false;
-            async Task<PunchCameraResult> Frame(double yaw, EyeState eyes = EyeState.Unknown)
+            async Task<PunchCameraResult> Frame(double yaw)
             {
                 challengeClock.AdvanceSeconds(1);
                 var value = frameId++;
                 return await challenge.CheckFrame("employee", requestId, true, [255, 216, 255, value], ticket,
-                    (checkLiveness, checkEyes, observe) =>
+                    (checkLiveness, observe) =>
                     {
                         if (checkLiveness && ticket != null) sawFinalLiveness = true;
-                        if (eyes != EyeState.Unknown && !checkEyes) throw new Exception("Eye state requested outside the blink step.");
-                        observe(new CameraPose(yaw, .3, .5, .5, eyes));
+                        observe(new CameraPose(yaw, .3, .5, .5));
                         return Task.CompletedTask;
                     });
             }
             var next = await Frame(0);
             ticket = next.Ticket;
-            if (next.Ready || next.Step != 2 || ticket == null || next.TotalSteps != 5) throw new Exception("Challenge did not start.");
+            if (next.Ready || next.Step != 1 || ticket == null || next.TotalSteps is not (2 or 3)) throw new Exception("Challenge did not select two or three movements.");
+            var selectedCount = next.TotalSteps;
             var order = new List<string>();
             var submission = new PunchRequest(true, 0, 0, requestId, [255, 216, 255, 1], ticket);
             void MustReject(Action action)
@@ -124,30 +124,21 @@ static async Task RunChecks(string[] args)
             {
                 order.Add(action);
                 var oldStep = next.Step;
-                if (action == "blink")
-                {
-                    if ((await Frame(0, EyeState.Closed)).Step != oldStep ||
-                        (await Frame(0, EyeState.Open)).Step != oldStep ||
-                        (await Frame(0, EyeState.Open)).Step != oldStep ||
-                        (await Frame(0, EyeState.Closed)).Step != oldStep)
-                        throw new Exception("Blink accepted without an open-closed-open sequence.");
-                    next = await Frame(0, EyeState.Open);
-                }
-                else
-                {
-                    var yaw = action == "left" ? .16 : action == "right" ? -.16 : 0;
-                    var wrongYaw = action == "straight" ? .4 : 0;
-                    if ((await Frame(wrongYaw)).Step != oldStep) throw new Exception("Wrong head movement accepted.");
-                    next = await Frame(yaw);
-                }
+                if (action is not ("left" or "right" or "straight")) throw new Exception("Unexpected head movement challenge.");
+                var yaw = action == "left" ? .16 : action == "right" ? -.16 : 0;
+                var wrongYaw = action == "straight" ? .4 : 0;
+                if ((await Frame(wrongYaw)).Step != oldStep) throw new Exception("Wrong head movement accepted.");
+                next = await Frame(yaw);
                 if (next.Ready || (next.Step == oldStep && next.Action != "finish")) throw new Exception("Quick gesture was not accepted.");
-                if (order.Count > 4) throw new Exception("Challenge did not finish four movements.");
+                if (next.TotalSteps != selectedCount || order.Count > selectedCount) throw new Exception("Challenge changed its selected movement count.");
             }
-            if (order.Count != 4 || order.Distinct().Count() != 4) throw new Exception("Challenge did not shuffle four distinct movements.");
+            if (order.Count != selectedCount || order.Distinct().Count() != selectedCount) throw new Exception("Challenge did not complete the selected distinct movements.");
+            if (sawFinalLiveness) throw new Exception("Final verification ran before all selected movements were completed.");
             orders.Add(string.Join(',', order));
+            MustReject(() => challenge.Consume("employee", submission));
             var finalFrame = frameId;
             var final = await Frame(0);
-            if (!final.Ready || !sawFinalLiveness) throw new Exception("Final passive liveness check did not complete.");
+            if (!final.Ready || !sawFinalLiveness || final.TotalSteps != selectedCount) throw new Exception("Final passive liveness check did not complete.");
             var valid = submission with { FaceImage = [255, 216, 255, finalFrame] };
             MustReject(() => challenge.Consume("other", valid));
             MustReject(() => challenge.Consume("employee", submission));
@@ -156,17 +147,7 @@ static async Task RunChecks(string[] args)
             MustReject(() => challenge.Consume("employee", valid));
         }
         if (orders.Count < 2) throw new Exception("Challenges were not randomized.");
-        Console.WriteLine("Shuffled short gestures, verified blink transitions, final liveness, account and replay checks passed.");
-        return;
-    }
-    if (args.Contains("--eye-model-check"))
-    {
-        using var passive = new PassiveLiveness(Path.Combine(AppContext.BaseDirectory, "FaceModels", "MiniFAS-minifasnet_v2.onnx"));
-        using var model = new EyeStateDetector(Path.Combine(AppContext.BaseDirectory, "FaceModels", "ocec_s.onnx"));
-        using var image = new Mat(24, 40, MatType.CV_8UC3, Scalar.All(127));
-        var score = model.Score(image);
-        if (!double.IsFinite(score) || score < 0 || score > 1) throw new Exception("Invalid eye-state model result.");
-        Console.WriteLine("OCEC eye-state model inference passed.");
+        Console.WriteLine("Random two- or three-head-movement challenges, final liveness, account and replay checks passed.");
         return;
     }
     if (args is ["--stationary-enrollment-check", var portrait])

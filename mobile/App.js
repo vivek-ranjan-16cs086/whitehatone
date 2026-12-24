@@ -157,7 +157,7 @@ export default function App() {
     const session = { cancelled: false, ready: null, submitting: false };
     const cameraReady = new Promise(resolve => { session.ready = resolve; });
     cameraSession.current = session;
-    setCameraPrompt('Live check 1 of 5. Look straight at the camera.');
+    setCameraPrompt('Face verification. Look straight at the camera.');
     setCameraResult(null);
     setPictureSize(undefined);
     setCameraVisible(true);
@@ -177,7 +177,7 @@ export default function App() {
       let matchedAnnounced = false;
       const deadline = Date.now() + 135000;
       while (!session.cancelled && Date.now() < deadline) {
-        await delay(lastSpokenAction === 'blink' ? 60 : 160);
+        await delay(160);
         if (session.cancelled) return;
         const photo = await camera.current.takePictureAsync({base64:true, quality:0.25, shutterSound:false});
         try {
@@ -187,7 +187,9 @@ export default function App() {
           const result = await post('attendance/me/punch-frames', { requestId, checkIn, ticket, frame: photo.base64 });
           if (session.cancelled) return;
           pending.current.ticket = result.ticket || ticket;
-          setCameraPrompt(`${result.action === 'finish' ? 'Finishing live check' : `Live check ${result.step} of ${result.totalSteps || 5}`}. ${result.message}`);
+          const progress = result.action === 'match' || !result.totalSteps ? 'Face verification'
+            : result.action === 'finish' || result.ready ? 'Finishing live check' : `Live check ${result.step} of ${result.totalSteps}`;
+          setCameraPrompt(`${progress}. ${result.message}`);
           if (!result.ready && result.face === true && result.action !== lastSpokenAction) {
             const action = result.action;
             lastSpokenAction = action;
@@ -195,7 +197,6 @@ export default function App() {
               left:'Turn your head slightly left.',
               right:'Turn your head slightly right.',
               straight:'Look straight at the camera.',
-              blink:'Look straight and blink once, slowly.',
               finish:'Look straight briefly to finish verification.'
             };
             const prefix = matchedAnnounced ? '' : 'Face matched. Now verifying liveness and anti-spoofing. ';

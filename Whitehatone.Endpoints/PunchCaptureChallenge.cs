@@ -3,19 +3,15 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Whitehatone.Endpoints;
 
-public enum EyeState { Unknown, Open, Closed }
-public readonly record struct CameraPose(double Yaw, double Width, double X, double Y, EyeState Eyes = EyeState.Unknown);
+public readonly record struct CameraPose(double Yaw, double Width, double X, double Y);
 
 public sealed record PunchCameraResult(bool InFrame, bool Ready, int Step, string Message,
     string? Ticket = null, bool? Liveness = null, bool? Face = null, int? HoldSecondsRemaining = null,
-    string? Action = null, int TotalSteps = 5);
+    string? Action = null, int TotalSteps = 0);
 
 public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock)
 {
-    private const int GestureCount = 4;
-    private const int FinalStep = GestureCount + 1;
     private static readonly TimeSpan MinimumFrameGap = TimeSpan.FromMilliseconds(120);
-    private static readonly TimeSpan BlinkWindow = TimeSpan.FromSeconds(4);
 
     private sealed class Capture(string account, Guid requestId, bool checkIn, double yaw, DateTimeOffset acceptedAt, byte[] digest, string[] actions)
     {
@@ -25,21 +21,19 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         public double Yaw { get; } = yaw;
         public double LastYaw { get; set; } = yaw;
         public string[] Actions { get; } = actions;
+        public int FinalStep => Actions.Length + 1;
         public int Step { get; set; } = 1;
         public DateTimeOffset AcceptedAt { get; set; } = acceptedAt;
         public List<byte[]> Digests { get; } = [digest];
-        public DateTimeOffset? ClosedAt { get; set; }
-        public bool OpenObserved { get; set; }
         public bool Consumed { get; set; }
-
-        public void ResetBlink() { OpenObserved = false; ClosedAt = null; }
     }
 
     private static string Key(string ticket) => "punch-camera:" + ticket;
 
     private static string[] ShuffleActions()
     {
-        string[] actions = ["left", "right", "straight", "blink"];
+        string[] actions = ["left", "right", "straight"];
+        var count = RandomNumberGenerator.GetInt32(2, 4);
         do
         {
             for (var i = actions.Length - 1; i > 0; i--)
@@ -47,18 +41,15 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
                 var j = RandomNumberGenerator.GetInt32(i + 1);
                 (actions[i], actions[j]) = (actions[j], actions[i]);
             }
-            var straight = Array.IndexOf(actions, "straight");
+            var selected = actions[..count];
+            var straight = Array.IndexOf(selected, "straight");
             // Straight is a meaningful change of pose only after a turn.
-            if (straight > 0 && actions[straight - 1] is "left" or "right") return actions;
+            if (straight < 0 || (straight > 0 && selected[straight - 1] is "left" or "right")) return selected;
         } while (true);
     }
 
-    private static string CurrentAction(Capture? capture, int step) => step switch
-    {
-        0 => "match",
-        FinalStep => "finish",
-        _ => capture!.Actions[step - 1]
-    };
+    private static string CurrentAction(Capture? capture, int step) => step == 0 ? "match"
+        : step == capture!.FinalStep ? "finish" : capture.Actions[step - 1];
 
     private static string Prompt(string action) => action switch
     {
@@ -66,15 +57,20 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         "left" => "Turn your head slightly left.",
         "right" => "Turn your head slightly right.",
         "straight" => "Look straight at the camera.",
-        "blink" => "Look straight and blink once, slowly.",
         "finish" => "Look straight briefly to finish verification.",
         _ => "Complete the live check."
     };
 
-    private static int DisplayStep(int step) => Math.Min(step + 1, FinalStep);
+    private static PunchCameraResult Result(Capture? capture, int step, bool inFrame, bool ready, string message,
+        string? ticket, bool? liveness = null, bool? face = null)
+    {
+        var total = capture?.Actions.Length ?? 0;
+        return new(inFrame, ready, Math.Min(step, total), message, ticket, liveness, face,
+            Action: ready ? "complete" : CurrentAction(capture, step), TotalSteps: total);
+    }
 
     public async Task<PunchCameraResult> CheckFrame(string account, Guid requestId, bool checkIn, byte[] frame, string? ticket,
-        Func<bool, bool, Action<CameraPose>, Task> verify)
+        Func<bool, Action<CameraPose>, Task> verify)
     {
         if (requestId == Guid.Empty || frame.Length is < 4 or > 524288)
             throw new AttendanceError("A valid attendance request and camera frame are required.");
@@ -93,13 +89,12 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         {
             lock (capture)
             {
-                if (capture.Consumed || capture.Step > FinalStep)
+                if (capture.Consumed || capture.Step > capture.FinalStep)
                     throw new AttendanceError("The live camera challenge has ended. Start again.");
                 step = capture.Step;
                 if (capture.Digests.Any(accepted => CryptographicOperations.FixedTimeEquals(accepted, digest)))
                 {
-                    capture.ResetBlink();
-                    return new(false, false, DisplayStep(step), "Show a fresh live camera frame.", ticket, Action: CurrentAction(capture, step));
+                    return Result(capture, step, false, false, "Show a fresh live camera frame.", ticket);
                 }
             }
         }
@@ -109,7 +104,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         CameraPose pose = default;
         try
         {
-            await verify(step == 0 || step == FinalStep, action == "blink", measured =>
+            await verify(step == 0 || step == capture?.FinalStep, measured =>
             {
                 pose = measured;
                 inFrame = Math.Abs(pose.X - .5) <= .24 && Math.Abs(pose.Y - .5) <= .30;
@@ -127,18 +122,15 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         }
         catch (FaceLivenessError)
         {
-            ResetCurrentBlink(capture, step);
-            return new(inFrame, false, DisplayStep(step), "Live check pending. Face a light source and look at the camera.", ticket, false, Action: action);
+            return Result(capture, step, inFrame, false, "Live check pending. Face a light source and look at the camera.", ticket, false);
         }
         catch (FaceMismatchError)
         {
-            ResetCurrentBlink(capture, step);
-            return new(inFrame, false, DisplayStep(step), "Face does not match the registered face. Keep your own face in view.", ticket, null, false, Action: action);
+            return Result(capture, step, inFrame, false, "Face does not match the registered face. Keep your own face in view.", ticket, null, false);
         }
         catch (AttendanceError error)
         {
-            ResetCurrentBlink(capture, step);
-            return new(inFrame, false, DisplayStep(step), error.Message, ticket, Action: action);
+            return Result(capture, step, inFrame, false, error.Message, ticket);
         }
 
         var now = clock.GetUtcNow();
@@ -148,7 +140,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
             capture = new Capture(account, requestId, checkIn, pose.Yaw, now, digest, ShuffleActions());
             cache.Set(Key(ticket), capture, TimeSpan.FromMinutes(2));
             action = CurrentAction(capture, capture.Step);
-            return new(true, false, DisplayStep(capture.Step), "Face matched. Now verifying liveness and anti-spoofing. " + Prompt(action), ticket, null, true, Action: action);
+            return Result(capture, capture.Step, true, false, "Face matched. Now verifying liveness and anti-spoofing. " + Prompt(action), ticket, null, true);
         }
 
         lock (capture)
@@ -157,49 +149,19 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
                 throw new AttendanceError("The live camera challenge changed. Start again.");
             if (capture.Digests.Any(accepted => CryptographicOperations.FixedTimeEquals(accepted, digest)))
             {
-                capture.ResetBlink();
-                return new(false, false, DisplayStep(step), "Show a fresh live camera frame.", ticket, Action: action);
+                return Result(capture, step, false, false, "Show a fresh live camera frame.", ticket);
             }
             if (now - capture.AcceptedAt < MinimumFrameGap)
-                return new(true, false, DisplayStep(step), Prompt(action), ticket, null, true, Action: action);
+                return Result(capture, step, true, false, Prompt(action), ticket, null, true);
 
             capture.Digests.Add(digest);
-            if (action == "blink")
-            {
-                if (capture.ClosedAt is { } closedAt && now - closedAt > BlinkWindow) capture.ResetBlink();
-                if (pose.Eyes == EyeState.Open)
-                {
-                    if (capture.ClosedAt == null)
-                    {
-                        capture.OpenObserved = true;
-                        return new(true, false, DisplayStep(step), "Blink once, then open your eyes.", ticket, null, true, Action: action);
-                    }
-                }
-                else
-                {
-                    if (pose.Eyes == EyeState.Closed && capture.OpenObserved)
-                        capture.ClosedAt ??= now;
-                    return new(true, false, DisplayStep(step), capture.ClosedAt != null ? "Now open your eyes." : Prompt(action), ticket, null, true, Action: action);
-                }
-            }
-
-            capture.ResetBlink();
             capture.LastYaw = pose.Yaw;
             capture.AcceptedAt = now;
             capture.Step++;
-            if (capture.Step > FinalStep)
-                return new(true, true, FinalStep, "Live challenge completed. Recording attendance.", ticket, true, true, Action: "complete");
+            if (capture.Step > capture.FinalStep)
+                return Result(capture, capture.FinalStep, true, true, "Live challenge completed. Recording attendance.", ticket, true, true);
             action = CurrentAction(capture, capture.Step);
-            return new(true, false, DisplayStep(capture.Step), Prompt(action), ticket, null, true, Action: action);
-        }
-    }
-
-    private static void ResetCurrentBlink(Capture? capture, int step)
-    {
-        if (capture == null) return;
-        lock (capture)
-        {
-            if (capture.Step == step) capture.ResetBlink();
+            return Result(capture, capture.Step, true, false, Prompt(action), ticket, null, true);
         }
     }
 
@@ -212,7 +174,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
             throw new AttendanceError("Complete the live camera challenge before recording attendance.");
         lock (capture)
         {
-            if (capture.Consumed || capture.Step != FinalStep + 1 ||
+            if (capture.Consumed || capture.Step != capture.FinalStep + 1 ||
                 clock.GetUtcNow() - capture.AcceptedAt > TimeSpan.FromSeconds(35) ||
                 !CryptographicOperations.FixedTimeEquals(capture.Digests[^1], SHA256.HashData(request.FaceImage)))
                 throw new AttendanceError("Live camera verification is incomplete or expired. Start again.");
