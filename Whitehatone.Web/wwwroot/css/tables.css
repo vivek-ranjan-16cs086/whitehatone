@@ -524,22 +524,53 @@ body:has(#gps[data-dashboard]:not([hidden])) { overflow:hidden; }
 
 @media (min-width:901px) and (any-hover:hover) and (any-pointer:fine) {
     .my-attendance-punch #gps[data-dashboard]:not([hidden]) { background:#090b0ed9; }
-    #gps[data-dashboard] .camera-controls {
+    .my-attendance-punch #gps[data-dashboard] .camera-controls {
         top:50%;
         transform:translateY(-50%);
-        width:min(600px,calc(100% - 40px));
-        height:min(500px,calc(100% - 32px));
+        display:grid;
+        grid-template-columns:minmax(0,1fr);
+        gap:10px;
+        width:min(480px,calc(100% - 40px));
+        height:auto;
         margin-inline:auto;
         overflow:hidden;
-        background:#181a1e;
-        border:1px solid #373c45;
+        padding:16px;
+        background:white;
+        border:1px solid var(--line);
         border-radius:5px;
         box-shadow:0 12px 40px #0006;
     }
-    #gps[data-dashboard] .attendance-camera-stage { inset:80px 12px 100px; width:auto; height:auto; }
-    #gps[data-dashboard] #camera-viewport { border-radius:5px!important; }
-    #gps[data-dashboard] .camera-guide { width:min(38%,215px); height:min(74%,255px); }
-    #gps[data-dashboard] #punch-checks { top:12px; left:12px; right:12px; }
-    #gps[data-dashboard] .attendance-capture-details { padding:12px 16px; background:#181a1e; }
-    #gps[data-dashboard] .attendance-camera-stage[data-complete="true"] { inset:0; }
+    .my-attendance-punch #gps[data-dashboard] .attendance-camera-stage { position:relative; inset:auto; width:auto; height:auto; }
+    .my-attendance-punch #gps[data-dashboard] #camera-viewport { height:auto; aspect-ratio:16 / 9; max-height:none; border-width:3px; border-radius:var(--radius)!important; background:#182232; }
+    .my-attendance-punch #gps[data-dashboard] .camera-guide { width:44%; height:84%; border:2px dashed var(--frame-color); border-radius:50%; box-shadow:0 0 0 1px #0004; }
+    .my-attendance-punch #gps[data-dashboard] #punch-checks {
+        position:static;
+        grid-template-columns:repeat(4,minmax(0,1fr));
+        max-width:none;
+        gap:6px;
+        padding:0;
+        border:0;
+    }
+    .my-attendance-punch #gps[data-dashboard] #punch-checks li { min-height:53px; padding:7px 5px; gap:4px; text-align:center; border-color:var(--line); background:var(--surface); color:var(--muted); }
+    .my-attendance-punch #gps[data-dashboard] #punch-checks strong { display:block; font-size:11px; color:inherit; }
+    .my-attendance-punch #gps[data-dashboard] #punch-checks li[data-state="passed"] { background:#ecfdf5; border-color:#86dcb7; color:#166534; }
+    .my-attendance-punch #gps[data-dashboard] #punch-checks li[data-state="failed"] { background:#fff1f2; border-color:#fca5a5; color:#b91c1c; }
+    .my-attendance-punch #gps[data-dashboard] #punch-checks li[data-state="skipped"] { background:#f1f5f9; color:#64748b; }
+    .my-attendance-punch #gps[data-dashboard] #punch-checks li:is([data-state="passed"],[data-state="failed"]) strong::before { display:none; }
+    .my-attendance-punch #gps[data-dashboard] .attendance-capture-details {
+        position:relative;
+        inset:auto;
+        display:grid;
+        grid-template-columns:minmax(0,1fr) auto;
+        align-items:end;
+        gap:12px;
+        padding:0;
+        background:transparent;
+    }
+    .my-attendance-punch #gps[data-dashboard] .camera-instructions { height:84px; min-height:84px; overflow:auto; padding:10px 12px; border:1px solid var(--line); background:white; gap:4px; }
+    .my-attendance-punch #gps[data-dashboard] #camera-step { color:var(--blue); font-size:13px; }
+    .my-attendance-punch #gps[data-dashboard] #camera-status { color:var(--ink); font-size:13px; line-height:1.4; }
+    .my-attendance-punch #gps[data-dashboard] .camera-actions { display:grid; grid-template-columns:1fr; }
+    .my-attendance-punch #gps[data-dashboard] #cancel-camera { position:static; width:auto; min-height:36px; color:var(--blue); background:white; border-color:var(--line); }
+    .my-attendance-punch #gps[data-dashboard] .attendance-camera-stage[data-complete="true"] { inset:auto; }
 }
