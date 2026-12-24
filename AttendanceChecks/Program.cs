@@ -95,6 +95,8 @@ static async Task RunChecks(string[] args)
             byte frameId = 1;
             string? ticket = null;
             bool sawFinalLiveness = false;
+            bool rejectFinalLiveness = false;
+            var neutralYaw = attempt % 2 == 0 ? .10 : -.10;
             async Task<PunchCameraResult> Frame(double yaw)
             {
                 challengeClock.AdvanceSeconds(1);
@@ -102,16 +104,21 @@ static async Task RunChecks(string[] args)
                 return await challenge.CheckFrame("employee", requestId, true, [255, 216, 255, value], ticket,
                     (checkLiveness, observe) =>
                     {
-                        if (checkLiveness && ticket != null) sawFinalLiveness = true;
                         observe(new CameraPose(yaw, .3, .5, .5));
+                        if (checkLiveness)
+                        {
+                            if (ticket == null) throw new Exception("Passive verification ran before the live movement.");
+                            if (rejectFinalLiveness) throw new FaceLivenessError();
+                            sawFinalLiveness = true;
+                        }
                         return Task.CompletedTask;
                     });
             }
-            var next = await Frame(0);
+            var next = await Frame(neutralYaw);
             ticket = next.Ticket;
-            if (next.Ready || next.Step != 1 || ticket == null || next.TotalSteps is not (2 or 3)) throw new Exception("Challenge did not select two or three movements.");
-            var selectedCount = next.TotalSteps;
-            var order = new List<string>();
+            if (next.Ready || next.Step != 1 || ticket == null || next.TotalSteps != 2 || next.Action is not ("left" or "right"))
+                throw new Exception("Challenge did not select a head turn and return.");
+            var direction = next.Action;
             var submission = new PunchRequest(true, 0, 0, requestId, [255, 216, 255, 1], ticket);
             void MustReject(Action action)
             {
@@ -120,25 +127,21 @@ static async Task RunChecks(string[] args)
                 throw new Exception("Invalid live challenge accepted.");
             }
             MustReject(() => challenge.Consume("employee", submission));
-            while (next.Action is { } action && action != "finish")
-            {
-                order.Add(action);
-                var oldStep = next.Step;
-                if (action is not ("left" or "right" or "straight")) throw new Exception("Unexpected head movement challenge.");
-                var yaw = action == "left" ? .16 : action == "right" ? -.16 : 0;
-                var wrongYaw = action == "straight" ? .4 : 0;
-                if ((await Frame(wrongYaw)).Step != oldStep) throw new Exception("Wrong head movement accepted.");
-                next = await Frame(yaw);
-                if (next.Ready || (next.Step == oldStep && next.Action != "finish")) throw new Exception("Quick gesture was not accepted.");
-                if (next.TotalSteps != selectedCount || order.Count > selectedCount) throw new Exception("Challenge changed its selected movement count.");
-            }
-            if (order.Count != selectedCount || order.Distinct().Count() != selectedCount) throw new Exception("Challenge did not complete the selected distinct movements.");
-            if (sawFinalLiveness) throw new Exception("Final verification ran before all selected movements were completed.");
-            orders.Add(string.Join(',', order));
+            if ((await Frame(neutralYaw)).Step != 1) throw new Exception("Stationary face accepted as a turn.");
+            var turnYaw = neutralYaw + (direction == "left" ? .09 : -.09);
+            var turn = await Frame(turnYaw);
+            if (turn.Ready || turn.Step != 2 || turn.Action != "straight" || sawFinalLiveness) throw new Exception("Expected a short turn and frontal return.");
+            if ((await Frame(turnYaw)).Ready) throw new Exception("Stationary face accepted as a return.");
+            orders.Add(direction);
             MustReject(() => challenge.Consume("employee", submission));
+            rejectFinalLiveness = true;
+            var rejected = await Frame(neutralYaw);
+            if (rejected.Ready || rejected.Step != 2 || rejected.Liveness != false) throw new Exception("Failed anti-spoofing check advanced the challenge.");
+            MustReject(() => challenge.Consume("employee", submission));
+            rejectFinalLiveness = false;
             var finalFrame = frameId;
-            var final = await Frame(0);
-            if (!final.Ready || !sawFinalLiveness || final.TotalSteps != selectedCount) throw new Exception("Final passive liveness check did not complete.");
+            var final = await Frame(neutralYaw);
+            if (!final.Ready || !sawFinalLiveness || final.TotalSteps != 2) throw new Exception("Final passive liveness retry did not complete.");
             var valid = submission with { FaceImage = [255, 216, 255, finalFrame] };
             MustReject(() => challenge.Consume("other", valid));
             MustReject(() => challenge.Consume("employee", submission));
@@ -147,7 +150,7 @@ static async Task RunChecks(string[] args)
             MustReject(() => challenge.Consume("employee", valid));
         }
         if (orders.Count < 2) throw new Exception("Challenges were not randomized.");
-        Console.WriteLine("Random two- or three-head-movement challenges, final liveness, account and replay checks passed.");
+        Console.WriteLine("Random short turn, frontal return, final liveness retry, account and replay checks passed.");
         return;
     }
     if (args is ["--stationary-enrollment-check", var portrait])

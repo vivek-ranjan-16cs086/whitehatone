@@ -209,8 +209,8 @@
                     straight: "Look straight at the camera.",
                     finish: "Look straight briefly to finish verification."
                 };
-                show({face: result.face, liveness: result.liveness});
-                if (result.face === false || result.liveness === false) setFrameState("searching", result.face === false ? "Face mismatch" : "Liveness pending");
+                show({face: result.face, liveness: result.liveness === false && !result.ready ? null : result.liveness});
+                if (result.face === false || result.liveness === false) setFrameState("searching", result.face === false ? "Face mismatch" : "Adjust lighting");
                 if (!matchedAnnounced && result.face === true) {
                     matchedAnnounced = true;
                     void speak("Face matched. Now verifying liveness and anti-spoofing. " + (prompts[result.action] || ""), result.action);

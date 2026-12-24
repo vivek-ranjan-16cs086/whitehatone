@@ -21,7 +21,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         public double Yaw { get; } = yaw;
         public double LastYaw { get; set; } = yaw;
         public string[] Actions { get; } = actions;
-        public int FinalStep => Actions.Length + 1;
+        public int FinalStep => Actions.Length;
         public int Step { get; set; } = 1;
         public DateTimeOffset AcceptedAt { get; set; } = acceptedAt;
         public List<byte[]> Digests { get; } = [digest];
@@ -30,34 +30,21 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
 
     private static string Key(string ticket) => "punch-camera:" + ticket;
 
-    private static string[] ShuffleActions()
+    private static string[] SelectActions()
     {
-        string[] actions = ["left", "right", "straight"];
-        var count = RandomNumberGenerator.GetInt32(2, 4);
-        do
-        {
-            for (var i = actions.Length - 1; i > 0; i--)
-            {
-                var j = RandomNumberGenerator.GetInt32(i + 1);
-                (actions[i], actions[j]) = (actions[j], actions[i]);
-            }
-            var selected = actions[..count];
-            var straight = Array.IndexOf(selected, "straight");
-            // Straight is a meaningful change of pose only after a turn.
-            if (straight < 0 || (straight > 0 && selected[straight - 1] is "left" or "right")) return selected;
-        } while (true);
+        // A random turn followed by a return to the original position provides
+        // two live movements. The return frame is also the final passive check.
+        return [RandomNumberGenerator.GetInt32(2) == 0 ? "left" : "right", "straight"];
     }
 
-    private static string CurrentAction(Capture? capture, int step) => step == 0 ? "match"
-        : step == capture!.FinalStep ? "finish" : capture.Actions[step - 1];
+    private static string CurrentAction(Capture? capture, int step) => step == 0 ? "match" : capture!.Actions[step - 1];
 
     private static string Prompt(string action) => action switch
     {
         "match" => "Look straight at the camera.",
         "left" => "Turn your head slightly left.",
         "right" => "Turn your head slightly right.",
-        "straight" => "Look straight at the camera.",
-        "finish" => "Look straight briefly to finish verification.",
+        "straight" => "Look straight at the camera to finish verification.",
         _ => "Complete the live check."
     };
 
@@ -104,7 +91,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         CameraPose pose = default;
         try
         {
-            await verify(step == 0 || step == capture?.FinalStep, measured =>
+            await verify(step == capture?.FinalStep, measured =>
             {
                 pose = measured;
                 inFrame = Math.Abs(pose.X - .5) <= .24 && Math.Abs(pose.Y - .5) <= .30;
@@ -112,9 +99,9 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
                 var delta = pose.Yaw - (capture?.Yaw ?? 0);
                 var correctPose = action switch
                 {
-                    "left" => delta >= .07 && pose.Yaw >= .07,
-                    "right" => delta <= -.07 && pose.Yaw <= -.07,
-                    "straight" => Math.Abs(pose.Yaw) <= .20 && Math.Abs(pose.Yaw - capture!.LastYaw) >= .07,
+                    "left" => delta >= .07,
+                    "right" => delta <= -.07,
+                    "straight" => Math.Abs(pose.Yaw) <= .20 && Math.Abs(delta) <= .12 && Math.Abs(pose.Yaw - capture!.LastYaw) >= .05,
                     _ => Math.Abs(pose.Yaw) <= .20
                 };
                 if (!correctPose) throw new AttendanceError(Prompt(action));
@@ -122,7 +109,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         }
         catch (FaceLivenessError)
         {
-            return Result(capture, step, inFrame, false, "Live check pending. Face a light source and look at the camera.", ticket, false);
+            return Result(capture, step, inFrame, false, "Final live check is retrying. Look straight with even light on your face.", ticket, false);
         }
         catch (FaceMismatchError)
         {
@@ -137,7 +124,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
         if (capture == null)
         {
             ticket = Guid.NewGuid().ToString("N");
-            capture = new Capture(account, requestId, checkIn, pose.Yaw, now, digest, ShuffleActions());
+            capture = new Capture(account, requestId, checkIn, pose.Yaw, now, digest, SelectActions());
             cache.Set(Key(ticket), capture, TimeSpan.FromMinutes(2));
             action = CurrentAction(capture, capture.Step);
             return Result(capture, capture.Step, true, false, "Face matched. Now verifying liveness and anti-spoofing. " + Prompt(action), ticket, null, true);
