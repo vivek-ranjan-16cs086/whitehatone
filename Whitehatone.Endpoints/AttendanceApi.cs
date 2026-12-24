@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
@@ -37,7 +38,7 @@ internal static class AttendanceApi
 
     internal static void UseAttendanceDocs(this WebApplication app)
     {
-        if (!app.Environment.IsDevelopment() && app.Configuration["Swagger:Enabled"] != "true") return;
+        if (!app.Environment.IsDevelopment() && !app.Configuration.GetValue<bool>("Swagger:Enabled")) return;
         app.UseSwagger();
         app.UseSwaggerUI(o => o.SwaggerEndpoint("./v1/swagger.json", "HRMS v1"));
     }
