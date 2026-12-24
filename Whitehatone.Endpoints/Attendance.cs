@@ -159,6 +159,9 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
     public Task<EmployeeDetails?> Details(int id) => db.Set<EmployeeDetails>().AsNoTracking()
         .SingleOrDefaultAsync(d => d.EmployeeId == id);
 
+    public Task<ManualEntry[]> ManualEntries(int employeeId, DateOnly day) => db.Set<ManualEntry>().AsNoTracking()
+        .Where(entry => entry.Punch.EmployeeId == employeeId && entry.Punch.Day == day).ToArrayAsync();
+
     public async Task SaveEmployee(int? id, Employee employee, EmployeeInput? profile = null,
         byte[]? photo = null, string? actor = null)
     {

@@ -15,6 +15,10 @@
 <link rel="stylesheet" href="~/css/radius.css" asp-append-version="true">
 <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true">
 <link rel="stylesheet" href="~/css/tables.css" asp-append-version="true">
+@if (User.IsInRole("SuperAdmin") || User.IsInRole("HR"))
+{
+    <link rel="stylesheet" href="~/css/admin-attendance.css" asp-append-version="true">
+}
 <script src="~/js/tables.js" asp-append-version="true" defer></script>
 <script src="~/js/dashboard.js" asp-append-version="true" defer></script>
 </head>
@@ -65,6 +69,7 @@
                 <a href="/attendance/manage"><svg viewBox="0 0 24 24"><use href="#grid"/></svg>Offices</a>
                 <a href="/attendance/shifts"><svg viewBox="0 0 24 24"><use href="#clock"/></svg><span class="short-label">Shifts</span><span class="full-label">Shifts &amp; policies</span></a>
                 <a href="/attendance/reports"><svg viewBox="0 0 24 24"><use href="#report"/></svg><span class="short-label">Reports</span><span class="full-label">Attendance reports</span></a>
+                <a href="/attendance/calendar"><svg viewBox="0 0 24 24"><use href="#calendar"/></svg>Employee calendar</a>
                 <a href="/attendance/manual"><svg viewBox="0 0 24 24"><use href="#clock"/></svg><span class="short-label">Manual</span><span class="full-label">Manual attendance</span></a>
             }
         </details>

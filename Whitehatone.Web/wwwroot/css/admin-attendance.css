@@ -1,0 +1,110 @@
+.admin-attendance-tabs {
+    display:flex; flex-wrap:wrap; gap:5px; margin:12px 0;
+    padding:5px; background:#e8edf5; border-radius:10px;
+}
+.admin-attendance-tabs a { padding:9px 14px; border-radius:7px; color:var(--muted); font-weight:600; }
+.admin-attendance-tabs a[aria-current="page"] { background:white; color:var(--blue); box-shadow:0 1px 4px #20365912; }
+.admin-attendance-panel { max-width:1020px; margin:14px auto 0; padding:18px; border-radius:12px!important; }
+.admin-calendar-filter { display:grid; grid-template-columns:minmax(0,1fr) minmax(130px,.45fr) auto; align-items:end; gap:10px; }
+.admin-calendar-filter label { display:grid; gap:5px; font-size:12px; color:var(--muted); }
+.admin-calendar-filter :is(select,input) { width:100%; height:40px; border-radius:8px; background:white; }
+.admin-calendar-filter button { min-height:40px; justify-content:center; border-radius:8px; }
+.admin-calendar-person { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 12px; }
+.admin-calendar-person h2,.admin-timecard-person h2 { font-size:19px; line-height:1.3; overflow-wrap:anywhere; }
+.admin-calendar-person p,.admin-timecard-person p { color:var(--muted); margin-top:3px; font-size:12px; overflow-wrap:anywhere; }
+.admin-calendar-switch { display:flex; padding:4px; gap:3px; background:#edf2f9; border-radius:9px; }
+.admin-calendar-switch a { padding:7px 10px; color:var(--muted); border-radius:6px; gap:6px; font-size:12px; }
+.admin-calendar-switch a[aria-current="true"] { background:#2756a8; color:white; }
+.admin-calendar-switch svg { width:16px; height:16px; }
+.admin-attendance-panel [data-category] { --status-color:#57677a; --status-fill:#f1f4f7; --status-line:#dfe5ec; }
+.admin-attendance-panel [data-category="present"] { --status-color:#176044; --status-fill:#dff3e7; --status-line:#c5e5d2; }
+.admin-attendance-panel [data-category="absent"] { --status-color:#a13e4d; --status-fill:#fce8ea; --status-line:#f2cdd2; }
+.admin-attendance-panel [data-category="pending"],.admin-attendance-panel [data-category="half"] { --status-color:#8b590f; --status-fill:#fff0ce; --status-line:#f4dba3; }
+.admin-attendance-panel [data-category="incomplete"] { --status-color:#a35421; --status-fill:#ffebdd; --status-line:#f1d2bd; }
+.admin-calendar-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.admin-calendar-summary > div { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:11px 13px; border-radius:8px; background:var(--status-fill); color:var(--status-color); }
+.admin-calendar-summary span { font-size:12px; font-weight:600; }
+.admin-calendar-summary strong { font-size:22px; font-variant-numeric:tabular-nums; }
+.admin-calendar-month,.admin-timecard-date { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:18px 0 10px; }
+.admin-calendar-month h3,.admin-timecard-date h2 { font-size:17px; text-align:center; }
+.admin-calendar-month :is(a,span),.admin-timecard-date :is(a,span) { display:grid; place-items:center; width:38px; height:38px; border:1px solid var(--line); border-radius:9px; background:white; font-size:24px; color:var(--blue); flex:none; }
+.admin-calendar-month span,.admin-timecard-date span { color:#a3aebd; background:#f6f8fb; }
+.admin-calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+.admin-calendar-weekday { padding:9px 2px; font-size:12px; color:var(--muted); text-align:center; font-weight:600; }
+.admin-calendar-day,.admin-calendar-blank { min-height:88px; min-width:0; border-radius:7px; }
+.admin-calendar-day { display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:4px; padding:9px; background:var(--status-fill); border:1px solid var(--status-line); color:var(--status-color); }
+.admin-calendar-blank { background:#f7f9fb; }
+.admin-calendar-date { font-size:17px; font-weight:700; line-height:1; }
+.admin-calendar-day small { font-size:11px; line-height:1.2; overflow-wrap:anywhere; }
+.admin-calendar-hours { font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+a.admin-calendar-day:hover { color:var(--status-color); box-shadow:inset 0 0 0 2px var(--status-color); }
+.admin-calendar-day[aria-current="date"] { box-shadow:inset 0 0 0 2px var(--blue); }
+.admin-calendar-legend { display:flex; flex-wrap:wrap; gap:7px 14px; margin-top:14px; font-size:11px; color:var(--muted); }
+.admin-calendar-legend span { display:flex; align-items:center; gap:5px; }
+.admin-calendar-legend span::before { content:""; width:9px; height:9px; flex:none; border-radius:50%; background:var(--status-color); }
+.admin-calendar-list { border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+.admin-calendar-list-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) auto 12px; gap:12px; padding:10px 13px; align-items:center; border-bottom:1px solid var(--line); }
+.admin-calendar-list-row:last-child { border:0; }
+.admin-calendar-list-row:hover { background:#f5f8fc; }
+.admin-calendar-list-row small { display:block; color:var(--muted); font-size:11px; }
+.admin-attendance-badge { justify-self:start; display:inline-flex; align-items:center; padding:5px 9px; border:1px solid var(--status-line); border-radius:6px; background:var(--status-fill); color:var(--status-color); font-size:11px; font-weight:700; line-height:1.25; }
+.admin-timecard-wrap { max-width:760px; margin:14px auto 0; }
+.admin-timecard-back,.admin-table-timecard { color:var(--blue); font-weight:600; width:fit-content; }
+.admin-timecard { padding:0; overflow:hidden; }
+.admin-timecard-person { display:flex; align-items:center; gap:12px; padding:18px; }
+.admin-timecard-person > div { min-width:0; flex:1; }
+.admin-timecard-avatar { display:grid; place-items:center; width:48px; height:48px; flex:none; overflow:hidden; border-radius:50%; background:#e7effa; color:var(--blue); }
+.admin-timecard-avatar img { width:100%; height:100%; object-fit:cover; }
+.admin-timecard-avatar svg { width:25px; height:25px; }
+.admin-timecard-clock { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:0 15px 12px; padding:13px 5px; background:#f5f8fc; border:1px solid #e5ecf6; border-radius:9px; text-align:center; }
+.admin-timecard-clock span { display:block; color:var(--muted); font-size:11px; }
+.admin-timecard-clock strong { display:block; margin-top:4px; font-size:17px; font-variant-numeric:tabular-nums; }
+.admin-timecard-clock div:nth-child(2) strong { color:var(--blue); }
+.admin-timecard-details { margin:0; }
+.admin-timecard-details > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:12px; padding:12px 18px; border-top:1px solid var(--line); align-items:center; }
+.admin-timecard-details dt { color:var(--muted); }
+.admin-timecard-details dd { margin:0; text-align:right; font-weight:600; overflow-wrap:anywhere; }
+.admin-punch-log { padding:0; }
+.admin-punch-log .heading { background:white; justify-content:space-between; }
+.admin-punch-log .heading span { font-size:11px; color:var(--muted); }
+.admin-punch-log ol { margin:0; padding:0 18px; list-style:none; }
+.admin-punch-log li { display:flex; align-items:flex-start; gap:13px; padding:13px 0; border-bottom:1px solid var(--line); }
+.admin-punch-log li:last-child { border:0; }
+.admin-punch-action { display:grid; place-items:center; flex:none; width:43px; min-height:29px; font-size:11px; font-weight:700; border-radius:6px; background:#eef2f7; color:#51627c; }
+.admin-punch-action[data-action="in"] { background:#dff3e7; color:#176044; }
+.admin-punch-log li > div { display:grid; gap:4px; min-width:0; }
+.admin-punch-log small { color:var(--muted); }
+.admin-manual-reason { display:grid; gap:3px; padding:8px 10px; background:#f5f8fc; border-radius:6px; font-size:12px; overflow-wrap:anywhere; }
+.admin-manual-reason strong { color:var(--blue); }
+.admin-manual-link { justify-content:space-between; padding:13px 18px; border-top:1px solid var(--line); color:var(--blue); font-weight:700; }
+.admin-attendance-empty { padding:17px; color:var(--muted); }
+.admin-attendance-empty a { color:var(--blue); margin-top:6px; }
+@media(max-width:650px) {
+    .admin-attendance-tabs { gap:2px; }
+    .admin-attendance-tabs a { padding:8px 9px; font-size:11px; }
+    .admin-attendance-panel { padding:12px; }
+    .admin-calendar-filter { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+    .admin-calendar-filter label:first-child { grid-column:1/-1; }
+    .admin-calendar-filter button { font-size:12px; }
+    .admin-calendar-person h2,.admin-timecard-person h2 { font-size:16px; }
+    .admin-calendar-summary { gap:5px; }
+    .admin-calendar-summary > div { display:grid; gap:3px; padding:8px; }
+    .admin-calendar-summary span { font-size:10px; }
+    .admin-calendar-summary strong { font-size:19px; }
+    .admin-calendar-grid { gap:3px; }
+    .admin-calendar-weekday { font-size:10px; padding:5px 0; }
+    .admin-calendar-day,.admin-calendar-blank { min-height:63px; }
+    .admin-calendar-day { justify-content:center; align-items:center; padding:5px 1px; gap:5px; }
+    .admin-calendar-date { font-size:14px; }
+    .admin-calendar-day small { display:none; }
+    .admin-calendar-hours { font-size:9px; }
+    .admin-calendar-list-row { padding:9px; gap:6px; }
+    .admin-attendance-badge { padding:5px 6px; font-size:10px; }
+    .admin-timecard,.admin-punch-log { padding:0; }
+    .admin-timecard-person { padding:12px; gap:8px; }
+    .admin-timecard-avatar { width:39px; height:39px; }
+    .admin-timecard-person > .admin-attendance-badge { max-width:95px; }
+    .admin-timecard-clock { margin:0 10px 10px; padding:10px 4px; }
+    .admin-timecard-clock strong { font-size:14px; }
+    .admin-timecard-details > div { padding:11px 12px; font-size:12px; }
+}

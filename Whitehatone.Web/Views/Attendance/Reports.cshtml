@@ -1,8 +1,13 @@
 @model DayReport[]
 @{ ViewData["Title"] = "Attendance reports"; }
 <partial name="_Title" />
+<nav class="admin-attendance-tabs" aria-label="Attendance administration">
+    <a asp-action="Reports" aria-current="page">Daily reports</a>
+    <a asp-action="Calendar" asp-route-employeeId="@ViewBag.Selected">Employee calendar</a>
+    <a asp-action="ManualAttendance" asp-route-employeeId="@ViewBag.Selected">Manual attendance</a>
+</nav>
 <section class="hr">
-    <div class="heading"><h2>Attendance records</h2><a class="primary" asp-action="ManualAttendance" asp-route-employeeId="@ViewBag.Selected">Record manual attendance</a></div>
+    <div class="heading"><h2>Attendance records</h2><a class="primary" asp-action="Calendar" asp-route-employeeId="@ViewBag.Selected">View monthly calendar</a></div>
     <form class="editor" method="get">
         <label>From<input name="from" type="date" value="@ViewBag.From" required></label>
         <label>To<input name="to" type="date" value="@ViewBag.To" required></label>

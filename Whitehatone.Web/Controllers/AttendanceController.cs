@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
 using Whitehatone.Web.Models;
 
@@ -81,12 +82,51 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         ViewBag.From = (from ?? service.Today).ToString("yyyy-MM-dd");
         ViewBag.To = (to ?? service.Today).ToString("yyyy-MM-dd");
         ViewBag.Selected = employeeId;
+        ViewBag.AdminTimecards = true;
         try
         {
             if (!ModelState.IsValid) throw new AttendanceError("Check dates and employee.");
             return View(await service.Reports(from ?? service.Today, to ?? service.Today, employeeId));
         }
         catch (AttendanceError e) { ViewBag.Error = e.Message; return View(Array.Empty<DayReport>()); }
+    }
+
+    [HttpGet("calendar"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> Calendar(int? employeeId, string? month = null, string? layout = null)
+    {
+        if (!ModelState.IsValid) return BadRequest();
+        var staff = (await service.Directory()).Employees;
+        var employee = employeeId.HasValue ? staff.SingleOrDefault(e => e.Id == employeeId) : staff.FirstOrDefault();
+        if (employeeId.HasValue && employee == null) return NotFound();
+        var today = service.Today;
+        var currentMonth = new DateOnly(today.Year, today.Month, 1);
+        var selectedMonth = DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var requested) && requested <= currentMonth ? requested : currentMonth;
+        var monthEnd = selectedMonth.AddDays(DateTime.DaysInMonth(selectedMonth.Year, selectedMonth.Month) - 1);
+        var days = employee == null ? [] : await service.Reports(selectedMonth, monthEnd < today ? monthEnd : today, employee.Id);
+        var start = employee == null ? today : await service.AttendanceStartDate(employee.Id);
+        return View(new AdminAttendanceCalendar(staff, employee, selectedMonth, today, start, days, layout == "list"));
+    }
+
+    [HttpGet("timecard"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> Timecard(int employeeId, DateOnly? day, [FromServices] Accounts accounts)
+    {
+        var date = day ?? service.Today;
+        if (!ModelState.IsValid || date > service.Today) return BadRequest();
+        var roster = await service.Directory();
+        var employee = roster.Employees.SingleOrDefault(e => e.Id == employeeId);
+        if (employee == null) return NotFound();
+        var report = (await service.Reports(date, date, employee.Id)).Single();
+        var shift = roster.Shifts.Single(s => s.Id == (report.Punches.FirstOrDefault()?.ShiftId ?? employee.ShiftId));
+        var office = roster.Offices.Single(o => o.Id == (report.Punches.FirstOrDefault()?.OfficeId ?? employee.OfficeId));
+        var display = AttendanceDayDisplay.From(report, service.Today, await service.AttendanceStartDate(employee.Id));
+        var details = await service.Details(employee.Id);
+        var photo = (await AccountDisplay.Load(accounts, employee.UserId)).Photo;
+        var entries = await service.ManualEntries(employee.Id, date);
+        var approverIds = entries.Select(entry => entry.ApprovedBy).Distinct().ToArray();
+        var approvers = approverIds.Length == 0 ? new Dictionary<string, string>() : await accounts.Users.AsNoTracking()
+            .Where(user => approverIds.Contains(user.Id)).ToDictionaryAsync(user => user.Id, user => user.Email ?? user.Id);
+        return View(new AdminTimecard(employee, details?.Code, photo, shift, office, report, display, service.Today, entries, approvers));
     }
 
     [HttpGet("manual"), Authorize(Roles = Admin)]

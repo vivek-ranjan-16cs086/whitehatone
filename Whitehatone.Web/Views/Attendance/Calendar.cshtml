@@ -1,0 +1,103 @@
+@model AdminAttendanceCalendar
+@{ ViewData["Title"] = "Employee attendance calendar"; }
+<partial name="_Title" />
+<nav class="admin-attendance-tabs" aria-label="Attendance administration">
+    <a asp-action="Reports">Daily reports</a>
+    <a asp-action="Calendar" aria-current="page">Employee calendar</a>
+    <a asp-action="ManualAttendance" asp-route-employeeId="@Model.Selected?.Id">Manual attendance</a>
+</nav>
+<section class="admin-attendance-panel" aria-label="Employee calendar">
+    <form asp-action="Calendar" method="get" class="admin-calendar-filter">
+        <label>Employee
+            <select name="employeeId" required>
+                @foreach (var employee in Model.Employees)
+                {
+                    <option value="@employee.Id" selected="@(employee.Id == Model.Selected?.Id)">@employee.Name · @employee.Department</option>
+                }
+            </select>
+        </label>
+        <label>Month<input name="month" type="month" value="@Model.Month.ToString("yyyy-MM")" max="@Model.Today.ToString("yyyy-MM")" required></label>
+        <input type="hidden" name="layout" value="@(Model.ListMode ? "list" : "calendar")">
+        <button class="primary" type="submit">View attendance</button>
+    </form>
+    @if (Model.Selected is not { } selected)
+    {
+        <p class="admin-attendance-empty">No employees have been added yet. <a href="/attendance/employees">View employees</a></p>
+    }
+    else
+    {
+        var monthEnd = Model.Month.AddDays(DateTime.DaysInMonth(Model.Month.Year, Model.Month.Month) - 1);
+        var reports = Model.Days.ToDictionary(d => d.Day);
+        var days = Enumerable.Range(0, monthEnd.Day).Select(offset => Model.Month.AddDays(offset))
+            .Select(date => reports.GetValueOrDefault(date) ?? new DayReport(selected.Id, date, 0, false, "Upcoming", []))
+            .Select(report => (Report: report, Display: AttendanceDayDisplay.From(report, Model.Today, Model.AttendanceStart))).ToArray();
+        var leading = ((int)Model.Month.DayOfWeek + 6) % 7;
+        var trailing = (7 - (leading + days.Length) % 7) % 7;
+        var layout = Model.ListMode ? "list" : "calendar";
+        var month = Model.Month.ToString("yyyy-MM");
+        <div class="admin-calendar-person">
+            <div><h2>@selected.Name</h2><p>@selected.Designation · @selected.Department</p></div>
+            <div class="admin-calendar-switch" aria-label="Calendar display">
+                <a asp-action="Calendar" asp-route-employeeId="@selected.Id" asp-route-month="@month" asp-route-layout="calendar" aria-current="@(!Model.ListMode ? "true" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg>Calendar</a>
+                <a asp-action="Calendar" asp-route-employeeId="@selected.Id" asp-route-month="@month" asp-route-layout="list" aria-current="@(Model.ListMode ? "true" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#report"/></svg>List</a>
+            </div>
+        </div>
+        <div class="admin-calendar-summary">
+            <div data-category="present"><span>Present</span><strong>@days.Count(d => d.Display.Category == "present")</strong></div>
+            <div data-category="absent"><span>Absent</span><strong>@days.Count(d => d.Display.Category == "absent")</strong></div>
+            <div data-category="pending"><span>Partial / pending</span><strong>@days.Count(d => d.Display.Category is not ("present" or "absent" or "untracked"))</strong></div>
+        </div>
+        <div class="admin-calendar-month">
+            @if (Model.Month > DateOnly.MinValue)
+            {
+                <a asp-action="Calendar" asp-route-employeeId="@selected.Id" asp-route-month="@Model.Month.AddMonths(-1).ToString("yyyy-MM")" asp-route-layout="@layout" aria-label="Previous month">‹</a>
+            }
+            else { <span aria-disabled="true">‹</span> }
+            <h3>@Model.Month.ToString("MMMM yyyy")</h3>
+            @if (Model.Month < new DateOnly(Model.Today.Year, Model.Today.Month, 1))
+            {
+                <a asp-action="Calendar" asp-route-employeeId="@selected.Id" asp-route-month="@Model.Month.AddMonths(1).ToString("yyyy-MM")" asp-route-layout="@layout" aria-label="Next month">›</a>
+            }
+            else { <span aria-disabled="true">›</span> }
+        </div>
+        @if (Model.ListMode)
+        {
+            <div class="admin-calendar-list">
+                @foreach (var item in days.Where(d => d.Report.Day <= Model.Today).Reverse())
+                {
+                    <a asp-action="Timecard" asp-route-employeeId="@selected.Id" asp-route-day="@item.Report.Day.ToString("yyyy-MM-dd")" class="admin-calendar-list-row">
+                        <span><strong>@item.Report.Day.ToString("dd MMM")</strong><small>@item.Report.Day.ToString("dddd")</small></span>
+                        <span class="admin-attendance-badge" data-category="@item.Display.Category">@item.Display.Label</span>
+                        <strong>@(item.Report.Punches.Length == 0 ? "—" : $"{item.Report.WorkedMinutes / 60}h {item.Report.WorkedMinutes % 60:D2}m")</strong><span aria-hidden="true">›</span>
+                    </a>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="admin-calendar-grid" aria-label="Calendar for @Model.Month.ToString("MMMM yyyy")">
+                @foreach (var weekday in new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }) { <span class="admin-calendar-weekday">@weekday</span> }
+                @for (var i = 0; i < leading; i++) { <span class="admin-calendar-blank" aria-hidden="true"></span> }
+                @foreach (var item in days)
+                {
+                    var date = item.Report.Day;
+                    var worked = item.Report.Punches.Length == 0 ? "—" : $"{item.Report.WorkedMinutes / 60}h {item.Report.WorkedMinutes % 60:D2}m";
+                    if (date > Model.Today)
+                    {
+                        <div class="admin-calendar-day" data-category="untracked"><span class="admin-calendar-date">@date.Day</span><small>Upcoming</small><span class="admin-calendar-hours">—</span></div>
+                    }
+                    else
+                    {
+                        <a asp-action="Timecard" asp-route-employeeId="@selected.Id" asp-route-day="@date.ToString("yyyy-MM-dd")" class="admin-calendar-day" data-category="@item.Display.Category" aria-current="@(date == Model.Today ? "date" : null)" aria-label="@date.ToString("dd MMM yyyy"), @item.Display.Label, @worked">
+                            <span class="admin-calendar-date">@date.Day</span><small>@item.Display.Label</small><span class="admin-calendar-hours">@worked</span>
+                        </a>
+                    }
+                }
+                @for (var i = 0; i < trailing; i++) { <span class="admin-calendar-blank" aria-hidden="true"></span> }
+            </div>
+        }
+        <div class="admin-calendar-legend" aria-label="Attendance status legend">
+            <span data-category="present">Present</span><span data-category="absent">Absent</span><span data-category="pending">Partial / pending</span><span data-category="untracked">Upcoming / not tracked</span>
+        </div>
+    }
+</section>

@@ -76,10 +76,17 @@ static class HttpChecks
                 await attendance.EnrollSelf(employee!.Id, [1], true);
                 var db = scope.ServiceProvider.GetRequiredService<Accounts>();
                 var profile = await attendance.Profile(employee.Id);
-                var date = attendance.Today.AddDays(-2);
-                var start = new DateTimeOffset(date.ToDateTime(new TimeOnly(10, 0)), TimeSpan.FromMinutes(330));
-                db.Add(new Punch(profile.Employee.Id, date, true, start, 0, Guid.NewGuid(), profile.Office.Id, profile.Shift.Id));
-                db.Add(new Punch(profile.Employee.Id, date, false, start.AddHours(8), 0, Guid.NewGuid(), profile.Office.Id, profile.Shift.Id));
+                for (var offset = 10; offset >= 1; offset--)
+                {
+                    if (offset is 3 or 6) continue;
+                    var date = attendance.Today.AddDays(-offset);
+                    var start = new DateTimeOffset(date.ToDateTime(new TimeOnly(10, 0)), TimeSpan.FromMinutes(330));
+                    var end = start.AddHours(offset == 4 ? 4 : offset == 2 ? 6 : 8);
+                    db.Add(new Punch(profile.Employee.Id, date, true, start, 12, Guid.NewGuid(), profile.Office.Id, profile.Shift.Id));
+                    var checkout = new Punch(profile.Employee.Id, date, false, end, offset == 2 ? -1 : 18, Guid.NewGuid(), profile.Office.Id, profile.Shift.Id);
+                    db.Add(checkout);
+                    if (offset == 2) db.Add(new ManualEntry { Punch = checkout, ApprovedBy = hr.Id, Reason = "Sample manual checkout approved by HR." });
+                }
                 await db.SaveChangesAsync();
             }
         }
@@ -87,7 +94,7 @@ static class HttpChecks
         await app.StartAsync();
         if (preview)
         {
-            Console.WriteLine("Local employee preview: http://localhost:5120/ (employee@example.org / ExampleOnly!230, temporary sample data)");
+            Console.WriteLine("Local attendance preview: http://localhost:5120/ (admin: test@example.org; employee: employee@example.org; password: ExampleOnly!230; temporary sample data)");
             await app.WaitForShutdownAsync();
             return;
         }
@@ -175,6 +182,16 @@ static class HttpChecks
         var response = await http.PostAsJsonAsync(root+"me/punches", new PunchRequest(true,20,80,Guid.NewGuid(), [1]));
         response.EnsureSuccessStatusCode();
         if (!(await http.GetStringAsync("/attendance/reports")).Contains("Checked in")) throw new Exception("Report");
+        var calendarPath = "/attendance/calendar?employeeId=1";
+        var calendar = await http.GetStringAsync(calendarPath);
+        if (!calendar.Contains("admin-calendar-grid") || !calendar.Contains("Updated employee") || !calendar.Contains("/attendance/timecard?"))
+            throw new Exception("Admin employee calendar unavailable.");
+        if (!(await http.GetStringAsync(calendarPath + "&layout=list")).Contains("admin-calendar-list-row"))
+            throw new Exception("Admin list view unavailable.");
+        var timecardPath = "/attendance/timecard?employeeId=1";
+        var timecard = await http.GetStringAsync(timecardPath);
+        if (!timecard.Contains("Checked in") || !timecard.Contains("Punch log") || !timecard.Contains("Updated employee"))
+            throw new Exception("Admin employee timecard unavailable.");
         using (var member = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = http.BaseAddress })
         {
             var signedIn = await member.PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string,string> {
@@ -208,6 +225,8 @@ static class HttpChecks
                 throw new Exception("Employee activity access was not restricted.");
             if ((await member.GetAsync("/attendance/manual")).IsSuccessStatusCode)
                 throw new Exception("Employee accessed manual attendance.");
+            if ((await member.GetAsync(calendarPath)).IsSuccessStatusCode || (await member.GetAsync(timecardPath)).IsSuccessStatusCode)
+                throw new Exception("Employee accessed admin attendance views.");
         }
         using (var hr = new HttpClient { BaseAddress = http.BaseAddress })
         {
@@ -232,6 +251,9 @@ static class HttpChecks
             var hrUser = await scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync("hr@example.org");
             if (audit.ApprovedBy != hrUser!.Id || audit.Reason != "Witnessed employee departure" || audit.Punch.CheckIn)
                 throw new Exception("Manual punch audit was not linked to HR.");
+            var approvedTimecard = await hr.GetStringAsync(timecardPath);
+            if (!approvedTimecard.Contains("Witnessed employee departure") || !approvedTimecard.Contains("hr@example.org"))
+                throw new Exception("Timecard did not show the manual attendance approval.");
         }
         static async Task<string> Token(HttpClient client, string path)
         {
