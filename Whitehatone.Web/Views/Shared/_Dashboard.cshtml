@@ -26,9 +26,14 @@
 @if (managesAttendance)
 {
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="~/css/management-ui.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/admin-attendance.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/admin-timecard.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/admin-reports.css" asp-append-version="true">
+}
+@if (Context.Request.Path.StartsWithSegments("/access"))
+{
+    <link rel="stylesheet" href="~/css/management-ui.css" asp-append-version="true">
 }
 <script src="~/js/tables.js" asp-append-version="true" defer></script>
 <script src="~/js/dashboard.js" asp-append-version="true" defer></script>
@@ -37,7 +42,7 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" defer></script>
 }
 </head>
-<body class="expanded">
+<body class="expanded @(managesAttendance || Context.Request.Path.StartsWithSegments("/access") ? "management-ui" : "")">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>
 <path id="menu" d="M3 5h18M3 12h18M3 19h18"/>
