@@ -114,8 +114,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     [HttpGet("roles")]
     public async Task<IActionResult> Roles()
     {
-        ViewBag.Counts = (await service.Directory()).Employees.Where(e => e.JobRoleId != null)
-            .GroupBy(e => e.JobRoleId!.Value).ToDictionary(g => g.Key, g => g.Count());
+        ViewBag.Counts = await service.ActiveEmployeeCountsByRole();
         return View(await service.JobRoles());
     }
 
@@ -125,7 +124,8 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     [HttpGet("roles/{id:int}/edit")]
     public async Task<IActionResult> EditRole(int id)
     {
-        var role = (await service.JobRoles()).SingleOrDefault(r => r.Id == id);
+        var role = await accounts.Set<JobRole>().AsNoTracking().SingleOrDefaultAsync(r => r.Id == id);
+        ViewBag.OriginalName = role?.Name;
         return role == null ? NotFound() : View("RoleForm", role);
     }
 
@@ -133,21 +133,23 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     public Task<IActionResult> CreateRole([FromForm] string name) => SaveRole(null, name);
 
     [HttpPost("roles/{id:int}/edit")]
-    public Task<IActionResult> UpdateRole([FromRoute] int id, [FromForm] string name) => SaveRole(id, name);
+    public Task<IActionResult> UpdateRole([FromRoute] int id, [FromForm] string name, [FromForm] string? originalName)
+        => SaveRole(id, name, originalName);
 
-    private async Task<IActionResult> SaveRole(int? id, string name)
+    private async Task<IActionResult> SaveRole(int? id, string name, string? originalName = null)
     {
         if (id is <= 0) return NotFound();
         if (ModelState.IsValid)
         {
             try
             {
-                await service.SaveRole(id, name);
+                await service.SaveRole(id, name, originalName);
                 TempData["Saved"] = id == null ? "Role added." : "Role updated.";
                 return RedirectToAction(nameof(Roles));
             }
             catch (AttendanceError ex) { ModelState.AddModelError("", ex.Message); }
         }
+        ViewBag.OriginalName = originalName;
         return View("RoleForm", new JobRole { Id = id ?? 0, Name = name ?? "" });
     }
 }

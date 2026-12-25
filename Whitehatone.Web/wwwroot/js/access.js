@@ -1,0 +1,249 @@
+(() => {
+    "use strict";
+    const root = document.querySelector("#access-manager");
+    const cfg = JSON.parse(root.dataset.config);
+    const base = "/access/" + cfg.page;
+    const get = id => document.getElementById(id);
+    const form = get("access-form");
+    const modal = bootstrap.Modal.getOrCreateInstance(get("access-dialog"));
+    const text = DataTable.render.text();
+    const csrf = root.querySelector("[name=__RequestVerificationToken]").value;
+    let actions = {}, current = {}, busy = false;
+    const toast = message => {
+        get("access-toast").querySelector(".toast-body").textContent = message;
+        bootstrap.Toast.getOrCreateInstance(get("access-toast")).show();
+    };
+    async function request(url,options) {
+        const res = await fetch(url,{headers:{Accept:"application/json"}, ...options});
+        const body = await res.json().catch(() => null);
+        if (!res.ok || !body) throw Error(body?.message || "Request failed. Check your session and try again.");
+        return body;
+    }
+    const names = cfg.columns.map(key=>key[0].toLowerCase()+key.slice(1));
+    const grid = new DataTable("#access-grid",{
+        processing:true, serverSide:true,
+        ajax:async (params,done) => {
+            const order = params.order[0];
+            const query = new URLSearchParams({draw:params.draw,start:params.start,length:params.length,
+                search:params.search.value,sort:names[order?.column] || "name",descending:order?.dir === "desc",archived:get("access-archived").checked});
+            try { const result = await request(base+"/list?"+query); actions = result.actions; done(result); }
+            catch(e) { toast(e.message); done({draw:params.draw,recordsTotal:0,recordsFiltered:0,data:[]}); }
+        },
+        columns:[...names.map(data=>({data,render:data==="active" ? value=>value?"Yes":"No" : text})),
+            {data:null,orderable:false,createdCell:(cell,_,row)=>{
+                cell.replaceChildren();
+                function button(label,fn) {
+                    const b=document.createElement("button"); b.className="btn btn-sm btn-outline-secondary me-1";
+                    b.textContent=label; b.onclick=()=>fn().catch(e=>toast(e.message)); cell.append(b);
+                }
+                button("View",()=>open(row.id,true));
+                if(cfg.page==="documents" && !row.archived)button("Download",async()=>{location.href=base+"/file/"+row.id;});
+                if (row.archived) {
+                    if(actions.Restore?.includes(row.id)) button("Restore",()=>change(row,"restore"));
+                    return;
+                }
+                if(actions.Edit?.includes(row.id)) {
+                    button("Edit",()=>open(row.id,false));
+                    button(row.active?"Deactivate":"Activate",()=>change(row,"status"));
+                }
+                if(actions.Delete?.includes(row.id)) button("Archive",()=>change(row,"archive"));
+            },defaultContent:"",render:()=>""}]
+    });
+    get("access-archived").onchange=()=>grid.ajax.reload();
+    root.querySelectorAll("[data-column]").forEach(box=>{
+        box.onchange=()=>{
+            if(!root.querySelector("[data-column]:checked")) box.checked=true;
+            grid.column(names.indexOf(box.dataset.column)).visible(box.checked);
+        };
+    });
+    root.querySelectorAll("[data-output]").forEach(button=>{
+        button.onclick=()=>{
+            const columns=[...root.querySelectorAll("[data-column]:checked")].map(box=>box.dataset.column);
+            const url=base+"/output/"+button.dataset.output+"?"+new URLSearchParams({
+                columns:columns.join(","),search:grid.search(),archived:get("access-archived").checked});
+            if(button.dataset.output!=="print") { const link=document.createElement("a");link.href=url;link.download="";link.click();return; }
+            const frame=document.createElement("iframe");frame.hidden=true;
+            frame.onload=()=>{frame.contentWindow.onafterprint=()=>frame.remove();frame.contentWindow.print();};
+            frame.src=url;root.append(frame);
+        };
+    });
+    const lower = key => key[0].toLowerCase()+key.slice(1);
+    const labels = {RoleId:"Assigned role",EmployeeId:"Employee",PermissionId:"Permission",ResponsibilityId:"Responsibility",
+        ManagerId:"Reporting manager",IsSystem:"Protected system role",Kpi:"KPI mapping",Outcome:"Expected outcome",EffectiveDate:"Effective date"};
+    const references = {RoleId:"roles",ResponsibilityId:"responsibilities",PermissionId:"permissions",ManagerId:"employees",EmployeeId:"employees",
+        OfficeId:"locations",BranchId:"branches",TeamId:"teams",GradeId:"grades",Department:"departments",Designation:"designations"};
+    if(cfg.page==="workforce"){references.Category="employment-types";labels.Category="Employment type";labels.EffectiveDate="Joining date";}
+    if(cfg.page==="companies") labels.Code="Employee code prefix";
+    if(cfg.page==="contacts"){labels.Description="Phone";labels.Category="Relationship";}
+    if(cfg.page==="salary-records") {labels.Amount="Amount (INR)";labels.Category="Pay component";}
+    async function open(id,readOnly) {
+        current = id ? await request(base+"/record/"+id) : {company:"WhitehatOne",priority:0};
+        const wrapper=get("access-fields"); wrapper.replaceChildren();
+        form.querySelector("[role=alert]").textContent="";
+        get("access-dialog-title").textContent=(readOnly?"View":id?"Edit":"Add")+" record";
+        if(cfg.page==="workforce" && readOnly) {
+            get("access-dialog-title").textContent=current.name;
+            await showProfile(id,wrapper);
+            form.querySelector("[type=submit]").hidden=true;modal.show();return;
+        }
+        const fields = readOnly ? [...cfg.fields,"Active","CreatedBy","CreatedAt","UpdatedBy","UpdatedAt","Revision"] : cfg.fields;
+        for (const key of fields) {
+            const value=current[lower(key)];
+            const choices={Frequency:cfg.frequencies,Module:Object.keys(cfg.modules),Action:cfg.page==="authorities"?["Approve","Reject"]:cfg.actions,Scope:cfg.scopes}[key];
+            const label=document.createElement("label"); label.className="d-block mb-2";
+            label.textContent=labels[key] || key.replace(/([a-z])([A-Z])/g,"$1 $2");
+            const input=document.createElement(choices?"select":"input"); input.name=key; input.disabled=readOnly;
+            input.className=choices?"form-select":"form-control";
+            if(choices) for(const c of choices) input.add(new Option(key==="Module"?cfg.modules[c]:c,c));
+            if(key==="IsSystem") {input.type="checkbox"; input.className="form-check-input ms-2";input.checked=!!value;}
+            else if(key.endsWith("Id") || key==="Priority") {input.type="number";input.min=key==="Priority"?0:1;}
+            else if(key==="EffectiveDate") input.type="date";
+            else if(key==="FileContent") {input.type="file";input.accept="image/png,image/jpeg";}
+            else if(["Latitude","Longitude","RadiusMeters","Amount"].includes(key)){input.type="number";input.step="any";}
+            if(key!=="IsSystem" && value!=null) input.value=key==="EffectiveDate"?value.slice(0,10):value;
+            label.append(input); wrapper.append(label);
+            if(references[key] && !readOnly) {
+                const list=document.createElement("datalist"); list.id="access-options-"+key; wrapper.append(list);input.setAttribute("list",list.id);
+                const filter=document.createElement("input"); filter.type="search";filter.placeholder="Find by name";filter.className="form-control form-control-sm";
+                label.insertBefore(filter,input);
+                const load=async()=>{
+                    const target=references[key], q=encodeURIComponent(filter.value);
+                    const result=await request(target==="employees"?"/access/employees?search="+q:"/access/"+target+"/list?length=100&search="+q);
+                    list.replaceChildren(...(result.data || result).filter(r=>r.active!==false && !(r.isSystem && r.code==="SUPERADMIN")).map(r=>new Option(r.name,key==="OfficeId"?r.officeId:key.endsWith("Id")?r.id:r.name)));
+                };
+                filter.onchange=()=>load().catch(e=>toast(e.message));
+                load().catch(()=>{filter.hidden=true;});
+            }
+        }
+        form.querySelector("[type=submit]").hidden=readOnly;
+        modal.show();
+    }
+    async function post(row,operation,body) {
+        return request(base+"/"+operation+"/"+(row.id||0),{method:"POST",headers:{"Content-Type":"application/json",RequestVerificationToken:csrf},
+            body:JSON.stringify({...body,revision:row.revision || 0})});
+    }
+    async function refreshNavigation() {
+        const entries=await request("/access/navigation");
+        const rail=document.querySelector("#rail nav");
+        const groups=new Map([...rail.querySelectorAll("[data-access-group]")].map(nav=>[nav.dataset.accessGroup,nav]));
+        for(const nav of groups.values()){nav.querySelectorAll("a").forEach(link=>link.remove());nav.hidden=true;}
+        for(const item of entries) {
+            let nav=groups.get(item.group);
+            if(!nav){nav=document.createElement("details");nav.dataset.accessGroup=item.group;const heading=document.createElement("summary");
+                heading.textContent=item.group;nav.append(heading);rail.prepend(nav);groups.set(item.group,nav);}
+            nav.hidden=false;
+            const link=document.createElement("a"); link.href="/access/"+encodeURIComponent(item.key);
+            link.textContent=item.title; nav.append(link);
+        }
+        if(!entries.some(item=>item.key===cfg.page)) root.hidden=true;
+    }
+    function refreshed() {
+        grid.ajax.reload(null,false);
+        refreshNavigation().catch(e=>toast(e.message));
+        matrix().catch(e=>toast(e.message));
+        toast("Changes saved.");
+    }
+    async function change(row,op) {
+        if(busy || !confirm("Confirm "+(op==="status"?(row.active?"deactivation":"activation"):op)+"?")) return;
+        busy=true;
+        try {await post(row,op,{active:!row.active});refreshed();} finally {busy=false;}
+    }
+    form.onsubmit=async event=>{
+        event.preventDefault(); if(busy)return;
+        const submit=form.querySelector("[type=submit]");submit.disabled=busy=true;
+        try {
+            const body={};
+            for(const key of cfg.fields) {
+                const input=form.elements.namedItem(key);
+                if(input.type==="file"){
+                    const file=input.files[0];if(!file)continue;
+                    if(file.size>2097152)throw Error("Choose a scan up to 2 MB.");
+                    body.fileContent=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(",")[1]);reader.onerror=reject;reader.readAsDataURL(file);});continue;
+                }
+                body[lower(key)]=input.type==="checkbox"?input.checked:input.type==="number"?(input.value===""?null:Number(input.value)):(input.value||null);
+            }
+            await post(current,"save",body);modal.hide();refreshed();
+        } catch(e){form.querySelector("[role=alert]").textContent=e.message;}
+        finally{submit.disabled=busy=false;}
+    };
+    get("access-add")?.addEventListener("click",()=>open(0,false).catch(e=>toast(e.message)));
+    async function showProfile(id,wrapper){
+        const tabs=document.createElement("div"),section=document.createElement("section");
+        tabs.className="nav nav-pills gap-1 mb-3";wrapper.append(tabs,section);
+        let selected;
+        function display(value){
+            if(value==null || value==="")return document.createTextNode("—");
+            if(typeof value!=="object")return document.createTextNode(String(value));
+            if(Array.isArray(value)){
+                if(!value.length)return document.createTextNode("No records.");
+                const list=document.createElement("ul");for(const item of value){const li=document.createElement("li");li.append(display(item));list.append(li);}return list;
+            }
+            const dl=document.createElement("dl");
+            for(const [key,item] of Object.entries(value)){const dt=document.createElement("dt"),dd=document.createElement("dd");
+                dt.textContent=key.replace(/([a-z])([A-Z])/g,"$1 $2");dd.append(display(item));dl.append(dt,dd);}
+            return dl;
+        }
+        for(const title of ["Overview","Employment","Attendance","Leaves","Salary","Documents","Responsibilities","Performance","Assets","Activity History"]){
+            const tab=document.createElement("button");tab.type="button";tab.className="btn btn-outline-secondary btn-sm";tab.textContent=title;tabs.append(tab);
+            tab.onclick=async()=>{
+                selected=title;for(const b of tabs.children)b.classList.toggle("active",b===tab);section.textContent="Loading…";
+                try{
+                    const data=await request(base+"/profile/"+id+"/"+title.toLowerCase().replace(" ","-"));
+                    if(selected!==title)return;
+                    const {canEditPersonal,revision,...overview}=data;
+                    section.replaceChildren(display(title==="Overview"?overview:data));
+                    if(title==="Overview" && canEditPersonal){
+                        const edit=document.createElement("button");edit.type="button";edit.className="btn btn-secondary";edit.textContent="Edit personal information";section.append(edit);
+                        edit.onclick=()=>{
+                            section.replaceChildren();
+                            const inputs={};
+                            for(const key of ["mobile","address","birthDate"]){
+                                const label=document.createElement("label"),input=document.createElement("input");
+                                label.textContent=key==="birthDate"?"Birth date":key;label.className="d-block";input.className="form-control";
+                                input.type=key==="birthDate"?"date":"text";input.value=overview.personal?.[key]??"";label.append(input);section.append(label);inputs[key]=input;
+                            }
+                            const save=document.createElement("button");save.type="button";save.className="btn btn-primary";save.textContent="Save personal information";section.append(save);
+                            save.onclick=async()=>{save.disabled=true;try{
+                                const payload={revision};for(const [key,input] of Object.entries(inputs))payload[key]=input.value||null;
+                                await request(base+"/profile/"+id+"/personal",{method:"POST",headers:{"Content-Type":"application/json",RequestVerificationToken:csrf},body:JSON.stringify(payload)});
+                                toast("Personal information saved.");await tab.onclick();grid.ajax.reload(null,false);
+                            }catch(e){form.querySelector("[role=alert]").textContent=e.message;}finally{save.disabled=false;}};
+                        };
+                    }
+                }
+                catch(e){if(selected===title)section.textContent=e.message;}
+            };
+        }
+        await tabs.firstChild.onclick();
+    }
+    get("staff-import")?.addEventListener("change",async event=>{
+        const input=event.target,file=input.files[0];if(!file)return;input.disabled=true;
+        const result=get("staff-import-result");
+        try{
+            if(file.size>500000)throw Error("Select a CSV under 500 KB.");
+            const reply=await request(base+"/import",{method:"POST",headers:{"Content-Type":"application/json",RequestVerificationToken:csrf},body:JSON.stringify({csv:await file.text()})});
+            result.textContent=[reply.inserted+" employee(s) created.",...reply.errors.map(e=>"Row "+e.row+": "+e.message)].join("\n");grid.ajax.reload(null,false);
+        }catch(e){result.textContent=e.message;}finally{input.value="";input.disabled=false;}
+    });
+    async function matrix(){
+        const role=get("matrix-role");if(!role)return;
+        const cells=role.value?await request("/access/matrix/"+encodeURIComponent(role.value)):[];
+        const table=get("access-matrix");table.replaceChildren();
+        function add(values,header){const row=table.insertRow();for(const value of values){const cell=document.createElement(header?"th":"td");cell.textContent=value;row.append(cell);}}
+        add(["Module",...cfg.actions],true);
+        for(const [module,title] of Object.entries(cfg.modules))
+            add([title,...cfg.actions.map(action=>cells.find(c=>c.module===module && c.action===action)?.scope || "—")],false);
+    }
+    get("matrix-role")?.addEventListener("change",()=>matrix().catch(e=>toast(e.message)));
+    async function matrixRoles() {
+        const selector=get("matrix-role");
+        const list=await request("/access/roles/list?length=100&search="+encodeURIComponent(get("matrix-search").value));
+        selector.replaceChildren(new Option("Select a role",""),...list.data.map(r=>new Option(r.name+" ("+r.company+")",r.id)));
+        await matrix();
+    }
+    if(get("matrix-search")) {
+        get("matrix-search").onchange=()=>matrixRoles().catch(e=>toast(e.message));
+        matrixRoles().catch(e=>toast(e.message));
+    }
+    matrix().catch(e=>toast(e.message));
+})();

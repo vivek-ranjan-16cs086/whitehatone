@@ -13,6 +13,12 @@ builder.Services.AddAuthentication().AddCookie("Web", options =>
     var redirectToLogin = options.Events.OnRedirectToLogin;
     options.Events.OnRedirectToLogin = context =>
     {
+        if (context.Request.Path.StartsWithSegments("/access") &&
+            context.Request.Headers.Accept.Any(value=>value?.Contains("application/json")==true))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return context.Response.WriteAsJsonAsync(new { message = "Your session expired. Sign in again." });
+        }
         if ((context.Request.Path == "/attendance/punch" || context.Request.Path == "/attendance/enrollment-camera")
             && context.Request.Headers.Accept == "application/json")
         {

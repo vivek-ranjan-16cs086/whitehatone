@@ -1,0 +1,128 @@
+using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MySql.Data.MySqlClient;
+
+namespace Whitehatone.Endpoints;
+
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public abstract partial class AccessDataController(Accounts db, AccessPolicy policy, AccessChanges changes) : Controller
+{
+    protected string Actor => User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new AccessDenied();
+    protected AccessPolicy Policy => policy;
+
+    [HttpGet("{page}/list")]
+    public async Task<IActionResult> List(string page, int draw = 0, int start = 0, int length = 25,
+        string? search = null, string? sort = null, bool descending = false, bool archived = false)
+    {
+        if (!AccessCatalog.Pages.ContainsKey(page)) return NotFound();
+        if (!await policy.Administrator(Actor) && !await policy.HasGrant(Actor,page,"View")) return StatusCode(403);
+        var query = (await policy.Allowed(Actor,page,"View")).AsNoTracking().Where(r => r.Archived == archived);
+        var total = await query.CountAsync();
+        if (!string.IsNullOrWhiteSpace(search))
+            query = query.Where(r => r.Name.Contains(search) || (r.Code != null && r.Code.Contains(search)) || r.Company.Contains(search));
+        var filtered = await query.CountAsync();
+        var ordered = sort switch {
+            "email" when page=="workforce" => descending ? query.OrderByDescending(r=>r.Email) : query.OrderBy(r=>r.Email),
+            "officeId" when page=="workforce" => descending ? query.OrderByDescending(r=>r.OfficeId) : query.OrderBy(r=>r.OfficeId),
+            "shiftId" when page=="workforce" => descending ? query.OrderByDescending(r=>r.ShiftId) : query.OrderBy(r=>r.ShiftId),
+            "department" => descending ? query.OrderByDescending(r=>r.Department) : query.OrderBy(r=>r.Department),
+            "designation" => descending ? query.OrderByDescending(r=>r.Designation) : query.OrderBy(r=>r.Designation),
+            "company" => descending ? query.OrderByDescending(r=>r.Company) : query.OrderBy(r=>r.Company),
+            "active" => descending ? query.OrderByDescending(r=>r.Active) : query.OrderBy(r=>r.Active),
+            "code" => descending ? query.OrderByDescending(r=>r.Code) : query.OrderBy(r=>r.Code),
+            _ => descending ? query.OrderByDescending(r=>r.Name) : query.OrderBy(r=>r.Name)
+        };
+        var data = await ordered.ThenBy(r=>r.Id).Skip(Math.Max(start,0)).Take(Math.Clamp(length,1,100)).ToListAsync();
+        var ids = data.Select(r=>r.Id).ToArray();
+        var actions = new Dictionary<string,int[]>();
+        if (page is not ("transfers" or "promotions") && await policy.MayAdminister(Actor,page))
+            foreach (var action in new[]{"Edit","Delete","Restore"})
+                actions[action] = await (await policy.Allowed(Actor,page,action)).Where(r=>ids.Contains(r.Id) && !r.IsSystem).Select(r=>r.Id).ToArrayAsync();
+        return Json(new { draw, recordsTotal = total, recordsFiltered = filtered, data, actions });
+    }
+
+    [HttpGet("{page}/record/{id:int}")]
+    public async Task<IActionResult> Details(string page,int id)
+    {
+        if (!AccessCatalog.Pages.ContainsKey(page)) return NotFound();
+        var row = await (await policy.Allowed(Actor,page,"View")).AsNoTracking().SingleOrDefaultAsync(r=>r.Id==id);
+        if(row!=null && page=="locations" && row.OfficeId.HasValue)
+        {
+            var office=await db.Set<Office>().SingleAsync(o=>o.Id==row.OfficeId);
+            row.Latitude=office.Latitude; row.Longitude=office.Longitude; row.RadiusMeters=office.RadiusMeters;
+        }
+        if(row!=null && page=="workforce")
+        {
+            var joined=await db.Set<EmployeeDetails>().Where(d=>d.EmployeeId==id).Select(d=>d.Joined).SingleOrDefaultAsync();
+            row.EffectiveDate=joined?.ToDateTime(TimeOnly.MinValue);
+        }
+        return row == null ? NotFound() : Json(row);
+    }
+
+    [HttpGet("{page}/output/{format}")]
+    public async Task<IActionResult> Output(string page,string format,string? search,string? columns,bool archived=false)
+    {
+        if (!AccessCatalog.Pages.ContainsKey(page) || format is not ("csv" or "xlsx" or "print")) return NotFound();
+        var action = format=="print" ? "Print" : "Export";
+        if (!await policy.Administrator(Actor) && !await policy.HasGrant(Actor,page,action)) return StatusCode(403);
+        var view = await policy.Allowed(Actor,page,"View");
+        var permitted = await policy.Allowed(Actor,page,action);
+        var query = view.Where(r=>r.Archived==archived && permitted.Any(p=>p.Id==r.Id));
+        if (!string.IsNullOrWhiteSpace(search))
+            query=query.Where(r=>r.Name.Contains(search) || (r.Code!=null && r.Code.Contains(search)) || r.Company.Contains(search));
+        var selected = AccessExport.GridColumns(page).Where(c=>columns==null || columns.Split(',').Contains(c,StringComparer.OrdinalIgnoreCase)).ToArray();
+        if (selected.Length==0) return BadRequest(new {message="Choose a column."});
+        var bytes=await AccessExport.Render(query.AsNoTracking().OrderBy(r=>r.Name).ThenBy(r=>r.Id),format,selected);
+        return format switch {
+            "print"=> File(bytes,"text/html; charset=utf-8"),
+            "xlsx"=> File(bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",page+".xlsx"),
+            _=> File(bytes,"text/csv; charset=utf-8",page+".csv")
+        };
+    }
+
+    [HttpGet("matrix/{id:int}")]
+    public async Task<IActionResult> Matrix(int id)
+    {
+        var role=await (await policy.Allowed(Actor,"roles","View")).SingleOrDefaultAsync(r=>r.Id==id);
+        if (role==null) return NotFound();
+        if (!await policy.Administrator(Actor) && !await policy.HasGrant(Actor,"role-permissions","View")) return StatusCode(403);
+        if(role.IsSystem && role.Code=="SUPERADMIN")
+            return Json(from module in AccessCatalog.Pages.Keys from action in AccessCatalog.Actions
+                        select new { module,action,scope="All Companies" });
+        var grants = await policy.Allowed(Actor,"role-permissions","View");
+        var cells = await (from g in grants join p in policy.Live on g.PermissionId equals (int?)p.Id
+            where g.RoleId == id && g.Active && !g.Archived select new {p.Module,p.Action,g.Scope}).ToListAsync();
+        return Json(cells);
+    }
+
+    [HttpGet("employees")]
+    public async Task<IActionResult> Employees(string? search)
+    {
+        if (!await policy.Administrator(Actor)) return StatusCode(403);
+        var query = db.Set<Employee>().Where(e=>!db.UserClaims.Any(c=>c.UserId==e.UserId && c.ClaimType=="whitehatone:removed-employee"));
+        if (!string.IsNullOrWhiteSpace(search)) query=query.Where(e=>e.Name.Contains(search));
+        return Json(await query.OrderBy(e=>e.Name).ThenBy(e=>e.Id).Take(100).Select(e=>new {e.Id,e.Name}).ToArrayAsync());
+    }
+
+    [HttpPost("{page}/{operation}/{id:int}")]
+    public async Task<IActionResult> Change(string page,string operation,int id,[FromBody] AccessRecord? input)
+    {
+        if(input == null || !ModelState.IsValid) return BadRequest(new {message="Check the submitted fields."});
+        try { return Json(await changes.Apply(Actor,page,operation,id,input)); }
+        catch(AccessDenied) { return StatusCode(403,new {message="You do not have access to this operation."}); }
+        catch(ValidationException e) { return BadRequest(new {message=e.Message}); }
+        catch(AttendanceError e) { return BadRequest(new {message=e.Message}); }
+        catch(AccessConflict e) { return Conflict(new {message=e.Message}); }
+        catch(DbUpdateConcurrencyException) { return Conflict(new {message="Another user changed this record. Reopen it."}); }
+        catch(DbUpdateException e) when(e.InnerException is MySqlException {Number:1062 or 1213 or 1205})
+        { return Conflict(new {message="A matching record exists or a concurrent change occurred. Refresh and retry."}); }
+    }
+}
+
+[Authorize(AuthenticationSchemes="Bearer")]
+[Route("api/v1/access")]
+public sealed class MobileAccessController(Accounts db, AccessPolicy policy, AccessChanges changes) : AccessDataController(db,policy,changes);
+

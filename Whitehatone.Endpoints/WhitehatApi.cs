@@ -26,6 +26,19 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.Entity<EmploymentEvent>().ToTable("hr_employment_events")
+            .HasOne<Employee>().WithMany().HasForeignKey(r=>r.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        model.Entity<StaffDocument>().ToTable("hr_staff_documents")
+            .HasOne<AccessRecord>().WithOne().HasForeignKey<StaffDocument>(r=>r.RecordId).OnDelete(DeleteBehavior.Restrict);
+        var access = model.Entity<AccessRecord>().ToTable("hr_access_records");
+        access.HasIndex(r => new { r.Page, r.Company, r.Code }).IsUnique();
+        foreach (var key in new[] { "RoleId", "PermissionId", "ResponsibilityId" })
+            access.HasOne<AccessRecord>().WithMany().HasForeignKey(key).OnDelete(DeleteBehavior.Restrict);
+        foreach (var key in new[] { "EmployeeId", "ManagerId" })
+            access.HasOne<Employee>().WithMany().HasForeignKey(key).OnDelete(DeleteBehavior.Restrict);
+        model.Entity<AccessAudit>().ToTable("hr_access_audit");
+        model.Entity<EmployeeCompany>().ToTable("hr_employee_companies")
+            .HasOne<Employee>().WithOne().HasForeignKey<EmployeeCompany>(r => r.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         model.Entity<FaceAudit>().ToTable("hr_face_audit");
         model.Entity<Office>().ToTable("hr_offices");
         model.Entity<Shift>().ToTable("hr_shifts").Property(s => s.Start)
@@ -78,6 +91,8 @@ public static class WhitehatApi
     public static void AddWhitehatApi(this WebApplicationBuilder builder)
     {
         var services = builder.Services;
+        services.AddScoped<AccessPolicy>();
+        services.AddScoped<AccessChanges>();
         services.AddAttendanceDocs();
         services.ConfigureHttpJsonOptions(o => o.SerializerOptions.RespectRequiredConstructorParameters = true);
         services.AddRateLimiter(o =>
@@ -191,6 +206,12 @@ public static class WhitehatApi
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
         {
             o.MapInboundClaims = false;
+            o.Events.OnTokenValidated=async context=>
+            {
+                var userId=context.Principal?.FindFirstValue("sub");
+                if(userId==null || await Workforce.Disabled(context.HttpContext.RequestServices.GetRequiredService<Accounts>(),userId))
+                    context.Fail("Account is unavailable.");
+            };
             o.TokenValidationParameters = new TokenValidationParameters
             {
                 RoleClaimType = "role",
@@ -278,7 +299,7 @@ public static class WhitehatApi
     }
 }
 
-public sealed class AccountLogin(SignInManager<IdentityUser> signIn)
+public sealed class AccountLogin(SignInManager<IdentityUser> signIn,Accounts db)
 {
     public Task<IList<string>> RolesAsync(IdentityUser user) => signIn.UserManager.GetRolesAsync(user);
 
@@ -287,6 +308,6 @@ public sealed class AccountLogin(SignInManager<IdentityUser> signIn)
         var user = await signIn.UserManager.FindByNameAsync(email);
         if (user is null) return null;
         var result = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
-        return result.Succeeded ? user : null;
+        return result.Succeeded && !await Workforce.Disabled(db,user.Id) ? user : null;
     }
 }

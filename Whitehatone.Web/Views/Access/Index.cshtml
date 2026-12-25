@@ -1,0 +1,51 @@
+@using Whitehatone.Endpoints
+@using System.Text.Json
+@model string
+@{
+    Layout = "_Dashboard";
+    var columns=AccessExport.GridColumns(Model);
+    var config = new { page = Model, columns, fields = AccessChanges.Fields[Model], modules = AccessCatalog.Pages, actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies };
+}
+<section class="container-fluid py-3" id="access-manager" data-config="@JsonSerializer.Serialize(config)">
+    <h1>@ViewData["Title"]</h1>
+    @Html.AntiForgeryToken()
+    <div class="d-flex gap-3 align-items-center mb-3">
+        @if (ViewBag.CanAdd) { <button type="button" id="access-add" class="btn btn-primary">@(AccessCatalog.Assignment(Model) ? "Assign" : "Add")</button> }
+        <label><input type="checkbox" id="access-archived"> Archived</label>
+        @if (ViewBag.Import) {
+            <label>Import employees <input id="staff-import" type="file" accept=".csv,text/csv"></label>
+        }
+        <details><summary>Columns</summary>
+            @foreach (var col in columns)
+            {
+                <label><input type="checkbox" checked data-column="@JsonNamingPolicy.CamelCase.ConvertName(col)"> @col</label>
+            }
+        </details>
+        @if (ViewBag.Export) { <button data-output="csv">CSV</button><button data-output="xlsx">Excel</button> }
+        @if (ViewBag.Print) { <button data-output="print">Print</button> }
+    </div>
+    <div class="table-responsive"><table id="access-grid" class="table table-striped"><thead><tr>@foreach(var column in columns){<th>@column</th>}<th>Actions</th></tr></thead></table></div>
+    @if (ViewBag.Import) {
+        <details><summary>Employee CSV format</summary><code>Name,Email,Company,Department,Designation,OfficeId,ShiftId</code><p>Up to 500 employees per file. Valid rows are saved independently.</p></details>
+        <pre id="staff-import-result" role="status"></pre>
+    }
+    @if (Model == "role-permissions")
+    {
+        <h2>Permission matrix</h2>
+        <label>Find role <input id="matrix-search" type="search"></label>
+        <label>Role <select id="matrix-role"><option value="">Select a role</option></select></label>
+        <div class="table-responsive"><table class="table" id="access-matrix"></table></div>
+    }
+    <div class="modal fade" id="access-dialog" tabindex="-1" aria-labelledby="access-dialog-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-scrollable"><form class="modal-content" id="access-form">
+            <div class="modal-header"><h2 class="modal-title fs-5" id="access-dialog-title"></h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body"><p role="alert" class="text-danger"></p><div id="access-fields"></div></div>
+            <div class="modal-footer"><button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Close</button><button class="btn btn-primary" type="submit">Save</button></div>
+        </form></div>
+    </div>
+    <div class="toast position-fixed bottom-0 end-0 m-3" role="status" id="access-toast"><div class="toast-body"></div></div>
+</section>
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/dataTables.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/access.js" asp-append-version="true"></script>

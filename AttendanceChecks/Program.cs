@@ -10,6 +10,8 @@ catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode =
 
 static async Task RunChecks(string[] args)
 {
+    if (args.Contains("--access-checks")) { await AccessChecks.Run(); return; }
+    if (args.Contains("--http-checks")) { await HttpChecks.Run(); return; }
     if (args.Contains("--employee-preview"))
     {
         await HttpChecks.Run(preview: true);

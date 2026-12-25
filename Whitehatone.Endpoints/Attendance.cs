@@ -19,7 +19,7 @@ public sealed record Shift(string Name, TimeOnly Start, int GraceMinutes, int Ha
 public sealed class JobRole
 {
     public int Id { get; set; }
-    [MaxLength(100)] public required string Name { get; set; }
+    [MaxLength(100), ConcurrencyCheck] public required string Name { get; set; }
 }
 
 public sealed record Employee(string Email, string Name, string Department, string Designation,
@@ -109,6 +109,12 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
     private const string RemovedEmployeeClaim = "whitehatone:removed-employee";
     private IQueryable<string> RemovedUsers => db.UserClaims.Where(c => c.ClaimType == RemovedEmployeeClaim).Select(c => c.UserId);
 
+    public Task<Dictionary<int, int>> ActiveEmployeeCountsByRole() =>
+        db.Set<Employee>().Where(e => e.JobRoleId.HasValue && !RemovedUsers.Contains(e.UserId))
+            .GroupBy(e => e.JobRoleId!.Value)
+            .Select(group => new { RoleId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.RoleId, row => row.Count);
+
     public async Task RemoveEmployee(int id, string actor)
     {
         var employee = await db.Set<Employee>().FindAsync(id) ?? throw new AttendanceError("Employee not found.");
@@ -142,17 +148,19 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         }
     }
 
-    public async Task SaveRole(int? id, string name)
+    public async Task SaveRole(int? id, string name, string? originalName = null)
     {
         Require(Text(name), "Enter a role name of up to 100 characters.");
         name = name.Trim();
-        var roles = await JobRoles();
-        Require(!roles.Any(r => r.Id != id && string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)),
+        var roles = db.Set<JobRole>();
+        Require(!await roles.AnyAsync(r => r.Id != id && r.Name.ToUpper() == name.ToUpper()),
             "This job role already exists.");
         if (id == null) db.Add(new JobRole { Name = name });
         else
         {
-            var role = roles.SingleOrDefault(r => r.Id == id) ?? throw new AttendanceError("Role not found.");
+            var role = await roles.SingleOrDefaultAsync(r => r.Id == id) ?? throw new AttendanceError("Role not found.");
+            Require(originalName == null || role.Name == originalName,
+                "Another user changed this role. Reopen the editor to see the latest name.");
             role.Name = name;
         }
         await Save();

@@ -108,6 +108,42 @@ static class HttpChecks
             if (!result.IsSuccessStatusCode || body.Contains("notice error")) throw new Exception(path + body[^Math.Min(body.Length,3000)..]);
         }
         await Post("/login", new() { ["Email"]=email, ["Password"]=password });
+        foreach (var module in AccessCatalog.Pages.Keys)
+        {
+            var html = await http.GetStringAsync("/access/" + module);
+            if (!html.Contains("id=\"access-grid\"")) throw new Exception("Missing management grid on " + module);
+        }
+        var accessEditor = await http.GetStringAsync("/access/roles");
+        var accessToken = Regex.Match(accessEditor, "name=\"__RequestVerificationToken\"[^>]+value=\"([^\"]+)\"").Groups[1].Value;
+        async Task<HttpResponseMessage> ChangeAccess(string path, object payload, bool csrf = true)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post,"/access/"+path) { Content=JsonContent.Create(payload) };
+            if (csrf) request.Headers.Add("RequestVerificationToken",accessToken);
+            return await http.SendAsync(request);
+        }
+        var model = new { name="Operations lead",code="OPS",company="WhitehatOne" };
+        if ((await ChangeAccess("roles/save/0",model,false)).StatusCode != System.Net.HttpStatusCode.BadRequest)
+            throw new Exception("Access mutation requires CSRF token.");
+        var created = await ChangeAccess("roles/save/0",model);
+        created.EnsureSuccessStatusCode();
+        var accessRole = await created.Content.ReadFromJsonAsync<AccessRecord>() ?? throw new Exception("Missing role.");
+        if ((await ChangeAccess($"roles/status/{accessRole.Id}",new { revision=0,active=false })).StatusCode != System.Net.HttpStatusCode.Conflict)
+            throw new Exception("Expected stale revision conflict.");
+        var accessList = await http.GetFromJsonAsync<JsonElement>("/access/roles/list?search=Operations");
+        if (accessList.GetProperty("recordsFiltered").GetInt32()!=1) throw new Exception("Access grid search.");
+        var accessCsv = await http.GetStringAsync("/access/roles/output/csv?columns=name&search=Operations");
+        if (!accessCsv.Contains("Operations lead") || accessCsv.Contains("OPS")) throw new Exception("Access CSV column selection.");
+        using(var workbook = new System.IO.Compression.ZipArchive(new MemoryStream(await http.GetByteArrayAsync("/access/roles/output/xlsx"))))
+        {
+            using var worksheet=workbook.GetEntry("xl/worksheets/sheet1.xml")!.Open();
+            if (!System.Xml.Linq.XDocument.Load(worksheet).ToString().Contains("Operations lead")) throw new Exception("Excel output.");
+        }
+        using (var auditScope = app.Services.CreateScope())
+        {
+            var data = auditScope.ServiceProvider.GetRequiredService<Accounts>();
+            if (!await data.Set<AccessAudit>().AnyAsync(a=>a.RecordId==accessRole.Id && a.Operation=="save"))
+                throw new Exception("Access audit missing.");
+        }
         var activity = await http.GetStringAsync("/dashboard/activity");
         if (!activity.Contains("<tbody></tbody>") || !activity.Contains("/js/activity.js"))
             throw new Exception("Expected an AJAX activity table");
@@ -292,6 +328,21 @@ static class HttpChecks
         }));
         if (!(await other.GetStringAsync("/dashboard")).Contains("Example User")) throw new Exception("Other session");
         const string next = "OnlyForTesting!123";
+        foreach(var (module,title,code) in new[]{("companies","WhitehatOne","WHO"),("departments","Service","SERVICE"),("designations","Coordinator","COORD")})
+            (await ChangeAccess(module+"/save/0",new {name=title,code,company="WhitehatOne"})).EnsureSuccessStatusCode();
+        var newOffice=await ChangeAccess("locations/save/0",new {name="Service centre",code="SC",company="WhitehatOne",latitude=12,longitude=77,radiusMeters=100});
+        newOffice.EnsureSuccessStatusCode();
+        var officeKey=(await newOffice.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("officeId").GetInt32();
+        var imported=await ChangeAccess("workforce/import",new {csv=$"Name,Email,Company,Department,Designation,OfficeId,ShiftId\nStaff Import,import@example.org,WhitehatOne,Service,Coordinator,{officeKey},1\nInvalid row"});
+        imported.EnsureSuccessStatusCode();
+        var summary=await imported.Content.ReadFromJsonAsync<JsonElement>();
+        if(summary.GetProperty("inserted").GetInt32()!=1 || summary.GetProperty("errors").GetArrayLength()!=1)
+            throw new Exception("Import validation: "+summary);
+        var staffGrid=await http.GetFromJsonAsync<JsonElement>("/access/workforce/list?search=Staff%20Import");
+        var hired=staffGrid.GetProperty("data")[0];var hiredId=hired.GetProperty("id").GetInt32();
+        foreach(var tab in new[]{"overview","employment","attendance","leaves","salary","documents","responsibilities","performance","assets","activity-history"})
+            (await http.GetAsync($"/access/workforce/profile/{hiredId}/{tab}")).EnsureSuccessStatusCode();
+        (await ChangeAccess($"workforce/profile/{hiredId}/personal",new{revision=hired.GetProperty("revision").GetInt32(),mobile="9876543210"})).EnsureSuccessStatusCode();
         async Task<string> Change(string current)
         {
             var result = await http.PostAsync("/account/password", new FormUrlEncodedContent(new Dictionary<string,string> {

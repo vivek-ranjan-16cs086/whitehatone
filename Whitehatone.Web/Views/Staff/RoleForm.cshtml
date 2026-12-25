@@ -4,6 +4,10 @@
 <section class="staff">
     <form class="editor" method="post" asp-antiforgery="true">
         <div asp-validation-summary="All" role="alert"></div>
+        @if (Model.Id > 0)
+        {
+            <input type="hidden" name="originalName" value="@ViewBag.OriginalName" />
+        }
         <label>Role name<input asp-for="Name" required maxlength="100" placeholder="e.g. Developer"></label>
         <div class="staff-actions">
             <button class="primary">@(Model.Id > 0 ? "Save changes" : "Add role")</button>
