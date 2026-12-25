@@ -15,9 +15,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-@if (Context.Request.Path.StartsWithSegments("/access"))
+@if (managesAttendance || Context.Request.Path.StartsWithSegments("/access"))
 {
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="~/css/dashboard-bootstrap.css" asp-append-version="true">
 }
 <title>@(ViewData["Title"] ?? "Dashboard") · Whitehatone</title>
 <link rel="stylesheet" href="~/css/radius.css" asp-append-version="true">
@@ -25,7 +25,6 @@
 <link rel="stylesheet" href="~/css/tables.css" asp-append-version="true">
 @if (managesAttendance)
 {
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="~/css/admin-attendance.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/admin-timecard.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/admin-reports.css" asp-append-version="true">
@@ -74,7 +73,7 @@
                 <summary>@group.Key</summary>
                 @foreach (var item in group)
                 {
-                    <a href="/access/@item">@Whitehatone.Endpoints.AccessCatalog.Pages[item]</a>
+                    <a href="/access/@item" title="@Whitehatone.Endpoints.AccessCatalog.Pages[item]"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg><span class="full-label">@Whitehatone.Endpoints.AccessCatalog.Pages[item]</span></a>
                 }
             </details>
         }
