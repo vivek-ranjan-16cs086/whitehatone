@@ -2,7 +2,6 @@
     Layout = "~/Views/Shared/_Dashboard.cshtml";
     ViewData["Title"] = "My leave";
 }
-<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
 <section class="hr">
     <div class="heading d-flex justify-content-between"><h2>My leave</h2><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#leave-modal">Apply</button></div>
     <div id="leave-balances" class="row g-3 mb-3"></div>
@@ -20,17 +19,4 @@
     </div>
     <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Cancel</button><button class="btn btn-primary">Submit</button></div>
 </form></div></div>
-<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-(()=>{
- Promise.all([fetch("/leave/balances").then(r=>r.json()),fetch("/leave/types/data").then(r=>r.json())]).then(([balances,types])=>{
-  document.getElementById("leave-balances").innerHTML=balances.map(b=>`<div class="col-md-3"><div class="border rounded p-3"><strong>${b.name}</strong><div>${b.balance} available</div></div></div>`).join("");
-  document.getElementById("leave-type").innerHTML=types.filter(t=>t.active).map(t=>`<option value="${t.id}">${t.name}</option>`).join("");
- });
- document.getElementById("leave-form").addEventListener("submit",async e=>{
-  e.preventDefault();const response=await fetch("/leave/applications",{method:"POST",body:new FormData(e.target)});
-  if(!response.ok){alert(await response.text());return;}bootstrap.Modal.getOrCreateInstance(document.getElementById("leave-modal")).hide();
-  location.reload();
- });
-})();
-</script>
+<script src="~/js/module-pages.js" asp-append-version="true"></script>

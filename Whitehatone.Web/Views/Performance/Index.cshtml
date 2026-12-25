@@ -2,7 +2,6 @@
     Layout = "~/Views/Shared/_Dashboard.cshtml";
     ViewData["Title"] = "Performance";
 }
-<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
 <section class="hr">
     <div class="heading d-flex justify-content-between"><h2>Performance management</h2><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#kpi-modal">+ Add KPI</button></div>
     <div class="table-responsive"><table id="performance-kpis" class="table table-striped"><thead><tr><th>Title</th><th>Department</th><th>Unit</th><th>Target</th><th>Weight</th><th>Frequency</th></tr></thead></table></div>
@@ -23,12 +22,4 @@
  </div>
  <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Cancel</button><button class="btn btn-primary">Save</button></div>
 </form></div></div>
-<script src="~/lib/dataTables.min.js"></script>
-<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-<script>
- fetch("/performance/kpis").then(r=>r.json()).then(rows=>new DataTable("#performance-kpis",{data:rows,columns:[{data:"title"},{data:"department",render:d=>d||"—"},{data:"unit"},{data:"target"},{data:"weightage"},{data:"frequency"}]}));
- document.getElementById("kpi-form").addEventListener("submit",async e=>{
-  e.preventDefault();const r=await fetch("/performance/kpis",{method:"POST",body:new FormData(e.target)});
-  if(!r.ok){alert(await r.text());return;}location.reload();
- });
-</script>
+<script src="~/js/module-pages.js" asp-append-version="true"></script>

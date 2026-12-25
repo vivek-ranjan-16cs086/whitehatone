@@ -41,7 +41,7 @@ function tablePager(footer, go) {
 }
 
 document.querySelectorAll("main .scroll table").forEach((table, index) => {
-    if (table.closest("#activity")) return;
+    if (table.closest("#activity") || table.dataset.managed) return;
     const wrap = table.closest(".scroll");
     const body = table.tBodies[0], rows = [...body.rows], headers = [...table.tHead.rows[0].cells];
     const bar = document.createElement("div"), footer = document.createElement("footer");

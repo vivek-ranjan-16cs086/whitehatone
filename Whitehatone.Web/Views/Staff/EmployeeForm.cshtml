@@ -1,3 +1,4 @@
+@{ if(ViewBag.Modal is true) { Layout = null; } }
 @inject Microsoft.Extensions.Configuration.IConfiguration FaceConfig
 @model Employee
 @{
@@ -70,3 +71,5 @@
         }
     }
 </section>
+
+@if (ViewBag.Modal is not true) { <script src="~/js/staff-management.js" asp-append-version="true"></script> }

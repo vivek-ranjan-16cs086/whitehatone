@@ -246,7 +246,7 @@ static async Task RunChecks(string[] args)
     }
     if (args.Contains("--schema"))
     {
-        Console.Write(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "attendance.sql")));
+        Console.Write(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "WhitehatOne.complete.sql")));
         return;
     }
 

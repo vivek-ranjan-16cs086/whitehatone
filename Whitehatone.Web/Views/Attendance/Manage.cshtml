@@ -18,7 +18,7 @@
         <label>Multiple sessions<select name="MultiplePunches"><option value="true">Allowed</option><option value="false">Single session</option></select></label>
         <button class="primary">Add shift</button>
     </form>
-    <div class="scroll"><table>
+    <div class="scroll"><table data-managed="setup" id="setup-grid">
         <thead><tr><th>Shift</th><th>Start (IST)</th><th>Grace (min)</th><th>Half day (min)</th><th>Full day (min)</th><th>Sessions</th></tr></thead>
         <tbody>
         @foreach (var s in Model.Shifts) {
@@ -49,7 +49,7 @@ else
         <button class="primary">Add office</button>
     </form>
     <script src="~/js/office-location.js" asp-append-version="true" defer></script>
-    <div class="scroll"><table>
+    <div class="scroll"><table data-managed="setup" id="setup-grid">
         <thead><tr><th>Office</th><th>Latitude</th><th>Longitude</th><th>Radius (metres)</th></tr></thead>
         <tbody>
         @foreach (var o in Model.Offices) {
@@ -59,3 +59,5 @@ else
     </table></div>
 </section>
 }
+
+<script src="~/js/setup-management.js" asp-append-version="true"></script>

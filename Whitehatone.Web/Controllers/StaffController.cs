@@ -12,6 +12,53 @@ namespace Whitehatone.Web.Controllers;
 [Route("attendance")]
 public class StaffController(Attendance service, Accounts accounts, UserManager<IdentityUser> users) : Controller
 {
+    private bool Ajax => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
+    private IActionResult ValidationErrors() => BadRequest(new
+    {
+        message = string.Join(" ", ModelState.Values.SelectMany(value => value.Errors)
+            .Select(error => string.IsNullOrEmpty(error.ErrorMessage) ? "Check the submitted values." : error.ErrorMessage))
+    });
+
+    [HttpGet("employees/data")]
+    public async Task<IActionResult> EmployeeData(int draw=0,int start=0,int length=25,string? search=null,string? sort=null,bool descending=false,bool export=false)
+    {
+        var query = from employee in accounts.Set<Employee>().AsNoTracking()
+                    join office in accounts.Set<Office>() on employee.OfficeId equals office.Id
+                    join shift in accounts.Set<Shift>() on employee.ShiftId equals shift.Id
+                    join role in accounts.Set<JobRole>() on employee.JobRoleId equals (int?)role.Id into roles
+                    from role in roles.DefaultIfEmpty()
+                    where !accounts.UserClaims.Any(c=>c.UserId==employee.UserId && c.ClaimType=="whitehatone:removed-employee")
+                    select new {
+                        employee.Id,employee.Name,employee.Email,employee.Department,employee.Designation,employee.Revision,
+                        JobRole=role==null ? "Unassigned" : role.Name,Office=office.Name,Shift=shift.Name,
+                        Registered=accounts.Set<EmployeeDetails>().Any(d=>d.EmployeeId==employee.Id && d.ProtectedFace!=null)
+                    };
+        var total = await query.CountAsync();
+        if(!string.IsNullOrWhiteSpace(search))
+            query=query.Where(e=>e.Name.Contains(search) || e.Email.Contains(search) || e.Department.Contains(search) ||
+                e.Designation.Contains(search) || e.Office.Contains(search) || e.JobRole.Contains(search) || e.Shift.Contains(search));
+        var filtered = await query.CountAsync();
+        var ordered=sort switch {
+            "department"=>descending?query.OrderByDescending(e=>e.Department):query.OrderBy(e=>e.Department),
+            "designation"=>descending?query.OrderByDescending(e=>e.Designation):query.OrderBy(e=>e.Designation),
+            "office"=>descending?query.OrderByDescending(e=>e.Office):query.OrderBy(e=>e.Office),
+            "shift"=>descending?query.OrderByDescending(e=>e.Shift):query.OrderBy(e=>e.Shift),
+            "jobRole"=>descending?query.OrderByDescending(e=>e.JobRole):query.OrderBy(e=>e.JobRole),
+            "registered"=>descending?query.OrderByDescending(e=>e.Registered):query.OrderBy(e=>e.Registered),
+            _=>descending?query.OrderByDescending(e=>e.Name):query.OrderBy(e=>e.Name)
+        };
+        var page=export ? ordered.ThenBy(e=>e.Id) : ordered.ThenBy(e=>e.Id).Skip(Math.Max(0,start)).Take(Math.Clamp(length,1,100));
+        return Json(new {draw,recordsTotal=total,recordsFiltered=filtered,
+            data=await page.ToArrayAsync(),
+            canRemove=User.IsInRole("SuperAdmin")});
+    }
+
+    [HttpGet("roles/data")]
+    public async Task<IActionResult> RoleData()
+    {
+        var counts=await service.ActiveEmployeeCountsByRole();
+        return Json((await service.JobRoles()).Select(role=>new{role.Id,role.Name,Employees=counts.GetValueOrDefault(role.Id)}));
+    }
     [HttpGet("employees")]
     public async Task<IActionResult> Employees()
     {
@@ -28,14 +75,25 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     public Task<IActionResult> AddEmployee() => Editor(new Employee("", "", "", "", 0, 0));
 
     [HttpPost("employees/{id:int}/remove"), Authorize(Roles = "SuperAdmin")]
-    public async Task<IActionResult> RemoveEmployee(int id)
+    public async Task<IActionResult> RemoveEmployee(int id,int? revision)
     {
         try
         {
+            if(Ajax)
+            {
+                var employee=await accounts.Set<Employee>().SingleOrDefaultAsync(e=>e.Id==id);
+                if(employee==null)return NotFound(new {message="Employee not found."});
+                if(revision!=employee.Revision)return Conflict(new {message="Employee changed. Refresh and try again."});
+            }
             await service.RemoveEmployee(id, users.GetUserId(User)!);
+            if(Ajax)return Json(new {message="Employee archived. Attendance history is retained."});
             TempData["Saved"] = "Employee removed from the active directory.";
         }
-        catch (AttendanceError error) { TempData["Error"] = error.Message; }
+        catch (AttendanceError error)
+        {
+            if(Ajax)return BadRequest(new {message=error.Message});
+            TempData["Error"] = error.Message;
+        }
         return RedirectToAction(nameof(Employees));
     }
 
@@ -56,6 +114,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         ViewBag.FaceEnabled = service.FaceEnabled;
         var details = employee.Id > 0 ? await service.Details(employee.Id) : null;
         ViewBag.Details = details;
+        ViewBag.Modal = Ajax;
         return View("EmployeeForm", employee);
     }
 
@@ -94,20 +153,31 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
                 }
                 await service.SaveEmployee(id, input, profile);
                 await transaction.CommitAsync();
+                if(Ajax)return Json(new {message=id==null ? "Employee added." : "Employee updated."});
                 TempData["Saved"] = id == null ? "Employee added." : "Employee updated.";
                 return RedirectToAction(nameof(Employees));
             }
             catch (AttendanceError ex) { ModelState.AddModelError("", ex.Message); }
         }
         ViewBag.Submitted = profile;
+        if(Ajax)return ValidationErrors();
         return await Editor(input with { Id = id ?? 0 });
     }
 
     [HttpPost("employees/{id:int}/reset-face")]
     public async Task<IActionResult> ResetFace(int id, string reason, int revision)
     {
-        try { await service.ResetEnrollment(id, users.GetUserId(User)!, reason, revision); TempData["Saved"] = "Reset approved."; }
-        catch (AttendanceError e) { TempData["Error"] = e.Message; }
+        try
+        {
+            await service.ResetEnrollment(id, users.GetUserId(User)!, reason, revision);
+            if(Ajax)return Json(new{message="Enrollment reset approved."});
+            TempData["Saved"] = "Reset approved.";
+        }
+        catch (AttendanceError e)
+        {
+            if(Ajax)return BadRequest(new{message=e.Message});
+            TempData["Error"] = e.Message;
+        }
         return RedirectToAction(nameof(EditEmployee), new { id });
     }
 
@@ -119,13 +189,18 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     }
 
     [HttpGet("roles/add")]
-    public IActionResult AddRole() => View("RoleForm", new JobRole { Name = "" });
+    public IActionResult AddRole()
+    {
+        ViewBag.Modal=Ajax;
+        return View("RoleForm", new JobRole { Name = "" });
+    }
 
     [HttpGet("roles/{id:int}/edit")]
     public async Task<IActionResult> EditRole(int id)
     {
         var role = await accounts.Set<JobRole>().AsNoTracking().SingleOrDefaultAsync(r => r.Id == id);
         ViewBag.OriginalName = role?.Name;
+        ViewBag.Modal=Ajax;
         return role == null ? NotFound() : View("RoleForm", role);
     }
 
@@ -144,12 +219,14 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
             try
             {
                 await service.SaveRole(id, name, originalName);
+                if(Ajax)return Json(new{message=id==null ? "Job role added." : "Job role updated."});
                 TempData["Saved"] = id == null ? "Role added." : "Role updated.";
                 return RedirectToAction(nameof(Roles));
             }
             catch (AttendanceError ex) { ModelState.AddModelError("", ex.Message); }
         }
         ViewBag.OriginalName = originalName;
+        if(Ajax)return ValidationErrors();
         return View("RoleForm", new JobRole { Id = id ?? 0, Name = name ?? "" });
     }
 }

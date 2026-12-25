@@ -14,7 +14,7 @@ builder.Services.AddAuthentication().AddCookie("Web", options =>
     var redirectToLogin = options.Events.OnRedirectToLogin;
     options.Events.OnRedirectToLogin = context =>
     {
-        if (context.Request.Path.StartsWithSegments("/access") &&
+        if ((context.Request.Path.StartsWithSegments("/access") || context.Request.Headers["X-Requested-With"]=="XMLHttpRequest") &&
             context.Request.Headers.Accept.Any(value=>value?.Contains("application/json")==true))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -27,6 +27,16 @@ builder.Services.AddAuthentication().AddCookie("Web", options =>
             return Task.CompletedTask;
         }
         return redirectToLogin(context);
+    };
+    var redirectDenied=options.Events.OnRedirectToAccessDenied;
+    options.Events.OnRedirectToAccessDenied=context=>
+    {
+        if(context.Request.Headers["X-Requested-With"]=="XMLHttpRequest")
+        {
+            context.Response.StatusCode=StatusCodes.Status403Forbidden;
+            return context.Response.WriteAsJsonAsync(new {message="You do not have permission for this action."});
+        }
+        return redirectDenied(context);
     };
     options.LoginPath = "/";
     options.Cookie.Name = "Whitehatone.Session";

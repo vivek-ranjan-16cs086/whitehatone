@@ -11,9 +11,11 @@ namespace Whitehatone.Web.Controllers;
 public sealed class AccessController(Accounts db, AccessPolicy policy, AccessChanges changes) : AccessDataController(db,policy,changes)
 {
     [HttpGet("navigation")]
-    public async Task<IActionResult> Navigation() =>
-        Json((await Policy.VisiblePages(Actor)).Where(AccessCatalog.Pages.ContainsKey)
-            .Select(key => new { key, title = AccessCatalog.Pages[key],group=Workforce.NavigationGroup(key) }));
+    public async Task<IActionResult> Navigation()
+    {
+        var pages = await Policy.VisiblePages(Actor);
+        return Json(new { pages, groups = Whitehatone.Web.Models.DashboardNavigation.Build(User, pages) });
+    }
 
     [HttpGet("{page}")]
     public async Task<IActionResult> Index(string page)

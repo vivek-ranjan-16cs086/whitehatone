@@ -1,3 +1,4 @@
+@{ if(ViewBag.Modal is true) { Layout = null; } }
 @model JobRole
 @{ ViewData["Title"] = Model.Id > 0 ? "Edit job role" : "Add job role"; }
 <partial name="~/Views/Attendance/_Title.cshtml" />
@@ -15,3 +16,5 @@
         </div>
     </form>
 </section>
+
+@if (ViewBag.Modal is not true) { <script src="~/js/staff-management.js" asp-append-version="true"></script> }

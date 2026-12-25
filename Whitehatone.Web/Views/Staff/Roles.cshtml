@@ -4,10 +4,11 @@
     Dictionary<int,int> counts = ViewBag.Counts;
 }
 <partial name="~/Views/Attendance/_Title.cshtml" />
+@Html.AntiForgeryToken()
 <section class="staff">
-    <div class="heading"><h2>Job roles (@Model.Length)</h2><a class="primary" asp-action="AddRole">+ Add role</a></div>
+    <div class="heading"><h2>Job roles (@Model.Length)</h2><a class="primary" data-staff-editor asp-action="AddRole">+ Add role</a></div>
     <p>Job roles describe employees’ work. Account permissions are managed separately.</p>
-    <div class="scroll"><table>
+    <div class="scroll"><table id="staff-grid" data-managed="roles">
         <thead><tr><th>Role</th><th>Employees</th><th>Actions</th></tr></thead>
         <tbody>
         @foreach (var role in Model)
@@ -18,3 +19,5 @@
         </tbody>
     </table></div>
 </section>
+
+<script src="~/js/staff-management.js" asp-append-version="true"></script>

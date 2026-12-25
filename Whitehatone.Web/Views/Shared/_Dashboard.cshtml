@@ -15,10 +15,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-@if (managesAttendance || Context.Request.Path.StartsWithSegments("/access"))
-{
-    <link rel="stylesheet" href="~/css/dashboard-bootstrap.css" asp-append-version="true">
-}
+<link rel="stylesheet" href="~/css/dashboard-bootstrap.css" asp-append-version="true">
 <title>@(ViewData["Title"] ?? "Dashboard") · Whitehatone</title>
 <link rel="stylesheet" href="~/css/radius.css" asp-append-version="true">
 <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true">
@@ -29,12 +26,14 @@
     <link rel="stylesheet" href="~/css/admin-timecard.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/admin-reports.css" asp-append-version="true">
 }
+<link rel="stylesheet" href="~/css/management-ui.css" asp-append-version="true">
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/dataTables.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/management-ui.js" asp-append-version="true"></script>
 <script src="~/js/tables.js" asp-append-version="true" defer></script>
 <script src="~/js/dashboard.js" asp-append-version="true" defer></script>
-@if (managesAttendance)
-{
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" defer></script>
-}
+
 </head>
 <body class="expanded">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -61,67 +60,13 @@
 <button class="shade" aria-label="Close navigation"></button>
 <aside id="rail">
     <div class="identity"><span class="avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span><div>@(account.Name ?? role)<div class="online"><i></i>Online</div></div></div>
-    <nav>
+    <nav aria-label="Main navigation">
         @{
             string[] accessPages;
             try { accessPages = await AccessPolicy.VisiblePages(User.FindFirstValue(ClaimTypes.NameIdentifier)!); }
             catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { accessPages = []; }
         }
-        @foreach (var group in accessPages.Where(Whitehatone.Endpoints.AccessCatalog.Pages.ContainsKey).GroupBy(Whitehatone.Endpoints.Workforce.NavigationGroup))
-        {
-            <details data-access-group="@group.Key" open="@group.Any(item=>Context.Request.Path.Equals("/access/"+item))">
-                <summary>@group.Key</summary>
-                @foreach (var item in group)
-                {
-                    <a href="/access/@item" title="@Whitehatone.Endpoints.AccessCatalog.Pages[item]"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg><span class="full-label">@Whitehatone.Endpoints.AccessCatalog.Pages[item]</span></a>
-                }
-            </details>
-        }
-        @if (User.IsInRole("SuperAdmin"))
-        {
-            <details open>
-                <summary>General</summary>
-                <a href="/dashboard" title="Dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Dashboard</a>
-                <a href="/dashboard/activity" title="Activity log" aria-label="Activity log"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#activity-history"/></svg><span class="full-label">Activity log</span><span class="short-label">Activity</span></a>
-            </details>
-        }
-        @if (managesAttendance)
-        {
-            <details open="@(attendancePath is "/attendance/reports" or "/attendance/calendar" or "/attendance/timecard" or "/attendance/manual")">
-                <summary title="Attendance management" aria-label="Attendance management"><span class="full-label">Attendance management</span><span class="short-label">Manage</span></summary>
-                <a href="/attendance/reports" title="Daily reports" aria-label="Daily reports"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#report"/></svg><span class="full-label">Daily reports</span><span class="short-label">Reports</span></a>
-                <a href="/attendance/calendar" title="Employee calendar" aria-label="Employee calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg><span class="full-label">Employee calendar</span><span class="short-label">Calendar</span></a>
-                <a href="/attendance/manual" title="Manual attendance" aria-label="Manual attendance"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg><span class="full-label">Manual attendance</span><span class="short-label">Manual</span></a>
-                <a href="/attendance/admin/management" title="Attendance management" aria-label="Attendance management"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#report"/></svg><span class="full-label">Attendance management</span><span class="short-label">Mgmt</span></a>
-            </details>
-            <details open="@(attendancePath.StartsWith("/attendance/employees", StringComparison.OrdinalIgnoreCase) || attendancePath.StartsWith("/attendance/roles", StringComparison.OrdinalIgnoreCase) || attendancePath is "/attendance/manage" or "/attendance/shifts")">
-                <summary title="Staff &amp; settings" aria-label="Staff &amp; settings"><span class="full-label">Staff &amp; settings</span><span class="short-label">Staff</span></summary>
-                <a href="/attendance/employees" title="Employees"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#team"/></svg>Employees</a>
-                <a href="/organization/companies" title="Organisation management" aria-label="Organisation management"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg><span class="full-label">Organisation</span><span class="short-label">Org</span></a>
-                <a href="/leave/types" title="Leave types" aria-label="Leave types"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg><span class="full-label">Leave types</span><span class="short-label">Leave</span></a>
-                <a href="/payroll" title="Payroll" aria-label="Payroll"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#report"/></svg><span class="full-label">Payroll</span><span class="short-label">Pay</span></a>
-                <a href="/performance" title="Performance" aria-label="Performance"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#report"/></svg><span class="full-label">Performance</span><span class="short-label">Perf</span></a>
-                <a href="/work" title="Work management" aria-label="Work management"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg><span class="full-label">Work</span><span class="short-label">Work</span></a>
-                <a href="/enterprise/recruitment" title="Recruitment" aria-label="Recruitment"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#team"/></svg><span class="full-label">Recruitment</span><span class="short-label">Recruit</span></a>
-                <a href="/enterprise/hr" title="HR operations" aria-label="HR operations"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg><span class="full-label">HR operations</span><span class="short-label">HR Ops</span></a>
-                <a href="/attendance/roles" title="Job roles" aria-label="Job roles"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg><span class="full-label">Job roles</span><span class="short-label">Roles</span></a>
-                <a href="/attendance/manage" title="Offices"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Offices</a>
-                <a href="/attendance/shifts" title="Shifts &amp; policies" aria-label="Shifts &amp; policies"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg><span class="full-label">Shifts &amp; policies</span><span class="short-label">Shifts</span></a>
-            </details>
-        }
-        <details open="@ownAttendance">
-            <summary title="My attendance" aria-label="My attendance"><span class="full-label">My attendance</span><span class="short-label">My time</span></summary>
-            <a href="/attendance/punch" title="Record attendance" aria-label="Record attendance"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#camera"/></svg><span class="full-label">Record attendance</span><span class="short-label">Punch</span></a>
-            <a href="/attendance/history" title="Attendance history" aria-label="Attendance history"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg><span class="full-label">Attendance history</span><span class="short-label">History</span></a>
-            <a href="/leave" title="My leave" aria-label="My leave"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg><span class="full-label">My leave</span><span class="short-label">Leave</span></a>
-            <a href="/attendance/my-shift" title="My shift" aria-label="My shift"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg><span class="full-label">My shift</span><span class="short-label">Shift</span></a>
-        </details>
-        <details open="@(Context.Request.Path.StartsWithSegments("/account"))">
-            <summary>Account</summary>
-            <a href="/account/profile" title="Edit profile" aria-label="Edit profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg><span class="full-label">Edit profile</span><span class="short-label">Profile</span></a>
-            <a href="/account/photo" title="Profile photo" aria-label="Profile photo"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#camera"/></svg><span class="full-label">Profile photo</span><span class="short-label">Photo</span></a>
-            <a href="/account/password" title="Change password" aria-label="Change password"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg><span class="full-label">Change password</span><span class="short-label">Password</span></a>
-        </details>
+        <partial name="_Navigation" model="DashboardNavigation.Build(User, accessPages)" />
     </nav>
     <div class="bottom">
 

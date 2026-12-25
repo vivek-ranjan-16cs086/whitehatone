@@ -34,7 +34,8 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
 
     [HttpGet("{kind}/data")]
     [IgnoreAntiforgeryToken]
-    public async Task<IActionResult> Data(string kind, int start = 0, int length = 25, string? search = null)
+    public async Task<IActionResult> Data(string kind, int draw=0, int start = 0, int length = 25, string? search = null,
+        string? sort=null, bool descending=false)
     {
         if (!Modules.ContainsKey(kind)) return NotFound();
         var query = db.Set<OrganizationCatalog>().AsNoTracking().Where(x => x.Kind == kind);
@@ -45,9 +46,15 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         }
         var recordsTotal = await db.Set<OrganizationCatalog>().CountAsync(x => x.Kind == kind);
         var recordsFiltered = await query.CountAsync();
-        var rows = await query.OrderBy(x => x.Name).Skip(start).Take(Math.Clamp(length, 1, 100))
+        var ordered=sort switch {
+            "code"=>descending?query.OrderByDescending(x=>x.Code):query.OrderBy(x=>x.Code),
+            "description"=>descending?query.OrderByDescending(x=>x.Description):query.OrderBy(x=>x.Description),
+            "active"=>descending?query.OrderByDescending(x=>x.Active):query.OrderBy(x=>x.Active),
+            _=>descending?query.OrderByDescending(x=>x.Name):query.OrderBy(x=>x.Name)
+        };
+        var rows = await ordered.ThenBy(x=>x.Id).Skip(Math.Max(0,start)).Take(Math.Clamp(length, 1, 100))
             .Select(x => new { x.Id, x.Name, x.Code, x.Description, x.Active }).ToArrayAsync();
-        return Json(new { recordsTotal, recordsFiltered, data = rows });
+        return Json(new { draw, recordsTotal, recordsFiltered, data = rows });
     }
 
     [HttpPost("{kind}")]
@@ -76,6 +83,10 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         if (!Modules.ContainsKey(kind)) return NotFound();
         var item = await db.Set<OrganizationCatalog>().SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind);
         if (item == null) return NotFound();
+        if(string.IsNullOrWhiteSpace(input.Name))return BadRequest("Name is required.");
+        if(await db.Set<OrganizationCatalog>().AnyAsync(x=>x.Id!=id && x.Kind==kind &&
+            (x.Name==input.Name.Trim() || input.Code!=null && input.Code!="" && x.Code==input.Code.Trim())))
+            return Conflict("Name or code already exists.");
         item.Name = input.Name?.Trim() ?? "";
         item.Code = string.IsNullOrWhiteSpace(input.Code) ? null : input.Code.Trim();
         item.Description = input.Description?.Trim();

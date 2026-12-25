@@ -199,6 +199,36 @@ static class HttpChecks
         var listing = await http.GetStringAsync(directory);
         if (!listing.Contains("Updated employee") || !listing.Contains("Customer support"))
             throw new Exception("Employee and role edits");
+        var employeePage = await http.GetFromJsonAsync<JsonElement>("/attendance/employees/data?draw=7&start=0&length=1&search=Updated");
+        if(employeePage.GetProperty("draw").GetInt32()!=7 || employeePage.GetProperty("recordsFiltered").GetInt32()!=1 ||
+            employeePage.GetProperty("data")[0].GetProperty("name").GetString()!="Updated employee")
+            throw new Exception("Employee AJAX paging or search failed.");
+        var emptyPage=await http.GetFromJsonAsync<JsonElement>("/attendance/employees/data?start=100&length=1");
+        if(emptyPage.GetProperty("data").GetArrayLength()!=0)throw new Exception("Employee pagination ignored its offset.");
+        using(var editorRequest=new HttpRequestMessage(HttpMethod.Get,directory+"/1/edit"))
+        {
+            editorRequest.Headers.Add("X-Requested-With","XMLHttpRequest");
+            var partial=await (await http.SendAsync(editorRequest)).Content.ReadAsStringAsync();
+            if(partial.Contains("<html") || !partial.Contains("Updated employee"))throw new Exception("Modal editor must return a populated fragment.");
+        }
+        async Task<HttpResponseMessage> SaveEmployeeAjax(bool withToken)
+        {
+            var fields=new Dictionary<string,string>(input);
+            fields["Revision"]="0";
+            if(withToken)fields["__RequestVerificationToken"]=await Token(http,directory);
+            else fields.Remove("__RequestVerificationToken");
+            using var request=new HttpRequestMessage(HttpMethod.Post,directory+"/1/edit"){Content=new FormUrlEncodedContent(fields)};
+            request.Headers.Add("X-Requested-With","XMLHttpRequest");
+            request.Headers.Accept.ParseAdd("application/json");
+            return await http.SendAsync(request);
+        }
+        if((await SaveEmployeeAjax(false)).StatusCode!=System.Net.HttpStatusCode.BadRequest)
+            throw new Exception("Staff AJAX save accepted a missing antiforgery token.");
+        var staleEmployee=await SaveEmployeeAjax(true);
+        if(staleEmployee.StatusCode!=System.Net.HttpStatusCode.BadRequest ||
+            staleEmployee.Content.Headers.ContentType?.MediaType!="application/json" ||
+            !(await staleEmployee.Content.ReadAsStringAsync()).Contains("changed"))
+            throw new Exception("Stale staff edit must return a JSON validation error.");
         await http.GetStringAsync("/attendance/reports");
         await Post("/attendance/employee", new() { ["Email"]=email, ["Name"]="HR", ["Department"]="HR", ["Designation"]="Admin", ["OfficeId"]="1", ["ShiftId"]="1" });
         if (!(await http.GetStringAsync("/attendance")).Contains("Register your face")) throw new Exception("Attendance page");

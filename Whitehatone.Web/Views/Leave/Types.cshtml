@@ -2,7 +2,6 @@
     Layout = "~/Views/Shared/_Dashboard.cshtml";
     ViewData["Title"] = "Leave types";
 }
-<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
 <section class="hr">
     <div class="heading d-flex justify-content-between"><h2>Leave types</h2><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#leave-type-modal">+ Add leave type</button></div>
     <div class="table-responsive"><table id="leave-type-grid" class="table table-striped"><thead><tr><th>Name</th><th>Code</th><th>Company</th><th>Paid</th><th>Status</th></tr></thead></table></div>
@@ -19,16 +18,4 @@
     </div>
     <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Cancel</button><button class="btn btn-primary">Save</button></div>
 </form></div></div>
-<script src="~/lib/dataTables.min.js"></script>
-<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-(()=>{
- const table=new DataTable("#leave-type-grid",{ajax:{url:"/leave/types/data",dataSrc:""},
- columns:[{data:"name"},{data:"code"},{data:"company"},{data:"paid",render:d=>d?"Yes":"No"},{data:"active",render:d=>d?"Active":"Inactive"}]});
- const form=document.getElementById("leave-type-form"), modal=bootstrap.Modal.getOrCreateInstance(document.getElementById("leave-type-modal"));
- form.addEventListener("submit",async e=>{
-  e.preventDefault(); const response=await fetch("/leave/types",{method:"POST",body:new FormData(form)});
-  if(!response.ok){alert(await response.text());return;} modal.hide();form.reset();table.ajax.reload();
- });
-})();
-</script>
+<script src="~/js/module-pages.js" asp-append-version="true"></script>

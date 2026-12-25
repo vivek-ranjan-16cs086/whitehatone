@@ -9,16 +9,7 @@
     const text = DataTable.render.text();
     const csrf = root.querySelector("[name=__RequestVerificationToken]").value;
     let actions = {}, current = {}, busy = false;
-    const toast = message => {
-        get("access-toast").querySelector(".toast-body").textContent = message;
-        bootstrap.Toast.getOrCreateInstance(get("access-toast")).show();
-    };
-    async function request(url,options) {
-        const res = await fetch(url,{headers:{Accept:"application/json"}, ...options});
-        const body = await res.json().catch(() => null);
-        if (!res.ok || !body) throw Error(body?.message || "Request failed. Check your session and try again.");
-        return body;
-    }
+    const toast = HrUI.toast, request = HrUI.request;
     const names = cfg.columns.map(key=>key[0].toLowerCase()+key.slice(1));
     const grid = new DataTable("#access-grid",{
         processing:true, serverSide:true,
@@ -123,35 +114,44 @@
             body:JSON.stringify({...body,revision:row.revision || 0})});
     }
     async function refreshNavigation() {
-        const entries=await request("/access/navigation");
+        const {pages,groups}=await request("/access/navigation");
         const rail=document.querySelector("#rail nav");
-        const groups=new Map([...rail.querySelectorAll("[data-access-group]")].map(nav=>[nav.dataset.accessGroup,nav]));
-        for(const nav of groups.values()){nav.querySelectorAll("a").forEach(link=>link.remove());nav.hidden=true;}
-        for(const item of entries) {
-            let nav=groups.get(item.group);
-            if(!nav){nav=document.createElement("details");nav.dataset.accessGroup=item.group;const heading=document.createElement("summary");
-                heading.textContent=item.group;nav.append(heading);rail.prepend(nav);groups.set(item.group,nav);}
-            nav.hidden=false;
-            const link=document.createElement("a"); link.href="/access/"+encodeURIComponent(item.key);
-            link.textContent=item.title; nav.append(link);
+        const expanded=new Set([...rail.querySelectorAll("details[open]")].map(node=>node.dataset.navGroup));
+        rail.replaceChildren();
+        for(const group of groups) {
+            const nav=document.createElement("details"),heading=document.createElement("summary"),label=document.createElement("span");
+            nav.dataset.navGroup=group.title;nav.open=expanded.has(group.title);
+            label.className="nav-group-label";label.textContent=group.title;heading.append(HrUI.icon(group.icon),label);nav.append(heading);
+            for(const item of group.links) {
+                const link=document.createElement("a"),text=document.createElement("span");link.href=item.url;link.title=item.title;
+                text.className="nav-link-label";text.textContent=item.title;link.append(HrUI.icon(item.icon),text);
+                if(item.url===location.pathname){link.className="selected";link.setAttribute("aria-current","page");nav.open=true;}
+                nav.append(link);
+            }
+            rail.append(nav);
         }
-        if(!entries.some(item=>item.key===cfg.page)) root.hidden=true;
+        if(!pages.includes(cfg.page)) root.hidden=true;
     }
     function refreshed() {
-        grid.ajax.reload(null,false);
+        HrUI.reload(grid);
         refreshNavigation().catch(e=>toast(e.message));
         matrix().catch(e=>toast(e.message));
         toast("Changes saved.");
     }
     async function change(row,op) {
-        if(busy || !confirm("Confirm "+(op==="status"?(row.active?"deactivation":"activation"):op)+"?")) return;
+        if(busy) return;
         busy=true;
-        try {await post(row,op,{active:!row.active});refreshed();} finally {busy=false;}
+        try {
+            const label=op==="status"?(row.active?"Deactivate":"Activate"):op==="archive"?"Archive":"Restore";
+            if(!await HrUI.confirm({title:label+" record?",message:label+' "'+row.name+'"? Your access and history rules will be applied.',label,danger:op==="archive" || op==="status" && row.active})) return;
+            await post(row,op,{active:!row.active});refreshed();
+        } finally {busy=false;}
     }
     form.onsubmit=async event=>{
         event.preventDefault(); if(busy)return;
         const submit=form.querySelector("[type=submit]");submit.disabled=busy=true;
         try {
+            if(current.id && !await HrUI.confirm())return;
             const body={};
             for(const key of cfg.fields) {
                 const input=form.elements.namedItem(key);
@@ -204,9 +204,10 @@
                             }
                             const save=document.createElement("button");save.type="button";save.className="btn btn-primary";save.textContent="Save personal information";section.append(save);
                             save.onclick=async()=>{save.disabled=true;try{
+                                if(!await HrUI.confirm())return;
                                 const payload={revision};for(const [key,input] of Object.entries(inputs))payload[key]=input.value||null;
                                 await request(base+"/profile/"+id+"/personal",{method:"POST",headers:{"Content-Type":"application/json",RequestVerificationToken:csrf},body:JSON.stringify(payload)});
-                                toast("Personal information saved.");await tab.onclick();grid.ajax.reload(null,false);
+                                toast("Personal information saved.");await tab.onclick();HrUI.reload(grid);
                             }catch(e){form.querySelector("[role=alert]").textContent=e.message;}finally{save.disabled=false;}};
                         };
                     }
@@ -222,7 +223,7 @@
         try{
             if(file.size>500000)throw Error("Select a CSV under 500 KB.");
             const reply=await request(base+"/import",{method:"POST",headers:{"Content-Type":"application/json",RequestVerificationToken:csrf},body:JSON.stringify({csv:await file.text()})});
-            result.textContent=[reply.inserted+" employee(s) created.",...reply.errors.map(e=>"Row "+e.row+": "+e.message)].join("\n");grid.ajax.reload(null,false);
+            result.textContent=[reply.inserted+" employee(s) created.",...reply.errors.map(e=>"Row "+e.row+": "+e.message)].join("\n");HrUI.reload(grid);
         }catch(e){result.textContent=e.message;}finally{input.value="";input.disabled=false;}
     });
     async function matrix(){

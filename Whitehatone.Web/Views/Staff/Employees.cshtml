@@ -6,16 +6,17 @@
     var shifts = Model.Shifts.ToDictionary(s => s.Id, s => s.Name);
 }
 <partial name="~/Views/Attendance/_Title.cshtml" />
+@Html.AntiForgeryToken()
 <section class="hr staff">
     <div class="heading">
-        <h2>Employee directory (@Model.Employees.Length)</h2>
+        <h2 id="staff-directory-title">Employee directory (@Model.Employees.Length)</h2>
 
         @if (roles != null)
         {
-            <a class="primary" asp-action="AddEmployee">+ Add employee</a>
+            <a class="primary" data-staff-editor asp-action="AddEmployee">+ Add employee</a>
         }
     </div>
-        <div class="scroll"><table>
+        <div class="scroll"><table id="staff-grid" data-managed="@(roles != null ? "employees" : null)">
             <thead><tr><th>Employee</th><th>Job role</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th><th>Face enrollment</th><th>Actions</th></tr></thead>
             <tbody>
             @foreach (var e in Model.Employees)
@@ -48,3 +49,5 @@
             </tbody>
         </table></div>
 </section>
+
+<script src="~/js/staff-management.js" asp-append-version="true"></script>

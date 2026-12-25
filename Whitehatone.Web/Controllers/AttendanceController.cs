@@ -73,6 +73,17 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
     [HttpGet("manage"), Authorize(Roles = Admin)]
     public async Task<IActionResult> Manage() => View(await service.Directory());
 
+    [HttpGet("setup-data/{kind}"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> SetupData(string kind)
+    {
+        var roster=await service.Directory();
+        return kind switch {
+            "offices"=>Json(roster.Offices),
+            "shifts"=>Json(roster.Shifts),
+            _=>NotFound()
+        };
+    }
+
     [HttpGet("shifts"), Authorize(Roles = Admin)]
     public async Task<IActionResult> Shifts()
     {
@@ -158,9 +169,14 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         {
             if (!ModelState.IsValid) throw new AttendanceError("Check the required fields and number formats.");
             await operation();
+            if(Request.Headers["X-Requested-With"]=="XMLHttpRequest") return Json(new{message=success});
             TempData["Saved"] = success;
         }
-        catch (AttendanceError e) { TempData["Error"] = e.Message; }
+        catch (AttendanceError e)
+        {
+            if(Request.Headers["X-Requested-With"]=="XMLHttpRequest")return BadRequest(new{message=e.Message});
+            TempData["Error"] = e.Message;
+        }
         return RedirectToAction(target);
     }
 

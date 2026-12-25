@@ -2,7 +2,6 @@
     Layout = "~/Views/Shared/_Dashboard.cshtml";
     ViewData["Title"] = "Attendance management";
 }
-<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
 <section class="hr">
     <div class="heading d-flex justify-content-between align-items-center">
         <h2>Attendance management</h2>
@@ -35,28 +34,4 @@
         <div class="modal-footer"><button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Submit</button></div>
     </form></div>
 </div>
-<script src="~/lib/dataTables.min.js"></script>
-<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-(() => {
- const token=document.querySelector("#attendance-request-form input[name=__RequestVerificationToken]").value;
- const headers={"RequestVerificationToken":token};
- const table=new DataTable("#attendance-request-grid",{ajax:{url:"/attendance/admin/requests",dataSrc:""},
-  columns:[{data:"employeeName"},{data:"type"},{data:"requestDate"},{data:"reason"},{data:"status"},
-  {data:"id",orderable:false,render:(id,t,r)=>r.status==="Pending"?`<button class="btn btn-sm btn-success" data-request="${id}" data-decision="Approved">Approve</button> <button class="btn btn-sm btn-danger" data-request="${id}" data-decision="Rejected">Reject</button>`:"—"}]});
- document.getElementById("attendance-request-grid").addEventListener("click",async e=>{
-  const b=e.target.closest("[data-request]"); if(!b)return;
-  const form=new FormData(); form.set("decision",b.dataset.decision);
-  await fetch(`/attendance/admin/requests/${b.dataset.request}/decision`,{method:"POST",headers,body:form});
-  table.ajax.reload();
- });
- document.getElementById("attendance-request-form").addEventListener("submit",async e=>{
-  e.preventDefault(); const form=new FormData(e.target);
-  const response=await fetch("/attendance/admin/requests",{method:"POST",headers,body:form});
-  if(response.ok){bootstrap.Modal.getOrCreateInstance(document.getElementById("request-modal")).hide();table.ajax.reload();}
- });
- fetch("/attendance/admin/statuses").then(r=>r.json()).then(rows=>{
-  document.getElementById("attendance-status-list").innerHTML=rows.map(r=>`<div class="border rounded p-2 mb-2">${r.name} <span class="badge ${r.active?"bg-success":"bg-secondary"}">${r.active?"Active":"Inactive"}</span></div>`).join("");
- });
-})();
-</script>
+<script src="~/js/module-pages.js" asp-append-version="true"></script>

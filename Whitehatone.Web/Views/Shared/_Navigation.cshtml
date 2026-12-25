@@ -1,0 +1,21 @@
+@model NavigationGroup[]
+@{
+    var current=Context.Request.Path.Value?.TrimEnd('/') ?? "";
+    if(current=="/attendance")current="/attendance/punch";
+}
+@foreach(var group in Model)
+{
+    bool Selected(NavigationLink link) => current.Equals(link.Url,StringComparison.OrdinalIgnoreCase) ||
+        new[]{"/attendance/employees","/attendance/roles","/organization/companies"}.Contains(link.Url) &&
+        current.StartsWith(link.Url+"/",StringComparison.OrdinalIgnoreCase);
+    <details data-nav-group="@group.Title" open="@group.Links.Any(Selected)">
+        <summary title="@group.Title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#@group.Icon"/></svg><span class="nav-group-label">@group.Title</span></summary>
+        @foreach(var link in group.Links)
+        {
+            <a href="@link.Url" title="@link.Title" class="@(Selected(link) ? "selected" : null)" aria-current="@(Selected(link) ? "page" : null)">
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#@link.Icon"/></svg>
+                <span class="nav-link-label">@link.Title</span>
+            </a>
+        }
+    </details>
+}
