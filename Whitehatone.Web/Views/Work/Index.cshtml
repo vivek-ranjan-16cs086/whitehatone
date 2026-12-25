@@ -1,0 +1,40 @@
+@{
+    Layout = "~/Views/Shared/_Dashboard.cshtml";
+    ViewData["Title"] = "Work management";
+}
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
+<section class="hr">
+    <div class="heading d-flex justify-content-between">
+        <h2>Work management</h2>
+        <div class="btn-group">
+            <button class="btn btn-outline-secondary active" data-view="list">List</button>
+            <button class="btn btn-outline-secondary" data-view="kanban">Kanban</button>
+            <button class="btn btn-outline-secondary" data-view="calendar">Calendar</button>
+        </div>
+    </div>
+    <div id="work-list" class="table-responsive">
+        <table id="work-table" class="table table-striped"><thead><tr><th>Task</th><th>Priority</th><th>Due</th><th>Progress</th><th>Status</th></tr></thead></table>
+    </div>
+    <div id="work-kanban" class="d-none row g-3"></div>
+    <div id="work-calendar" class="d-none border rounded p-3">Calendar view uses task due dates; integrate with the site calendar component in the next phase.</div>
+</section>
+<script src="~/lib/dataTables.min.js"></script>
+<script>
+ const statuses=["Pending","InProgress","OnHold","UnderReview","Completed","Rejected","Cancelled"];
+ let rows=[];
+ fetch("/work/tasks").then(r=>r.json()).then(payload=>{
+  rows=payload.data;
+  new DataTable("#work-table",{data:rows,columns:[{data:"title"},{data:"priority"},{data:"dueDate",render:d=>d||"—"},{data:"progress"},{data:"status"}]});
+  const groups=Object.groupBy(statuses,s=>rows.filter(t=>t.status===s));
+  document.getElementById("work-kanban").innerHTML=statuses.map(status=>{
+    const items=rows.filter(t=>t.status===status);
+    return `<div class="col-md-3"><div class="border rounded p-2"><h6>${status}</h6>${items.map(t=>`<div class="border rounded p-2 mb-2">${t.title}</div>`).join("")||"<small>No tasks</small>"}</div></div>`;
+  }).join("");
+ });
+ document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>{
+  document.querySelectorAll("[data-view]").forEach(b=>b.classList.remove("active"));button.classList.add("active");
+  document.getElementById("work-list").classList.toggle("d-none",button.dataset.view!=="list");
+  document.getElementById("work-kanban").classList.toggle("d-none",button.dataset.view!=="kanban");
+  document.getElementById("work-calendar").classList.toggle("d-none",button.dataset.view!=="calendar");
+ }));
+</script>

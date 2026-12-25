@@ -1,0 +1,34 @@
+@{
+    Layout = "~/Views/Shared/_Dashboard.cshtml";
+    ViewData["Title"] = "Leave types";
+}
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
+<section class="hr">
+    <div class="heading d-flex justify-content-between"><h2>Leave types</h2><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#leave-type-modal">+ Add leave type</button></div>
+    <div class="table-responsive"><table id="leave-type-grid" class="table table-striped"><thead><tr><th>Name</th><th>Code</th><th>Company</th><th>Paid</th><th>Status</th></tr></thead></table></div>
+</section>
+<div class="modal fade" id="leave-type-modal"><div class="modal-dialog"><form id="leave-type-form" class="modal-content">
+    @Html.AntiForgeryToken()<input type="hidden" name="Id">
+    <div class="modal-header"><h5>Leave type</h5><button class="btn-close" type="button" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+        <div class="mb-3"><label class="form-label">Company</label><input class="form-control" name="Company" required></div>
+        <div class="mb-3"><label class="form-label">Name</label><input class="form-control" name="Name" required></div>
+        <div class="mb-3"><label class="form-label">Code</label><input class="form-control" name="Code" required></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="Paid" value="true" checked><label class="form-check-label">Paid</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="Active" value="true" checked><label class="form-check-label">Active</label></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Cancel</button><button class="btn btn-primary">Save</button></div>
+</form></div></div>
+<script src="~/lib/dataTables.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+(()=>{
+ const table=new DataTable("#leave-type-grid",{ajax:{url:"/leave/types/data",dataSrc:""},
+ columns:[{data:"name"},{data:"code"},{data:"company"},{data:"paid",render:d=>d?"Yes":"No"},{data:"active",render:d=>d?"Active":"Inactive"}]});
+ const form=document.getElementById("leave-type-form"), modal=bootstrap.Modal.getOrCreateInstance(document.getElementById("leave-type-modal"));
+ form.addEventListener("submit",async e=>{
+  e.preventDefault(); const response=await fetch("/leave/types",{method:"POST",body:new FormData(form)});
+  if(!response.ok){alert(await response.text());return;} modal.hide();form.reset();table.ajax.reload();
+ });
+})();
+</script>

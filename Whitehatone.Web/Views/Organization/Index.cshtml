@@ -1,0 +1,64 @@
+@{
+    Layout = "~/Views/Shared/_Dashboard.cshtml";
+    var kind = (string)ViewBag.Kind;
+    var title = (string)ViewBag.ModuleTitle;
+}
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
+<section class="hr staff">
+    <div class="heading d-flex justify-content-between align-items-center">
+        <h2>@title</h2>
+        <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#organization-modal">+ Add @title.TrimEnd('s')</button>
+    </div>
+    <div class="table-responsive">
+        <table id="organization-grid" class="table table-striped w-100">
+            <thead><tr><th>Name</th><th>Code</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead>
+        </table>
+    </div>
+</section>
+
+<div class="modal fade" id="organization-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog"><form id="organization-form" class="modal-content">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Id">
+        <div class="modal-header"><h5 class="modal-title">@title</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+            <div class="mb-3"><label class="form-label">Name</label><input class="form-control" name="Name" required maxlength="150"></div>
+            <div class="mb-3"><label class="form-label">Code</label><input class="form-control" name="Code" maxlength="50"></div>
+            <div class="mb-3"><label class="form-label">Description</label><textarea class="form-control" name="Description" maxlength="1000"></textarea></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="Active" value="true" checked><label class="form-check-label">Active</label></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div>
+    </form></div>
+</div>
+<script src="~/lib/dataTables.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+(() => {
+ const kind = @Json.Serialize(kind);
+ const table = new DataTable("#organization-grid", {
+   processing:true, serverSide:true,
+   ajax:{url:`/organization/${kind}/data`, data:d=>({start:d.start,length:d.length,search:d.search.value})},
+   columns:[
+     {data:"name"}, {data:"code",render:d=>d||"—"}, {data:"description",render:d=>d||"—"},
+     {data:"active",render:d=>d?"Active":"Inactive"},
+     {data:"id",orderable:false,render:(d,t,r)=>`<button class="btn btn-sm btn-outline-primary" data-edit='${JSON.stringify(r)}'>Edit</button>`}
+   ]
+ });
+ const form=document.getElementById("organization-form");
+ const modal=bootstrap.Modal.getOrCreateInstance(document.getElementById("organization-modal"));
+ document.getElementById("organization-grid").addEventListener("click",e=>{
+  const button=e.target.closest("[data-edit]");
+  if(!button)return;
+  const row=JSON.parse(button.dataset.edit);
+  form.elements.Id.value=row.id; form.elements.Name.value=row.name||""; form.elements.Code.value=row.code||""; form.elements.Description.value=row.description||""; form.elements.Active.checked=row.active;
+  modal.show();
+ });
+ form.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const id=form.elements.Id.value;
+  const response=await fetch(`/organization/${kind}${id?"/"+id:""}`,{method:"POST",body:new FormData(form),headers:{Accept:"application/json"}});
+  if(!response.ok){alert(await response.text());return;}
+  modal.hide(); form.reset(); form.elements.Id.value=""; table.ajax.reload(null,false);
+ });
+})();
+</script>

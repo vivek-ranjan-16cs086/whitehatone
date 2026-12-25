@@ -1,0 +1,36 @@
+@{
+    Layout = "~/Views/Shared/_Dashboard.cshtml";
+    ViewData["Title"] = "My leave";
+}
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
+<section class="hr">
+    <div class="heading d-flex justify-content-between"><h2>My leave</h2><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#leave-modal">Apply</button></div>
+    <div id="leave-balances" class="row g-3 mb-3"></div>
+</section>
+<div class="modal fade" id="leave-modal"><div class="modal-dialog"><form id="leave-form" class="modal-content">
+    @Html.AntiForgeryToken()
+    <div class="modal-header"><h5>Leave application</h5><button class="btn-close" type="button" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+        <div class="mb-3"><label class="form-label">Leave type</label><select id="leave-type" class="form-select" name="LeaveTypeId" required></select></div>
+        <div class="mb-3"><label class="form-label">Start date</label><input class="form-control" type="date" name="StartDate" required></div>
+        <div class="mb-3"><label class="form-label">End date</label><input class="form-control" type="date" name="EndDate" required></div>
+        <div class="mb-3"><label class="form-label">Requested days</label><input class="form-control" type="number" min="0.5" step="0.5" name="RequestedDays" required></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="HalfDay" value="true"><label class="form-check-label">Half day</label></div>
+        <div class="mt-3"><label class="form-label">Reason</label><textarea class="form-control" name="Reason"></textarea></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Cancel</button><button class="btn btn-primary">Submit</button></div>
+</form></div></div>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+(()=>{
+ Promise.all([fetch("/leave/balances").then(r=>r.json()),fetch("/leave/types/data").then(r=>r.json())]).then(([balances,types])=>{
+  document.getElementById("leave-balances").innerHTML=balances.map(b=>`<div class="col-md-3"><div class="border rounded p-3"><strong>${b.name}</strong><div>${b.balance} available</div></div></div>`).join("");
+  document.getElementById("leave-type").innerHTML=types.filter(t=>t.active).map(t=>`<option value="${t.id}">${t.name}</option>`).join("");
+ });
+ document.getElementById("leave-form").addEventListener("submit",async e=>{
+  e.preventDefault();const response=await fetch("/leave/applications",{method:"POST",body:new FormData(e.target)});
+  if(!response.ok){alert(await response.text());return;}bootstrap.Modal.getOrCreateInstance(document.getElementById("leave-modal")).hide();
+  location.reload();
+ });
+})();
+</script>

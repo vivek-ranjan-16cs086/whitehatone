@@ -41,6 +41,115 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
             .HasOne<Employee>().WithOne().HasForeignKey<EmployeeCompany>(r => r.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         model.Entity<FaceAudit>().ToTable("hr_face_audit");
         model.Entity<Office>().ToTable("hr_offices");
+        model.Entity<OrganizationCatalog>().ToTable("hr_organization_catalog");
+        model.Entity<WorkProject>().ToTable("hr_work_projects");
+        model.Entity<WorkProjectMember>().ToTable("hr_work_project_members");
+        model.Entity<WorkTaskCategory>().ToTable("hr_work_task_categories");
+        model.Entity<WorkTask>().ToTable("hr_work_tasks");
+        model.Entity<WorkTaskHistory>().ToTable("hr_work_task_history");
+        model.Entity<WorkTaskComment>().ToTable("hr_work_task_comments");
+        model.Entity<WorkTaskAttachment>().ToTable("hr_work_task_attachments");
+        model.Entity<WorkApproval>().ToTable("hr_work_approvals");
+        model.Entity<Candidate>().ToTable("hr_candidates");
+        model.Entity<RecruitmentOpening>().ToTable("hr_recruitment_openings");
+        model.Entity<CandidateApplication>().ToTable("hr_candidate_applications");
+        model.Entity<OnboardingChecklist>().ToTable("hr_onboarding_checklists");
+        model.Entity<HrRequest>().ToTable("hr_requests");
+        model.Entity<HrRequestComment>().ToTable("hr_request_comments");
+        model.Entity<SecurityAuditRecord>().ToTable("hr_security_audit");
+        model.Entity<NotificationItem>().ToTable("hr_notifications");
+        model.Entity<KraCategory>().ToTable("hr_kra_categories");
+        model.Entity<PerformanceKpi>().ToTable("hr_performance_kpis");
+        model.Entity<PerformanceAssignment>().ToTable("hr_performance_assignments");
+        model.Entity<PerformanceRecord>().ToTable("hr_performance_records");
+        model.Entity<PerformanceCycle>().ToTable("hr_performance_cycles");
+        model.Entity<PerformanceImprovementPlan>().ToTable("hr_performance_pips");
+        model.Entity<PerformanceAssignment>().Property(x => x.EffectiveFrom).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<PerformanceAssignment>().Property(x => x.EffectiveTo).HasConversion(
+            d => d.HasValue ? d.Value.ToDateTime(TimeOnly.MinValue) : (DateTime?)null,
+            d => d.HasValue ? DateOnly.FromDateTime(d.Value) : (DateOnly?)null);
+        model.Entity<PerformanceRecord>().Property(x => x.PeriodStart).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<PerformanceRecord>().Property(x => x.PeriodEnd).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<PerformanceCycle>().Property(x => x.StartDate).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<PerformanceCycle>().Property(x => x.EndDate).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<PerformanceImprovementPlan>().Property(x => x.StartDate).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<PerformanceImprovementPlan>().Property(x => x.EndDate).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<PayrollComponent>().ToTable("hr_payroll_components");
+        model.Entity<PayrollStructure>().ToTable("hr_payroll_structures");
+        model.Entity<PayrollStructureLine>().ToTable("hr_payroll_structure_lines");
+        model.Entity<EmployeeSalary>().ToTable("hr_employee_salaries");
+        model.Entity<PayrollPeriod>().ToTable("hr_payroll_periods");
+        model.Entity<PayrollRun>().ToTable("hr_payroll_runs");
+        model.Entity<PayrollRunLine>().ToTable("hr_payroll_run_lines");
+        model.Entity<PayrollAudit>().ToTable("hr_payroll_audit");
+        model.Entity<StatutoryRule>().ToTable("hr_statutory_rules");
+        model.Entity<EmployeeSalary>().Property(x => x.EffectiveFrom).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<EmployeeSalary>().Property(x => x.EffectiveTo).HasConversion(
+            d => d.HasValue ? d.Value.ToDateTime(TimeOnly.MinValue) : (DateTime?)null,
+            d => d.HasValue ? DateOnly.FromDateTime(d.Value) : (DateOnly?)null);
+        model.Entity<PayrollPeriod>().Property(x => x.StartDate).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<PayrollPeriod>().Property(x => x.EndDate).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<StatutoryRule>().Property(x => x.EffectiveFrom).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<StatutoryRule>().Property(x => x.EffectiveTo).HasConversion(
+            d => d.HasValue ? d.Value.ToDateTime(TimeOnly.MinValue) : (DateTime?)null,
+            d => d.HasValue ? DateOnly.FromDateTime(d.Value) : (DateOnly?)null);
+        model.Entity<LeaveType>().ToTable("hr_leave_types");
+        model.Entity<LeavePolicy>().ToTable("hr_leave_policies");
+        model.Entity<LeaveEntitlement>().ToTable("hr_leave_entitlements");
+        model.Entity<LeaveLedger>().ToTable("hr_leave_ledger");
+        model.Entity<LeaveApplication>().ToTable("hr_leave_applications");
+        model.Entity<LeaveApproval>().ToTable("hr_leave_approvals");
+        model.Entity<Holiday>().ToTable("hr_holidays");
+        model.Entity<LeaveLedger>().Property(x => x.EntryDate).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<LeaveApplication>().Property(x => x.StartDate).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<LeaveApplication>().Property(x => x.EndDate).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<LeaveApplication>().Property(x => x.SubmittedUtc).HasConversion(
+            t => t.UtcDateTime, t => new DateTimeOffset(t, TimeSpan.Zero));
+        model.Entity<LeavePolicy>().Property(x => x.EffectiveFrom).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<LeavePolicy>().Property(x => x.EffectiveTo).HasConversion(
+            d => d.HasValue ? d.Value.ToDateTime(TimeOnly.MinValue) : (DateTime?)null,
+            d => d.HasValue ? DateOnly.FromDateTime(d.Value) : (DateOnly?)null);
+        model.Entity<Holiday>().Property(x => x.HolidayDate).HasConversion(
+            d => d.ToDateTime(TimeOnly.MinValue), d => DateOnly.FromDateTime(d));
+        model.Entity<AttendanceCorrection>().ToTable("hr_attendance_corrections");
+        model.Entity<AttendanceRequest>().ToTable("hr_attendance_requests");
+        model.Entity<AttendanceStatus>().ToTable("hr_attendance_statuses");
+        model.Entity<AttendanceCorrection>()
+            .Property(x => x.OriginalAt).HasConversion(t => t.UtcDateTime, t => new DateTimeOffset(t, TimeSpan.Zero));
+        model.Entity<AttendanceCorrection>()
+            .Property(x => x.CorrectedAt).HasConversion(t => t.UtcDateTime, t => new DateTimeOffset(t, TimeSpan.Zero));
+        model.Entity<AttendanceCorrection>()
+            .Property(x => x.RequestedUtc).HasConversion(t => t.UtcDateTime, t => new DateTimeOffset(t, TimeSpan.Zero));
+        model.Entity<AttendanceCorrection>()
+            .Property(x => x.ApprovedUtc).HasConversion(t => t.HasValue ? t.Value.UtcDateTime : (DateTime?)null,
+                t => t.HasValue ? new DateTimeOffset(t.Value, TimeSpan.Zero) : (DateTimeOffset?)null);
+        model.Entity<AttendanceRequest>()
+            .Property(x => x.RequestDate).HasConversion(
+                d => d.ToDateTime(TimeOnly.MinValue),
+                d => DateOnly.FromDateTime(d));
+        model.Entity<AttendanceRequest>()
+            .Property(x => x.RequestedPunchAt).HasConversion(t => t.HasValue ? t.Value.UtcDateTime : (DateTime?)null,
+                t => t.HasValue ? new DateTimeOffset(t.Value, TimeSpan.Zero) : (DateTimeOffset?)null);
+        model.Entity<AttendanceRequest>()
+            .Property(x => x.SubmittedUtc).HasConversion(t => t.UtcDateTime, t => new DateTimeOffset(t, TimeSpan.Zero));
+        model.Entity<AttendanceRequest>()
+            .Property(x => x.ReviewedUtc).HasConversion(t => t.HasValue ? t.Value.UtcDateTime : (DateTime?)null,
+                t => t.HasValue ? new DateTimeOffset(t.Value, TimeSpan.Zero) : (DateTimeOffset?)null);
         model.Entity<Shift>().ToTable("hr_shifts").Property(s => s.Start)
             .HasConversion(value => value.ToTimeSpan(), value => TimeOnly.FromTimeSpan(value))
             .HasColumnType("time");
@@ -195,6 +304,7 @@ public static class WhitehatApi
         services.AddSingleton<PunchCaptureChallenge>();
         services.AddScoped<FaceRetryTracker>();
         services.AddScoped<Attendance>();
+        services.AddScoped<LeaveService>();
         services.AddDbContext<Accounts>(o => o.UseMySQL(connection));
         services.AddIdentityCore<IdentityUser>(o =>
         {

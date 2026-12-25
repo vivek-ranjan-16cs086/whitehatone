@@ -1,0 +1,87 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Whitehatone.Endpoints;
+
+namespace Whitehatone.Web.Controllers;
+
+[Authorize(AuthenticationSchemes = "Web", Roles = "SuperAdmin,HR")]
+[AutoValidateAntiforgeryToken]
+[Route("organization")]
+public sealed class OrganizationController(Accounts db, TimeProvider clock) : Controller
+{
+    private static readonly Dictionary<string, string> Modules = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["companies"] = "Companies",
+        ["branches"] = "Branches",
+        ["office-locations"] = "Office Locations",
+        ["departments"] = "Departments",
+        ["designations"] = "Designations",
+        ["teams"] = "Teams",
+        ["employment-types"] = "Employment Types",
+        ["employee-grades"] = "Employee Grades"
+    };
+
+    [HttpGet("{kind}")]
+    public IActionResult Index(string kind)
+    {
+        if (!Modules.TryGetValue(kind, out var title)) return NotFound();
+        ViewData["Title"] = title;
+        ViewBag.Kind = kind;
+        ViewBag.ModuleTitle = title;
+        return View();
+    }
+
+    [HttpGet("{kind}/data")]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> Data(string kind, int start = 0, int length = 25, string? search = null)
+    {
+        if (!Modules.ContainsKey(kind)) return NotFound();
+        var query = db.Set<OrganizationCatalog>().AsNoTracking().Where(x => x.Kind == kind);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(x => x.Name.Contains(term) || (x.Code != null && x.Code.Contains(term)));
+        }
+        var recordsTotal = await db.Set<OrganizationCatalog>().CountAsync(x => x.Kind == kind);
+        var recordsFiltered = await query.CountAsync();
+        var rows = await query.OrderBy(x => x.Name).Skip(start).Take(Math.Clamp(length, 1, 100))
+            .Select(x => new { x.Id, x.Name, x.Code, x.Description, x.Active }).ToArrayAsync();
+        return Json(new { recordsTotal, recordsFiltered, data = rows });
+    }
+
+    [HttpPost("{kind}")]
+    public async Task<IActionResult> Create(string kind, [FromForm] OrganizationCatalog input)
+    {
+        if (!Modules.ContainsKey(kind)) return NotFound();
+        input.Kind = kind;
+        input.Name = input.Name?.Trim() ?? "";
+        input.Code = string.IsNullOrWhiteSpace(input.Code) ? null : input.Code.Trim();
+        if (string.IsNullOrWhiteSpace(input.Name)) return BadRequest("Name is required.");
+        if (input.Code != null && await db.Set<OrganizationCatalog>().AnyAsync(x => x.Kind == kind && x.Code == input.Code))
+            return Conflict("Code already exists.");
+        if (await db.Set<OrganizationCatalog>().AnyAsync(x => x.Kind == kind && x.Name == input.Name))
+            return Conflict("Name already exists.");
+        var now = clock.GetUtcNow();
+        input.CreatedUtc = now;
+        input.UpdatedUtc = now;
+        db.Add(input);
+        await db.SaveChangesAsync();
+        return Ok(new { input.Id });
+    }
+
+    [HttpPost("{kind}/{id:int}")]
+    public async Task<IActionResult> Update(string kind, int id, [FromForm] OrganizationCatalog input)
+    {
+        if (!Modules.ContainsKey(kind)) return NotFound();
+        var item = await db.Set<OrganizationCatalog>().SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind);
+        if (item == null) return NotFound();
+        item.Name = input.Name?.Trim() ?? "";
+        item.Code = string.IsNullOrWhiteSpace(input.Code) ? null : input.Code.Trim();
+        item.Description = input.Description?.Trim();
+        item.Active = input.Active;
+        item.UpdatedUtc = clock.GetUtcNow();
+        await db.SaveChangesAsync();
+        return Ok(new { item.Id });
+    }
+}

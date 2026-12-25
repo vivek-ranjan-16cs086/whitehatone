@@ -6,6 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews().AddApplicationPart(typeof(EnrollmentCameraController).Assembly);
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<Whitehatone.Web.Models.ActivityHistory>();
+builder.Services.AddSignalR();
 builder.AddWhitehatApi();
 builder.Services.AddAuthentication().AddCookie("Web", options =>
 {
@@ -58,6 +59,7 @@ app.UseAuthorization();
 #endif
 
 app.MapStaticAssets();
+app.MapHub<Whitehatone.Web.Hubs.NotificationHub>("/hubs/notifications");
 app.MapGet("/health/face", (IServiceProvider services) =>
 {
     var verifier = services.GetService<IFaceVerifier>();
