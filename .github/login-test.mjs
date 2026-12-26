@@ -51,7 +51,7 @@ redirected(await request('/dashboard'), '/');
 redirected(await post('/login', csrf, {email, password}), '/attendance');
 redirected(await request('/'), '/attendance');
 redirected(await request('/dashboard'), '/attendance');
-redirected(await request('/dashboard/activity'), '/attendance');
+assert.equal((await request('/dashboard/activity')).status, 404);
 const attendance = await request('/attendance');
 const attendanceHtml = await attendance.clone().text();
 assert.ok(attendanceHtml.includes(email));
