@@ -1,6 +1,7 @@
 @{ Layout = "_Dashboard"; ViewData["Title"] = "Leave types"; }
+<partial name="_PageHeader" model='new PageHeader("Leave types", "Leave types", "/leave/types")' />
 <section class="hr admin-page">
- <div class="heading"><h1>Leave types</h1><a class="btn btn-primary" href="/leave/types/add">Add New</a></div>
+    <div class="module-toolbar" data-module-toolbar data-search="Search leave types..."><a class="btn btn-primary module-add" href="/leave/types/add">Add New</a></div>
  @Html.AntiForgeryToken()
  <div class="table-responsive"><table id="leave-type-grid" class="table table-striped"><thead><tr><th>Name</th><th>Code</th><th>Company</th><th>Paid</th><th>Status</th></tr></thead></table></div>
 </section>

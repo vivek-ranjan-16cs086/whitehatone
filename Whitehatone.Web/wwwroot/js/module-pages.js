@@ -10,19 +10,18 @@
         if(header.children.length===columns.length){const th=document.createElement("th");th.textContent="Actions";header.append(th);}
         columns.push({data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{
             if(canEdit(row))link(cell,"Edit",pageUrl+"/"+row.id+"/edit");
-            if(deleteModule && canDelete(row)) cell.append(ui.deleteButton({url:"/admin-records/"+deleteModule+"/"+row.id+"/delete",
-                name:row[columns[0].data],reload:()=>ui.reload(table)}));
-            if(actionModule) for(const operation of ["status","delete"]){
-                const label=operation==="delete"?"Delete":row.active?"Deactivate":"Activate";
-                const button=ui.button(label,operation==="delete"?"trash":"power",()=>ui.perform(button,async()=>{
-                    const body=new FormData();body.set("originalActive",row.active);
-                    await ui.request("/admin-records/"+actionModule+"/"+row.id+"/"+operation,{method:"POST",body});
+            if(deleteModule && canDelete(row)) cell.append(ui.deleteButton({url:"/admin-records/"+deleteModule+"/"+row.id+"/delete",reload:()=>ui.reload(table)}));
+            if(actionModule) {
+                const body=()=>{const data=new FormData();data.set("originalActive",row.active);return data;};
+                const label=row.active?"Deactivate":"Activate",base="/admin-records/"+actionModule+"/"+row.id;
+                const status=ui.button(label,"power",()=>ui.perform(status,async()=>{
+                    await ui.request(base+"/status",{method:"POST",body:body()});
                     await ui.reload(table);ui.toast("Changes saved.");
-                },{title:label+" "+(row[columns[0].data] || "record")+"?",message:operation==="delete"?"Delete this record? Records required by existing transactions cannot be deleted.":label+" this record?",label,danger:operation==="delete" || row.active}),operation==="delete");
-                cell.append(button);
+                },{title:label+"?",message:label+' "'+(row[columns[0].data] || "this record")+'"?',label:"Yes, "+label.toLowerCase()+" it!"}));
+                cell.append(status,ui.deleteButton({url:base+"/delete",reload:()=>ui.reload(table),body}));
             }
         }});
-        const table=ui.grid(tableId,url,columns,{pageLength:10,serverSide:tableId==="#organization-grid"});
+        const table=ui.grid(tableId,url,columns,{serverSide:tableId==="#organization-grid"});
         return table;
     }
     if(document.getElementById("organization-grid")) {
@@ -62,9 +61,9 @@
                 const button=ui.button("Cancel","close",()=>ui.perform(button,async()=>{
                     await ui.request("/leave/applications/"+row.id+"/cancel",{method:"POST"});
                     await ui.reload(table);ui.toast("Leave application cancelled.");
-                },{title:"Cancel leave application?",message:"The application will be marked as cancelled and kept in your leave history.",label:"Cancel application",danger:true}),true);
+                },{title:"Cancel leave application?",message:"The application will be marked as cancelled and kept in your leave history.",label:"Yes, cancel it!"}),true);
                 cell.append(button);
-            }}],{pageLength:10});
+            }}]);
     }
     if(document.getElementById("attendance-request-grid")) {
         const table=ui.grid("#attendance-request-grid","/attendance/admin/requests",[{data:"employeeName"},{data:"type"},{data:"requestDate"},{data:"reason"},{data:"status"},
@@ -76,12 +75,11 @@
                             const body=new FormData();body.set("decision",decision);
                             await ui.request("/attendance/admin/requests/"+row.id+"/decision",{method:"POST",body});
                             await ui.reload(table);ui.toast("Request "+decision.toLowerCase()+".");
-                        },{title:label+" attendance request?",message:"This decision will be recorded against the selected request.",label,danger:decision==="Rejected"}),decision==="Rejected");
+                        },{title:label+" attendance request?",message:"This decision will be recorded against the selected request.",label:"Yes, "+label.toLowerCase()+" it!"}),decision==="Rejected");
                         cell.append(button);
                     }
-                    cell.append(ui.deleteButton({url:"/admin-records/attendance-requests/"+row.id+"/delete",name:"attendance request",
-                        reload:()=>ui.reload(table),message:"The pending request from "+row.employeeName+" will be permanently deleted."}));
-                }}],{pageLength:10});
+                    cell.append(ui.deleteButton({url:"/admin-records/attendance-requests/"+row.id+"/delete",reload:()=>ui.reload(table)}));
+                }}]);
     }
     if(document.getElementById("work-table")) {
         const admin=document.getElementById("work-table").dataset.admin==="true";
@@ -90,9 +88,8 @@
             {data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{
                 if(!admin)return;
                 link(cell,"Edit","/work/"+row.id+"/edit");
-                if(row.status==="Pending")cell.append(ui.deleteButton({url:"/admin-records/tasks/"+row.id+"/delete",name:row.title,reload:()=>ui.reload(table),
-                    message:"Tasks with progress, comments, files, approvals or subtasks cannot be deleted. Task history is retained."}));
+                if(row.status==="Pending")cell.append(ui.deleteButton({url:"/admin-records/tasks/"+row.id+"/delete",reload:()=>ui.reload(table)}));
             }}
-        ],{pageLength:10});
+        ]);
     }
 })();

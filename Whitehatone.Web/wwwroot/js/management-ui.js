@@ -16,7 +16,7 @@
         Add:"plus",New:"plus",Assign:"team",Apply:"calendar",Submit:"check",Download:"download",CSV:"download",
         Excel:"download",Print:"print",Copy:"copy",Column:"columns",Import:"upload",Cancel:"close"};
     function decorate(root = document) {
-        root.querySelectorAll("main table td a, main table td button, main .tools button, main .heading :is(a,button), main [data-output], main #access-add").forEach(button => {
+        root.querySelectorAll("main table td a, main table td button, main .tools button, main .heading :is(a,button), main .module-add").forEach(button => {
             if (button.querySelector("svg") || button.matches(".btn-close")) return;
             const word = button.textContent.trim().replace(/^\+\s*/, "").split(/\s/)[0];
             if (!actionIcons[word]) return;
@@ -25,7 +25,8 @@
             }
             button.prepend(icon(actionIcons[word]));
             button.classList.add("ui-action");
-            if (["Remove","Delete","Archive","Reject","Deactivate"].includes(word)) button.classList.add("ui-action-danger");
+            if (word === "Delete") button.classList.add("ui-action-delete");
+            else if (["Remove","Archive","Reject","Deactivate"].includes(word)) button.classList.add("ui-action-danger");
         });
     }
     function button(label, name, callback, danger = false) {
@@ -51,7 +52,9 @@
         region.append(item);
         setTimeout(() => item.remove(), error ? 12000 : 6000);
     }
-    function confirm({title = "Save changes?", message = "The record will be updated with the values in this form.", label = "Save changes", danger = false} = {}) {
+    // The one confirmation used for every delete, whatever the module.
+    const removal = Object.freeze({title:"Remove?", message:"Are you sure to delete this item?", label:"Yes, delete it!"});
+    function confirm({title = "Save changes?", message = "The record will be updated with the values in this form.", label = "Save changes"} = {}) {
         return new Promise(resolve => {
             const previous = document.activeElement;
             const dialog = document.createElement("dialog");
@@ -59,19 +62,27 @@
             const heading = document.createElement("h2"), copy = document.createElement("p"), actions = document.createElement("div");
             heading.id = "confirmation-title";
             heading.textContent = title;
+            copy.id = "confirmation-message";
             copy.textContent = message;
             actions.className = "ui-confirm-actions";
             dialog.setAttribute("aria-labelledby", heading.id);
+            dialog.setAttribute("aria-describedby", copy.id);
             const finish = accepted => {dialog.close(); dialog.remove(); previous?.focus(); resolve(accepted);};
-            const cancel = button("Cancel", "close", () => finish(false));
-            const proceed = button(label, danger ? "warning" : "check", () => finish(true), danger);
-            proceed.classList.add("ui-confirm-primary");
-            actions.append(cancel, proceed);
-            dialog.append(icon(danger ? "warning" : "edit"), heading, copy, actions);
+            const choice = (text, className, accepted) => {
+                const element = document.createElement("button");
+                element.type = "button";
+                element.className = className;
+                element.textContent = text;
+                element.addEventListener("click", () => finish(accepted));
+                return element;
+            };
+            const proceed = choice(label, "ui-confirm-yes", true);
+            actions.append(proceed, choice("Cancel", "ui-confirm-no", false));
+            dialog.append(icon("question"), heading, copy, actions);
             dialog.addEventListener("cancel", event => {event.preventDefault(); finish(false);});
             document.body.append(dialog);
             dialog.showModal();
-            cancel.focus();
+            proceed.focus();
         });
     }
     async function request(url, options = {}) {
@@ -138,70 +149,116 @@
         return body;
     }
     // Shared list-row Delete: nothing is sent until the dialog is confirmed.
-    function deleteButton({url, name, reload, body = () => new FormData(), done = "Record deleted.",
-        message = "Records used by existing transactions or history cannot be deleted."}) {
+    function deleteButton({url, reload, body = () => new FormData(), done = "Record deleted."}) {
         const element = button("Delete", "trash", () => perform(element, async () => {
             await request(url, {method:"POST",body:body()});
             await reload();
             toast(done);
-        }, {title:"Delete " + (name || "this record") + "?",message,label:"Delete",danger:true}), true);
+        }, removal));
+        element.classList.add("ui-action-delete");
         return element;
     }
     async function reload(table) {
         await new Promise(resolve => table.ajax.reload(resolve, false));
         if (table.page.info().page >= table.page.info().pages && table.page.info().pages > 0) table.page("last").draw("page");
     }
-    function tableTools(table, loadRows) {
-        const toolbar=document.createElement("div");
-        toolbar.className="ui-table-tools";
-        const host=table.table().container();
-        const columns=table.settings()[0].aoColumns;
-        const exportColumns=()=>columns.map((column,index)=>({column,index}))
-            .filter(item=>typeof item.column.mData==="string" && table.column(item.index).visible());
-        async function values() {
-            const rows=loadRows?await loadRows():table.rows({search:"applied",order:"applied"}).data().toArray();
-            const selected=exportColumns();
-            return [selected.map(item=>table.column(item.index).header().textContent.trim()),
-                ...rows.map(row=>selected.map(item=>String(row[item.column.mData] ?? "").replace(/\s+/g," ")))];
+    // The one list toolbar: rows per page, Copy, Excel, PDF, Print, CSV, Column visibility, filters, search, Add New.
+    // The page supplies the filters and the Add New link inside [data-module-toolbar]; everything else is built here.
+    function toolbar(host, {rows, columns, toggle, onSize, onSearch, size = 10, exports = {}}) {
+        const title = document.querySelector("main h1")?.textContent.trim() || document.title;
+        const length = document.createElement("label"), select = document.createElement("select");
+        length.className = "module-length";
+        for (const count of [10,25,50,100]) select.add(new Option(count, count, false, count === size));
+        select.setAttribute("aria-label", "Rows per page");
+        select.onchange = () => onSize(Number(select.value));
+        length.append("Show", select, "entries");
+        const tools = document.createElement("div");
+        tools.className = "module-tools";
+        const actions = {
+            Copy:async () => { await HrExport.copy(await rows()); toast("Table copied."); },
+            Excel:async () => HrExport.excel(await rows()),
+            PDF:async () => HrExport.pdf(await rows(), title),
+            Print:async () => HrExport.print(await rows(), title),
+            CSV:async () => HrExport.csv(await rows())
+        };
+        const icons = {Copy:"copy",Excel:"download",PDF:"file",Print:"print",CSV:"download"};
+        for (const [name, standard] of Object.entries(actions)) {
+            if (exports[name] === false) continue;
+            const element = button(name, icons[name], () => perform(element, exports[name] || standard));
+            tools.append(element);
         }
-        let copy;
-        copy=button("Copy","copy",()=>perform(copy,async()=>{
-            const data=await values();await navigator.clipboard.writeText(data.map(row=>row.join("\t")).join("\n"));toast("Table copied.");
-        }));
-        let csv;
-        csv=button("CSV","download",()=>perform(csv,async()=>{
-            const data=await values();
-            const quote=value=>'"'+(/^[\s]*[=+@-]/.test(value)?"'":"")+value.replaceAll('"','""')+'"';
-            const url=URL.createObjectURL(new Blob(["\uFEFF"+data.map(row=>row.map(quote).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
-            const link=document.createElement("a");link.href=url;link.download=location.pathname.split("/").pop()+".csv";link.click();
-            setTimeout(()=>URL.revokeObjectURL(url),1000);
-        }));
-        let print;
-        print=button("Print","print",()=>perform(print,async()=>{
-            const data=await values(),frame=document.createElement("iframe");frame.hidden=true;document.body.append(frame);
-            const doc=frame.contentDocument;doc.title="Records";
-            const table=doc.createElement("table");table.style.cssText="border-collapse:collapse;font:12px Arial;width:100%";
-            data.forEach((values,index)=>{const row=table.insertRow();for(const value of values){const cell=doc.createElement(index?"td":"th");
-                cell.textContent=value;cell.style.cssText="border:1px solid #ccc;padding:7px;text-align:left";row.append(cell);}});
-            doc.body.append(table);frame.contentWindow.onafterprint=()=>frame.remove();frame.contentWindow.focus();frame.contentWindow.print();
-        }));
-        const choices=document.createElement("details"),summary=document.createElement("summary");
-        choices.className="ui-column-menu";summary.append(icon("columns"),document.createTextNode("Columns"));choices.append(summary);
-        columns.forEach((column,index)=>{
-            const label=document.createElement("label"),input=document.createElement("input");input.type="checkbox";input.checked=true;
-            input.onchange=()=>{
-                if(!input.checked && table.columns(":visible").count()===1){input.checked=true;return;}
-                table.column(index).visible(input.checked);
+        const menu = document.createElement("details"), summary = document.createElement("summary"), choices = document.createElement("div");
+        menu.className = "ui-column-menu";
+        summary.append(icon("columns"), "Column visibility");
+        columns.forEach((name, index) => {
+            const label = document.createElement("label"), box = document.createElement("input");
+            box.type = "checkbox"; box.checked = true;
+            box.onchange = () => {
+                if (!choices.querySelector("input:checked")) box.checked = true;
+                toggle(index, box.checked);
             };
-            label.append(input,document.createTextNode(table.column(index).header().textContent.trim()));choices.append(label);
+            label.append(box, name);
+            choices.append(label);
         });
-        toolbar.append(copy,print,csv,choices);host.prepend(toolbar);
+        menu.append(summary, choices);
+        tools.append(menu);
+        document.addEventListener("click", event => { if (!menu.contains(event.target)) menu.open = false; });
+        menu.addEventListener("keydown", event => { if (event.key === "Escape") { menu.open = false; summary.focus(); } });
+        const find = document.createElement("label"), search = document.createElement("input");
+        find.className = "module-search";
+        search.type = "search";
+        search.placeholder = host.dataset.search || "Search records...";
+        search.setAttribute("aria-label", search.placeholder.replace(/\.+$/, ""));
+        let timer;
+        search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => onSearch(search.value.trim()), 250); };
+        find.append(icon("search"), search);
+        const filters = host.querySelector(".module-filters");
+        host.prepend(length, tools);
+        if (filters) filters.after(find); else tools.after(find);
+        decorate();
     }
-    function grid(selector, url, columns, options = {}) {
+    // Rows for output: every matching record, not just the visible page, using the columns that are switched on.
+    async function tableRows(table, url, loadRows) {
+        const settings = table.settings()[0];
+        const selected = settings.aoColumns.map((column, index) => ({column, index}))
+            .filter(item => typeof item.column.mData === "string" && table.column(item.index).visible());
+        if (!selected.length) throw Error("Show at least one data column first.");
+        let records;
+        if (loadRows) records = await loadRows();
+        else if (settings.oFeatures.bServerSide) {
+            records = [];
+            for (let total = 1; records.length < total;) {
+                const page = await request(url({...table.ajax.params(), start:records.length, length:100}));
+                total = page.recordsFiltered;
+                if (!page.data.length) break;
+                records.push(...page.data);
+            }
+        } else records = table.rows({search:"applied",order:"applied"}).data().toArray();
+        const value = (record, column) => {
+            const raw = record[column.mData];
+            if (column.mData === "active") return raw ? "Active" : "Inactive";
+            return typeof raw === "boolean" ? raw ? "Yes" : "No" : String(raw ?? "").replace(/\s+/g, " ");
+        };
+        return [selected.map(item => table.column(item.index).header().textContent.trim()),
+            ...records.map(record => selected.map(item => value(record, item.column)))];
+    }
+    function moduleToolbar(table, url, {loadRows, exports} = {}) {
+        const host = document.querySelector("[data-module-toolbar]");
+        if (!host) return;
+        toolbar(host, {exports, size:table.page.len(),
+            rows:() => tableRows(table, url, loadRows),
+            columns:table.columns().header().toArray().map(header => header.textContent.trim()),
+            toggle:(index, visible) => table.column(index).visible(visible),
+            onSize:size => table.page.len(size).draw(),
+            onSearch:term => table.search(term).draw()});
+    }
+    function grid(selector, url, columns, {tools, ...options} = {}) {
         const node = typeof selector === "string" ? document.querySelector(selector) : selector;
         const table = new DataTable(node, {
-            processing:true, pageLength:25, order:[], autoWidth:false,
-            language:{emptyTable:"No records found.",search:"Search",lengthMenu:"Show _MENU_",processing:"Loading records…"},
+            processing:true, pageLength:10, order:[], autoWidth:false,
+            layout:{topStart:null,topEnd:null,bottomStart:"info",bottomEnd:{paging:{type:"simple_numbers"}}},
+            language:{emptyTable:"No records found.",zeroRecords:"No matching records.",loadingRecords:"Loading records…",processing:"Loading records…",
+                info:"Showing _START_ to _END_ of _TOTAL_ entries",infoEmpty:"Showing 0 to 0 of 0 entries",paginate:{previous:"Previous",next:"Next"}},
             // DataTables treats a returned value as an XHR and aborts it on reload, so do not return the promise.
             ajax:(params, done) => { (async () => {
                 try { const result = await request(typeof url==="function" ? url(params) : url); done(Array.isArray(result) ? {data:result} : result); }
@@ -211,6 +268,7 @@
             drawCallback:() => decorate(node),
             ...options
         });
+        moduleToolbar(table, url, tools);
         return table;
     }
     function init() {
@@ -224,6 +282,6 @@
         const main = document.querySelector("#overview > main");
         if (main) observer.observe(main,{childList:true,subtree:true});
     }
-    window.HrUI = {icon,button,decorate,toast,confirm,request,showError,perform,formData,deleteButton,grid,reload,tableTools};
+    window.HrUI = {icon,button,decorate,toast,confirm,request,showError,perform,formData,deleteButton,removal,toolbar,grid,reload};
     document.addEventListener("DOMContentLoaded",init);
 })();

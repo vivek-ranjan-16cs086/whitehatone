@@ -19,11 +19,8 @@
     string Hours(int minutes) => $"{minutes / 60}h {minutes % 60:D2}m";
     string RecordedHours(int minutes) => day.Punches.Length == 0 ? "—" : Hours(minutes);
 }
+<partial name="_PageHeader" model='new PageHeader("Employee timecard", "Employee calendar", $"/attendance/calendar?employeeId={Model.Employee.Id}&month={day.Day:yyyy-MM}", "Timecard")' />
 <div class="admin-timecard-wrap">
-    <div class="admin-timecard-top">
-        <a class="admin-timecard-back" asp-action="Calendar" asp-route-employeeId="@Model.Employee.Id" asp-route-month="@day.Day.ToString("yyyy-MM")" aria-label="Back to employee calendar" title="Back to employee calendar">‹</a>
-        <h1>Employee timecard</h1>
-    </div>
     <div class="admin-timecard-date">
         @if (day.Day > DateOnly.MinValue)
         {

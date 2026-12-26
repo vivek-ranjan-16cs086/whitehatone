@@ -1,6 +1,6 @@
 @model EditProfile
 @{ ViewData["Title"] = "Edit profile"; }
-<div class="hero"><h1>Edit profile</h1><a class="primary" href="/account/photo">Profile photo</a></div>
+<partial name="_PageHeader" model='new PageHeader("Edit profile", "My profile", "/account/profile", "Edit profile")' />
 <section class="hr">
     <div class="heading"><h2>Personal details</h2></div>
     <form method="post" asp-action="Profile" class="account-form">

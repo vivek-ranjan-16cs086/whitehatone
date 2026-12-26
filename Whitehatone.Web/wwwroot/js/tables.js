@@ -40,29 +40,23 @@ function tablePager(footer, go) {
     };
 }
 
-document.querySelectorAll("main .scroll table").forEach((table, index) => {
+document.querySelectorAll("main .scroll table").forEach(table => {
     if (table.closest("#activity") || table.dataset.managed) return;
     const wrap = table.closest(".scroll");
     const body = table.tBodies[0], rows = [...body.rows], headers = [...table.tHead.rows[0].cells];
     const bar = document.createElement("div"), footer = document.createElement("footer");
-    bar.className = "filters grid-tools";
-    bar.innerHTML = '<div class="limit">Show <select aria-label="Rows per page"><option>10</option><option>25</option><option>50</option><option>100</option></select> entries</div>' +
-        '<div class="tools"><button>Copy</button><button>Print</button><button>CSV</button><button>Column visibility ▾</button></div>' +
-        '<div class="choices" popover></div><input type="search" aria-label="Search records" placeholder="Search records…">';
+    bar.className = "module-toolbar";
     footer.innerHTML = '<span aria-live="polite"></span><button>Previous</button><button>Next</button>';
     wrap.before(bar);
     wrap.after(footer);
-    const choices = bar.querySelector(".choices"), search = bar.querySelector("input"), size = bar.querySelector("select");
-    const [copy, print, csv, columns] = bar.querySelectorAll("button");
-    choices.id = "choices-" + index;
-    columns.setAttribute("popovertarget", choices.id);
-    let page = 0, filtered = rows, sort = -1, direction = 1;
+    const titles = headers.map(th => th.textContent.trim());
+    let page = 0, size = 10, query = "", filtered = rows, sort = -1, direction = 1;
     const [prev, next] = footer.querySelectorAll("button");
     const pager = tablePager(footer, i => { page = i; render(); });
     function render() {
-        const start = page * size.value;
-        body.replaceChildren(...filtered.slice(start, start + Number(size.value)));
-        pager.show(start, Number(size.value), filtered.length);
+        const start = page * size;
+        body.replaceChildren(...filtered.slice(start, start + size));
+        pager.show(start, size, filtered.length);
     }
     if (table.closest(".attendance-punch-details")) {
         table.addEventListener("attendance:punch", ({detail}) => {
@@ -81,7 +75,6 @@ document.querySelectorAll("main .scroll table").forEach((table, index) => {
     next.onclick = () => { page++; render(); };
     const collator = new Intl.Collator(undefined, {numeric:true, sensitivity:"base"});
     function update() {
-        const query = search.value.trim().toLowerCase();
         filtered = rows.filter(row => row.textContent.toLowerCase().includes(query));
         const value = row => row.cells[sort].dataset.value ?? row.cells[sort].textContent.trim();
         if (sort >= 0) filtered.sort((a,b) => direction * (Number.isFinite(+value(a)) && Number.isFinite(+value(b))
@@ -89,7 +82,6 @@ document.querySelectorAll("main .scroll table").forEach((table, index) => {
         page = 0;
         render();
     }
-    size.onchange = search.oninput = update;
     headers.forEach((th, i) => {
         const title = th.textContent;
         if (title !== "Actions") {
@@ -104,37 +96,17 @@ document.querySelectorAll("main .scroll table").forEach((table, index) => {
                 update();
             };
         }
-        const label = document.createElement("label"), box = document.createElement("input");
-        box.type = "checkbox";
-        box.checked = true;
-        box.onchange = () => {
-            if (!box.checked && headers.filter(h => !h.hidden).length === 1) box.checked = true;
-            th.hidden = !box.checked;
-            rows.forEach(row => row.cells[i].hidden = th.hidden);
-        };
-        label.append(box, title);
-        choices.append(label);
     });
-    function data(delimiter) {
-        const indexes = headers.map((_, i) => i).filter(i => !headers[i].hidden && headers[i].textContent !== "Actions");
-        return [table.tHead.rows[0], ...filtered].map(row => indexes.map(i => {
-            const field = row.cells[i].textContent.trim().replace(/\s+/g, " ");
-            const safe = /^[=+@-]/.test(field) ? "'" + field : field;
-            return delimiter === "," ? '"' + safe.replaceAll('"', '""') + '"' : safe;
-        }).join(delimiter)).join("\r\n");
-    }
-    copy.onclick = async () => {
-        try { await navigator.clipboard.writeText(data("\t")); copy.textContent = "Copied"; }
-        catch { copy.textContent = "Copy failed"; }
-        setTimeout(() => copy.textContent = "Copy", 1500);
-    };
-    csv.onclick = () => {
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(new Blob([data(",")], {type:"text/csv;charset=utf-8"}));
-        link.download = location.pathname.split("/").pop() + ".csv";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    };
-    print.onclick = () => window.print();
+    HrUI.toolbar(bar, {
+        size, columns:titles,
+        rows:async () => {
+            const shown = titles.map((_, i) => i).filter(i => !headers[i].hidden && titles[i] !== "Actions");
+            if (!shown.length) throw Error("Show at least one data column first.");
+            return [shown.map(i => titles[i]), ...filtered.map(row => shown.map(i => row.cells[i].textContent.trim().replace(/\s+/g, " ")))];
+        },
+        toggle:(i, visible) => { headers[i].hidden = !visible; rows.forEach(row => row.cells[i].hidden = !visible); },
+        onSize:value => { size = value; page = 0; render(); },
+        onSearch:value => { query = value.toLowerCase(); update(); }
+    });
     render();
 });

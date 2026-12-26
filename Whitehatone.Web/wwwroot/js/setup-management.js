@@ -6,7 +6,7 @@
     if(!offices)columns[5].render=value=>value?"Multiple":"Single";
     columns.push({data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{
         const link=document.createElement("a");link.href="/attendance/"+kind+"/"+row.id+"/edit";link.className="ui-action";link.textContent="Edit";cell.append(link,
-            HrUI.deleteButton({url:"/admin-records/"+kind+"/"+row.id+"/delete",name:row.name,reload:()=>HrUI.reload(table)}));
+            HrUI.deleteButton({url:"/admin-records/"+kind+"/"+row.id+"/delete",reload:()=>HrUI.reload(table)}));
     }});
-    const table=HrUI.grid(node,"/attendance/setup-data/"+kind,columns,{pageLength:10});
+    const table=HrUI.grid(node,"/attendance/setup-data/"+kind,columns);
 })();

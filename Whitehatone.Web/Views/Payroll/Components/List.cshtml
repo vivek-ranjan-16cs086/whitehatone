@@ -1,6 +1,7 @@
 @{ Layout = "_Dashboard"; ViewData["Title"] = "Salary components"; }
+<partial name="_PageHeader" model='new PageHeader("Salary components", "Salary components", "/payroll")' />
 <section class="hr admin-page">
- <div class="heading"><h1>Salary components</h1><a class="btn btn-primary" href="/payroll/add">Add New</a></div>
+    <div class="module-toolbar" data-module-toolbar data-search="Search salary components..."><a class="btn btn-primary module-add" href="/payroll/add">Add New</a></div>
  @Html.AntiForgeryToken()
  <div class="table-responsive"><table id="payroll-components" class="table table-striped"><thead><tr><th>Name</th><th>Code</th><th>Kind</th><th>Calculation</th><th>Status</th></tr></thead></table></div>
 </section>

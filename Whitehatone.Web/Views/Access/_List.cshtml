@@ -3,29 +3,21 @@
 @model string
 @{
     var columns=AccessExport.GridColumns(Model);
-    var config = new { page = Model, columns, fields = AccessChanges.Fields[Model], modules = AccessCatalog.Pages, actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies };
+    var config = new { page = Model, columns, fields = AccessChanges.Fields[Model], modules = AccessCatalog.Pages, actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies, canExport = ViewBag.Export is true, canPrint = ViewBag.Print is true };
 }
+<partial name="_PageHeader" model='new PageHeader(AccessCatalog.Pages[Model], AccessCatalog.Pages[Model], "/access/" + Model)' />
 <section class="hr admin-page" id="access-manager" data-config="@JsonSerializer.Serialize(config)">
-    <div class="heading"><h1>@ViewData["Title"]</h1>@if (ViewBag.CanAdd) { <a href="/access/@Model/add" id="access-add" class="btn btn-primary">Add New</a> }</div>
     @Html.AntiForgeryToken()
-    <div class="admin-toolbar">
-        <label><input type="checkbox" id="access-archived"> Archived</label>
-        @if (ViewBag.Import) {
-            <label>Import employees <input id="staff-import" type="file" accept=".csv,text/csv"></label>
-        }
-        <details class="ui-column-menu"><summary>Columns</summary>
-            @foreach (var col in columns)
-            {
-                <label><input type="checkbox" checked data-column="@JsonNamingPolicy.CamelCase.ConvertName(col)"> @col</label>
-            }
-        </details>
-        @if (ViewBag.Export) { <button type="button" data-output="csv">CSV</button><button type="button" data-output="xlsx">Excel</button> }
-        @if (ViewBag.Print) { <button type="button" data-output="print">Print</button> }
+    <div class="module-toolbar" data-module-toolbar data-search="Search @(AccessCatalog.Pages[Model].ToLowerInvariant())...">
+        <div class="module-filters"><label><input type="checkbox" id="access-archived"> Archived</label></div>
+        @if (ViewBag.CanAdd) { <a href="/access/@Model/add" id="access-add" class="btn btn-primary module-add">Add New</a> }
     </div>
     <div class="table-responsive"><table id="access-grid" class="table table-striped"><thead><tr>@foreach(var column in columns){<th>@column</th>}<th>Actions</th></tr></thead></table></div>
     @if (ViewBag.Import) {
-        <details><summary>Employee CSV format</summary><code>Name,Email,Company,Department,Designation,OfficeId,ShiftId</code><p>Up to 500 employees per file. Valid rows are saved independently.</p></details>
-        <pre id="staff-import-result" role="status"></pre>
+        <details class="admin-secondary"><summary>Import employees from CSV</summary>
+        <label>CSV file <input id="staff-import" type="file" accept=".csv,text/csv"></label>
+        <p>Columns: <code>Name,Email,Company,Department,Designation,OfficeId,ShiftId</code></p><p>Up to 500 employees per file. Valid rows are saved independently.</p>
+        <pre id="staff-import-result" role="status"></pre></details>
     }
     @if (Model == "role-permissions")
     {

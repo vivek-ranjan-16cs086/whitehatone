@@ -19,6 +19,6 @@
         HrUI.perform(form,async()=>{
             await HrUI.request(form.dataset.saveUrl,{method:"POST",body:HrUI.formData(form)});
             location.assign(form.dataset.listUrl);
-        },changed?{title:label+" record?",message:"Save these changes and update the record's status?",label,danger:!active.checked}:null);
+        },changed?{title:label+" record?",message:"Save these changes and update the record's status?",label}:null);
     });
 })();

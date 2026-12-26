@@ -11,57 +11,58 @@
     let actions = {}, current = {}, busy = false;
     const toast = HrUI.toast, request = HrUI.request;
     const names = cfg.columns.map(key=>key[0].toLowerCase()+key.slice(1));
-    const grid = editingPage ? null : new DataTable("#access-grid",{
-        processing:true, serverSide:true, pageLength:10, autoWidth:false,
-        ajax:async (params,done) => {
-            const order = params.order[0];
-            const query = new URLSearchParams({draw:params.draw,start:params.start,length:params.length,
-                search:params.search.value,sort:names[order?.column] || "name",descending:order?.dir === "desc",archived:get("access-archived").checked});
-            try { const result = await request(base+"/list?"+query); actions = result.actions; done(result); }
-            catch(e) { toast(e.message); done({draw:params.draw,recordsTotal:0,recordsFiltered:0,data:[]}); }
-        },
-        columns:[...names.map(data=>({data,render:data==="active" ? value=>value?'<span class="ui-badge">Active</span>':'<span class="ui-badge ui-badge-pending">Inactive</span>' : text})),
-            {data:null,orderable:false,createdCell:(cell,_,row)=>{
+    const archived = () => get("access-archived").checked;
+    const output = format => base+"/output/"+format+"?"+new URLSearchParams({
+        columns:names.filter((_,index)=>grid.column(index).visible()).join(","),search:grid.search(),archived:archived()});
+    // Export and Print stay on the server, which checks the separate Export and Print permissions.
+    const exported = async() => HrExport.parseCsv(await request(output("csv")));
+    const download = format => async() => {const link=document.createElement("a");link.href=output(format);link.download="";link.click();};
+    const grid = editingPage ? null : HrUI.grid("#access-grid",null,
+        [...names.map(data=>data==="active" ? {data,render:value=>value?'<span class="ui-badge">Active</span>':'<span class="ui-badge ui-badge-pending">Inactive</span>'} : {data}),
+            {data:null,orderable:false,searchable:false,createdCell:(cell,_,row)=>{
                 cell.replaceChildren();
-                function button(label,fn) {
-                    const b=document.createElement("button"); b.className="btn btn-sm btn-outline-secondary me-1";
-                    b.textContent=label; b.onclick=()=>fn().catch(e=>toast(e.message)); cell.append(b);
-                }
+                const add=(label,icon,run)=>{
+                    const element=HrUI.button(label,icon,()=>run().catch(e=>toast(e.message,true)));
+                    if(label==="Delete")element.classList.add("ui-action-delete");
+                    cell.append(element);
+                };
                 function link(label, suffix) {
                     const a=document.createElement("a"); a.className="ui-action"; a.textContent=label;
                     a.href=base+"/"+row.id+suffix;cell.append(a);
                 }
                 if(!actions.Edit?.includes(row.id) || cfg.page==="workforce") link("View","/view");
-                if(cfg.page==="documents" && !row.archived)button("Download",async()=>{location.href=base+"/file/"+row.id;});
+                if(cfg.page==="documents" && !row.archived)add("Download","download",async()=>{location.href=base+"/file/"+row.id;});
                 if (row.archived) {
-                    if(actions.Restore?.includes(row.id)) button("Restore",()=>change(row,"restore"));
+                    if(actions.Restore?.includes(row.id)) add("Restore","restore",()=>change(row,"restore"));
                     return;
                 }
                 if(actions.Edit?.includes(row.id)) {
                     link("Edit","/edit");
-                    button(row.active?"Deactivate":"Activate",()=>change(row,"status"));
+                    add(row.active?"Deactivate":"Activate","power",()=>change(row,"status"));
                 }
-                if(actions.Delete?.includes(row.id)) button("Delete",()=>change(row,"archive"));
-            },defaultContent:"",render:()=>""}]
+                if(actions.Delete?.includes(row.id)) add("Delete","trash",()=>change(row,"archive"));
+            },defaultContent:"",render:()=>""}],{
+        serverSide:true,
+        ajax:async (params,done) => {
+            const order = params.order[0];
+            const query = new URLSearchParams({draw:params.draw,start:params.start,length:params.length,
+                search:params.search.value,sort:names[order?.column] || "name",descending:order?.dir === "desc",archived:archived()});
+            try { const result = await request(base+"/list?"+query); actions = result.actions; done(result); }
+            catch(e) { toast(e.message,true); done({draw:params.draw,recordsTotal:0,recordsFiltered:0,data:[]}); }
+        },
+        tools:{exports:{
+            Copy:cfg.canExport && (async()=>{await HrExport.copy(await exported());toast("Table copied.");}),
+            Excel:cfg.canExport && download("xlsx"),
+            PDF:cfg.canExport && (async()=>HrExport.pdf(await exported(),document.querySelector("main h1").textContent)),
+            Print:cfg.canPrint && (async()=>{
+                const frame=document.createElement("iframe");frame.hidden=true;
+                frame.onload=()=>{frame.contentWindow.onafterprint=()=>frame.remove();frame.contentWindow.print();};
+                frame.src=output("print");root.append(frame);
+            }),
+            CSV:cfg.canExport && download("csv")
+        }}
     });
     if(grid) get("access-archived").onchange=()=>grid.ajax.reload();
-    root.querySelectorAll("[data-column]").forEach(box=>{
-        box.onchange=()=>{
-            if(!root.querySelector("[data-column]:checked")) box.checked=true;
-            grid.column(names.indexOf(box.dataset.column)).visible(box.checked);
-        };
-    });
-    root.querySelectorAll("[data-output]").forEach(button=>{
-        button.onclick=()=>{
-            const columns=[...root.querySelectorAll("[data-column]:checked")].map(box=>box.dataset.column);
-            const url=base+"/output/"+button.dataset.output+"?"+new URLSearchParams({
-                columns:columns.join(","),search:grid.search(),archived:get("access-archived").checked});
-            if(button.dataset.output!=="print") { const link=document.createElement("a");link.href=url;link.download="";link.click();return; }
-            const frame=document.createElement("iframe");frame.hidden=true;
-            frame.onload=()=>{frame.contentWindow.onafterprint=()=>frame.remove();frame.contentWindow.print();};
-            frame.src=url;root.append(frame);
-        };
-    });
     const lower = key => key[0].toLowerCase()+key.slice(1);
     const labels = {RoleId:"Assigned role",EmployeeId:"Employee",PermissionId:"Permission",ResponsibilityId:"Responsibility",
         ManagerId:"Reporting manager",IsSystem:"Protected system role",Kpi:"KPI mapping",Outcome:"Expected outcome",EffectiveDate:"Effective date"};
@@ -147,7 +148,7 @@
         busy=true;
         try {
             const label=op==="status"?(row.active?"Deactivate":"Activate"):op==="archive"?"Delete":"Restore";
-            if(!await HrUI.confirm({title:label+" record?",message:label+' "'+row.name+'"?'+(op==="archive"?" The record will be archived and its history retained.":""),label,danger:op==="archive" || op==="status" && row.active})) return;
+            if(!await HrUI.confirm(op==="archive"?HrUI.removal:{title:label+"?",message:label+' "'+row.name+'"?',label:"Yes, "+label.toLowerCase()+" it!"})) return;
             await post(row,op,{active:!row.active});refreshed();
         } finally {busy=false;}
     }

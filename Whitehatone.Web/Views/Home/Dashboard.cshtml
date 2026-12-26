@@ -16,7 +16,7 @@
     }
     @if (activityOnly)
     {
-        <div class="hero activity-bar"><h1>Activity log</h1><a class="primary" href="/dashboard">Dashboard</a></div>
+        <partial name="_PageHeader" model='new PageHeader("Activity log", "Activity log", "/dashboard/activity", "List")' />
     }
     else
     {
@@ -32,20 +32,17 @@
     @if (activityOnly)
     {
     <section id="activity" data-user="@User.Identity?.Name">
-        <div class="heading"><h2>Recent Activities</h2></div>
-        <div class="filters">
-            <div class="limit">Show <select id="size" aria-label="Rows per page"><option value="5">5 rows</option><option selected value="10">10 rows</option>@foreach (var size in new[] { 25, 50, 100, 500, 1000, 1500 }) { <option value="@size">@size rows</option> }</select> entries</div>
-            <div class="tools">
-                <button id="copy">Copy</button>
-                <button id="print">Print</button>
-                <button id="export">CSV</button>
-                <button popovertarget="columns">Column visibility<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#down"/></svg></button>
+        <div class="module-toolbar">
+            <label class="module-length">Show <select id="size" aria-label="Rows per page"><option value="5">5</option><option selected value="10">10</option>@foreach (var size in new[] { 25, 50, 100, 500, 1000, 1500 }) { <option value="@size">@size</option> }</select> entries</label>
+            <div class="module-tools">
+                @foreach (var (id, label, icon) in new[] { ("copy", "Copy", "copy"), ("excel", "Excel", "download"), ("pdf", "PDF", "file"), ("print", "Print", "print"), ("export", "CSV", "download") })
+                {
+                    <button type="button" id="@id" class="ui-action"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#@icon"/></svg>@label</button>
+                }
+                <details class="ui-column-menu"><summary><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#columns"/></svg>Column visibility</summary><div id="columns"></div></details>
             </div>
-            <div id="columns" popover></div>
-            <div class="activity-search">
-                <input type="date" id="activity-date" aria-label="Activity date">
-                <input type="search" maxlength="150" placeholder="Search recent activities…" aria-label="Search recent activities">
-            </div>
+            <div class="module-filters"><input type="date" id="activity-date" aria-label="Activity date"></div>
+            <label class="module-search"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#search"/></svg><input type="search" maxlength="150" placeholder="Search activities..." aria-label="Search activities"></label>
         </div>
         <div class="scroll">
         <table><thead><tr>

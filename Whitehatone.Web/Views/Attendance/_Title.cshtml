@@ -1,2 +1,2 @@
-<div class="hero"><h1>@ViewData["Title"]</h1><time>India Standard Time</time></div>
+<partial name="_PageHeader" model='new PageHeader($"{ViewData["Title"]}", "Attendance", User.IsInRole("SuperAdmin") || User.IsInRole("HR") ? "/attendance/reports" : "/attendance/history", $"{ViewData["Title"]}")' />
 <partial name="~/Views/Attendance/_Notices.cshtml" />

@@ -48,13 +48,57 @@ Important configuration includes `Face__Enabled`, `Face__Provider`, `Face__Liven
 
 - List modules only in the sidebar, grouped and limited to the signed-in user’s permissions. Do not repeat them as tiles or shortcuts on the dashboard.
 - Keep modules compact and focused. Each CRUD module has separate `Add.cshtml`, `Edit.cshtml`, and `List.cshtml` views and separate routes/actions.
-- `List` is the main page: title, compact toolbar, Add New link, readable table, search, and pagination where useful.
+- `List` is the main page: title/breadcrumb, compact toolbar, Add New link, readable responsive table, search, pagination, and compact export/column controls only where useful. Follow the provided Laravel module pattern: shared admin layout, page title, module stylesheet, breadcrumb, content card, and table/list content.
+- For server-side tables, use an AJAX endpoint, processing state, pagination, sortable columns, and clear empty/loading states. Keep action columns non-sortable.
 - `Add` and `Edit` contain only the focused form plus Save and Cancel/Back to List actions.
 - Put Edit and Delete actions on list rows. Show active/inactive status clearly and provide concise status actions where supported.
 - All delete and active/inactive mutations require the shared `HrUI.confirm` dialog in `Whitehatone.Web/wwwroot/js/management-ui.js`. Do not use native `confirm()` or a separate delete page.
 - Preserve server authorization, antiforgery protection, validation, and record/history safeguards. A cancelled confirmation must not mutate data.
 - Do not underline links, including hover and focus states. Keep visible keyboard focus outlines.
+- Use a 5px border radius for all cards, tables, buttons, inputs, dropdowns, badges, modals, and other rounded UI elements. Keep the radius consistent across the module.
 - WhitehatRealty screenshots are workflow/simplicity references only; retain WhitehatOne branding.
+
+### Shared module visual standard
+
+Use the provided WhitehatRealty list screenshot as the layout reference for every module. All modules must use the same shared spacing, sizing, controls, and interaction pattern; only the module title, fields, columns, and icons may change.
+
+- Use the shared admin shell: sidebar, top bar, page background, content width, and header spacing.
+- Use one consistent page header with the module title on the left and Dashboard → Module → List breadcrumb buttons on the right.
+- Use one consistent content card below the header with the same padding and vertical spacing.
+- Use the same compact toolbar order: rows-per-page selector, Copy, Excel, PDF, Print, CSV, Column visibility, optional date/filter controls, search, then Add New aligned to the right.
+- Use the same search control dimensions, icon treatment, placeholder style, and spacing. The placeholder should identify the current module, for example `Search videos...`.
+- Use the same Add New button style, icon, height, padding, color, and position in every List page.
+- Use the same table style: responsive bordered table, consistent header height, cell padding, column alignment, sort indicators, row height, and action-column width.
+- Use consistent row actions: compact Edit button and red Delete button. Status and secondary labels use the same compact button/badge sizing throughout the application.
+- Use the same hover, focus, disabled, loading, empty, pagination, and confirmation behavior in every module.
+- Keep all cards, controls, table elements, buttons, inputs, dropdowns, badges, and modals at exactly `5px` border radius.
+- Do not create module-specific spacing, button variants, search styles, radius values, or table layouts unless an accessibility or data-format requirement makes it necessary.
+
+### Shared delete confirmation popup
+
+Every Delete action must open the same shared confirmation popup shown in the provided reference. Do not submit or delete anything before confirmation.
+
+- Dim the complete page behind the modal with a consistent overlay.
+- Center a white confirmation modal with the shared width, padding, spacing, shadow, and 5px border radius.
+- Show the question-mark icon, the title `Remove?`, and the message `Are you sure to delete this item?`.
+- Use the same two buttons in the same order: blue `Yes, delete it!` followed by red `Cancel`.
+- Keep visible keyboard focus on the confirmation action and support Escape/clicking Cancel to close without changing data.
+- Only `Yes, delete it!` may submit the authorized, antiforgery-protected delete request.
+- Reuse the shared `HrUI.confirm` implementation and its styling in `Whitehatone.Web/wwwroot/js/management-ui.js`; do not use native browser `confirm()` or create module-specific confirmation dialogs.
+
+### Standard module structure
+
+For each new or substantially changed CRUD module, use:
+
+```text
+Views/Module/List.cshtml
+Views/Module/Add.cshtml
+Views/Module/Edit.cshtml
+wwwroot/css/module.css       # module-specific styles only
+wwwroot/js/module.js         # module-specific behavior only
+```
+
+The List view is the module entry point and contains the title/breadcrumb, compact Add New action, and list table. Add and Edit are separate focused pages, never modal or side-panel editors. Use separate List, Add, Edit, save, update, delete, and status-change actions/routes as appropriate. Adapt the Laravel example’s workflow and compactness to ASP.NET MVC/Razor conventions and the shared project layout.
 
 ## API essentials
 

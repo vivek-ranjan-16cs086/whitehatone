@@ -6,14 +6,12 @@
     var shifts = Model.Shifts.ToDictionary(s => s.Id, s => s.Name);
 }
 <partial name="~/Views/Attendance/_Notices.cshtml" />
+<partial name="_PageHeader" model='new PageHeader("Employees", "Employees", "/attendance/employees")' />
 <section class="hr admin-page">
-    <div class="heading">
-        <h1>Employees</h1>
-        @if (roles != null)
-        {
-            <a class="btn btn-primary" asp-action="AddEmployee">Add New</a>
-        }
-    </div>
+    @if (roles != null)
+    {
+        <div class="module-toolbar" data-module-toolbar data-search="Search employees..."><a class="btn btn-primary module-add" asp-action="AddEmployee">Add New</a></div>
+    }
     @Html.AntiForgeryToken()
         <div class="@(roles != null ? "table-responsive" : "scroll")"><table id="staff-grid" class="table table-striped" data-managed="@(roles != null ? "employees" : null)">
             <thead><tr><th>Employee</th><th>Job role</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th><th>Face enrollment</th><th>Actions</th></tr></thead>

@@ -8,7 +8,7 @@
     var cards = ViewBag.ReportCards == true;
     string PunchTime(Punch? punch) => punch?.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("hh:mm tt") ?? "—";
 }
-<div class="admin-reports-title"><h1>Attendance reports</h1><span>India Standard Time</span></div>
+<partial name="_PageHeader" model='new PageHeader("Attendance reports", "Attendance", "/attendance/reports", "Daily reports")' />
 @if (ViewBag.Error is string error) { <p class="notice error" role="alert">@error</p> }
 <nav class="admin-attendance-tabs" aria-label="Attendance administration">
     <a asp-action="Reports" aria-current="page">Daily reports</a>

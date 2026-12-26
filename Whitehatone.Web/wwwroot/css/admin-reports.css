@@ -1,6 +1,3 @@
-.admin-reports-title { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; }
-.admin-reports-title h1 { font-size:21px; font-weight:700; }
-.admin-reports-title > span { color:var(--muted); font-size:12px; }
 .admin-report-section { border:0; background:transparent; overflow:visible; box-shadow:none; }
 .admin-report-filter { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.4fr) auto; gap:12px; align-items:end; padding:16px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); }
 .admin-report-filter label { display:grid; gap:5px; color:var(--muted); font-size:12px; }
@@ -28,9 +25,6 @@
 .admin-report-card-footer > a { color:var(--blue); font-weight:700; gap:6px; }
 .admin-report-section > .scroll { background:#fff; border:1px solid var(--line); border-radius:var(--radius); margin:0!important; }
 @media(max-width:650px) {
-    .admin-reports-title { padding:8px 0; }
-    .admin-reports-title h1 { font-size:18px; }
-    .admin-reports-title > span { font-size:10px; }
     .admin-report-filter { grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px; gap:9px; }
     .admin-report-filter label:nth-child(3),.admin-report-filter button { grid-column:1/-1; }
     .admin-report-toolbar { margin:12px 0 10px; }

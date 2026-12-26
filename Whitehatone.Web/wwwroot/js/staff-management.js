@@ -18,7 +18,7 @@
                     else location.assign(destination.includes("/roles/") ? "/attendance/roles" : "/attendance/employees");
                 },updating?{title:reset?"Reset face enrollment?":"Update this record?",message:reset?
                     "The employee will need to enroll their face again. The reset reason will be recorded.":"Review the changes before saving this record.",
-                    label:reset?"Approve reset":"Save changes",danger:reset}:null);
+                    label:reset?"Approve reset":"Save changes"}:null);
             });
         });
     }
@@ -33,29 +33,27 @@
         columns.push({data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{
             const edit=document.createElement("a"); edit.href="/attendance/"+kind+"/"+row.id+"/edit";edit.className="ui-action";edit.textContent="Edit";cell.append(edit);
             if(kind!=="employees") {
-                cell.append(ui.deleteButton({url:"/admin-records/job-roles/"+row.id+"/delete",name:row.name,reload:()=>ui.reload(table),
-                    message:"Job roles assigned to active or archived employees cannot be deleted."}));
+                cell.append(ui.deleteButton({url:"/admin-records/job-roles/"+row.id+"/delete",reload:()=>ui.reload(table)}));
                 return;
             }
             const manual=document.createElement("a");manual.href="/attendance/manual?employeeId="+row.id;
             manual.className="ui-action";manual.append(ui.icon("clock"),document.createTextNode("Attendance"));cell.append(manual);
             if(canRemove) {
-                cell.append(ui.deleteButton({url:"/attendance/employees/"+row.id+"/remove",name:row.name,reload:()=>ui.reload(table),
+                cell.append(ui.deleteButton({url:"/attendance/employees/"+row.id+"/remove",reload:()=>ui.reload(table),
                     body:()=>{const body=new FormData();body.set("revision",row.revision);return body;},
-                    done:"Employee removed. Attendance history is retained.",
-                    message:"The employee will leave the active directory and future attendance will stop. Past attendance records are retained."}));
+                    done:"Employee removed. Attendance history is retained."}));
             }
         }});
         table=ui.grid("#staff-grid",kind!=="employees"?"/attendance/roles/data":params=>"/attendance/"+kind+"/data?"+new URLSearchParams({draw:params.draw,start:params.start,length:params.length,
-            search:params.search.value,sort:fields[params.order[0]?.column] || "name",descending:params.order[0]?.dir==="desc"}),columns,{serverSide:kind==="employees",pageLength:10});
+            search:params.search.value,sort:fields[params.order[0]?.column] || "name",descending:params.order[0]?.dir==="desc"}),columns,{serverSide:kind==="employees",
+            tools:kind!=="employees"?{}:{loadRows:async()=>{
+                const order=table.order()[0];
+                const result=await ui.request("/attendance/employees/data?"+new URLSearchParams({export:true,search:table.search(),
+                    sort:fields[order?.[0]] || "name",descending:order?.[1]==="desc"}));
+                return result.data;
+            }}});
         table.on("xhr",(_,settings,result)=>{
             canRemove=result.canRemove===true;
-        });
-        if(kind==="employees") ui.tableTools(table,async()=>{
-            const order=table.order()[0];
-            const result=await ui.request("/attendance/employees/data?"+new URLSearchParams({export:true,search:table.search(),
-                sort:fields[order?.[0]] || "name",descending:order?.[1]==="desc"}));
-            return result.data;
         });
     } else if(!node)wireForms(document.querySelector("main"),location.pathname);
 })();

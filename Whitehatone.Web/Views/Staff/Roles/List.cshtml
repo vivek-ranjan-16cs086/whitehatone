@@ -4,8 +4,9 @@
     Dictionary<int,int> counts = ViewBag.Counts;
 }
 <partial name="~/Views/Attendance/_Notices.cshtml" />
+<partial name="_PageHeader" model='new PageHeader("Job roles", "Job roles", "/attendance/roles")' />
 <section class="hr admin-page">
-    <div class="heading"><h1>Job roles</h1><a class="btn btn-primary" asp-action="AddRole">Add New</a></div>
+    <div class="module-toolbar" data-module-toolbar data-search="Search job roles..."><a class="btn btn-primary module-add" asp-action="AddRole">Add New</a></div>
     @Html.AntiForgeryToken()
     <div class="table-responsive"><table id="staff-grid" data-managed="roles" class="table table-striped">
         <thead><tr><th>Role</th><th>Employees</th><th>Actions</th></tr></thead>

@@ -4,20 +4,7 @@
     max-width:650px;
     margin:0 auto;
 }
-.admin-timecard-top {
-    display:grid;
-    grid-template-columns:38px minmax(0,1fr) 38px;
-    align-items:center;
-    min-height:44px;
-    gap:10px;
-}
-.admin-timecard-top h1 {
-    font-size:21px;
-    line-height:1.25;
-    text-align:center;
-    font-weight:700;
-}
-.admin-timecard-back,.admin-timecard-date :is(a,span) {
+.admin-timecard-date :is(a,span) {
     display:grid;
     place-items:center;
     width:36px;
@@ -198,8 +185,6 @@
 .admin-timecard-manual-link:hover { background:#f5f8fc; }
 @media(max-width:650px) {
     .admin-timecard-wrap { width:100%; }
-    .admin-timecard-top { grid-template-columns:34px minmax(0,1fr) 34px; gap:7px; }
-    .admin-timecard-top h1 { font-size:18px; }
     .admin-timecard-back,.admin-timecard-date :is(a,span) { width:34px; height:34px; }
     .admin-timecard-date { margin-bottom:14px; }
     .admin-timecard-date time { font-size:14px; }

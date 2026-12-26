@@ -1,0 +1,12 @@
+@model PageHeader
+@{ var managesDashboard = User.IsInRole("SuperAdmin") || User.IsInRole("HR"); }
+<div class="page-header">
+    <h1>@Model.Title</h1>
+    <nav class="page-breadcrumb" aria-label="Breadcrumb">
+        <ol>
+            <li><a href="@(managesDashboard ? "/dashboard" : "/attendance/punch")">@(managesDashboard ? "Dashboard" : "Home")</a></li>
+            <li><a href="@Model.Url">@Model.Module</a></li>
+            <li><span aria-current="page">@Model.Current</span></li>
+        </ol>
+    </nav>
+</div>

@@ -2,8 +2,8 @@
 @{
     var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 }
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "KPIs", "/performance")' />
 <section class="hr admin-page">
- <div class="heading"><h1>@ViewData["Title"]</h1><a href="/performance">Back to List</a></div>
  <form id="kpi-form" class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/performance">
  @Html.AntiForgeryToken()
  <input type="hidden" name="Id" value="0">
@@ -17,7 +17,7 @@
   <div class="mb-3"><label class="form-label">Measurement</label><select class="form-select" name="MeasurementType"><option>Quantitative</option><option>Qualitative</option></select></div>
   <div class="mb-3"><label class="form-label">Department</label><input class="form-control" name="Department"></div>
  </div>
- <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a href="/performance" class="btn btn-secondary">Cancel</a></div>
+ <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a href="/performance" class="btn btn-secondary">Back to List</a></div>
  </form>
 </section>
 <script src="~/js/admin-form.js" asp-append-version="true"></script>

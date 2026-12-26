@@ -177,37 +177,14 @@ header details[open] summary{background:var(--blue-hover)}
 #activity th[aria-sort=descending] button::after{content:"↓";color:var(--blue)}
 #activity th[aria-sort=ascending] button::after{content:"↑";color:var(--blue)}
 #activity td,#activity th{line-height:1.25;padding:10px}
-.activity-bar{min-height:56px;padding:11px 18px;margin-bottom:14px}
-.activity-bar h1{font-size:17px}
-.activity-bar .primary{font-size:12px;padding:7px 12px}
-#activity, #activity :is(input,select,footer){font-size:11.5px}
+#activity, #activity footer{font-size:11.5px}
 #activity .heading{padding:9px 15px}
 #activity h2{font-size:14px}
-#activity .filters{padding:14px 15px 8px;gap:8px}
-#activity .limit{gap:6px}
-#activity .filters :is(input,select){height:26px;padding-inline:6px}
 #activity .scroll{margin-inline:15px}
-#activity .activity-search{display:flex;gap:7px;align-items:center;margin-left:auto;max-width:100%}
-#activity .activity-search input[type=date]{width:120px;flex:none}
-#activity .activity-search input[type=search]{width:160px}
-#activity .tools svg{width:9px;height:9px;fill:currentColor;stroke:none}
 #activity footer{padding:12px 15px}
-@media(max-width:900px){
-    #activity .activity-search{width:100%}
-    #activity .activity-search input[type=search]{flex:1}
-}
 @media(max-width:660px){
-    #activity .filters :is(input,select){height:34px}
-    #activity .activity-search{flex-wrap:wrap}
-    #activity .activity-search input[type=search]{min-width:min(130px,100%)}
     #activity .scroll{margin:0}
 }
-#activity .tools{background:var(--blue);border-radius:var(--radius);gap:0;overflow:hidden;flex-wrap:wrap}
-#activity .tools button{color:white;padding:5px 9px;font-size:11.5px;font-weight:400;gap:5px}
-#activity .tools button:last-child{font-weight:700}
-#activity .tools button:hover{background:var(--blue-hover)}
-#columns{border:1px solid var(--line);border-radius:var(--radius);color:inherit;padding:14px;box-shadow:0 6px 24px #18223233}
-#columns label{display:flex;align-items:center;gap:10px}
 @media(min-width:901px){
     .expanded aside :is(a,button){min-height:36px}
     .identity{min-height:58px;padding:10px 14px;gap:9px;font-size:12px}
@@ -217,7 +194,7 @@ header details[open] summary{background:var(--blue-hover)}
     .hero .primary{padding:7px 12px}
 }
 @media print{
-    aside,header,.hero,.stats,.notice,#activity .filters,footer{display:none}
+    aside,header,.hero,.stats,.notice,.module-toolbar,.page-breadcrumb,footer{display:none}
     .page{margin:0}
     main{padding:0}
     .scroll,section{overflow:visible}
@@ -226,10 +203,6 @@ header details[open] summary{background:var(--blue-hover)}
     #activity th{height:48px;vertical-align:bottom}
     #activity td{vertical-align:top}
     #size{min-width:82px}
-}
-@media(max-width:660px){
-    #activity .tools button{padding-inline:7px;font-size:12px}
-    #activity .tools{max-width:100%}
 }
 .avatar img{width:100%;height:100%;object-fit:cover}
 .identity>div,summary span:nth-child(2){min-width:0;overflow-wrap:anywhere}

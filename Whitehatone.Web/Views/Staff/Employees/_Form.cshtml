@@ -10,8 +10,8 @@
     JobRole[] roles = ViewBag.JobRoles;
 }
 <partial name="~/Views/Attendance/_Notices.cshtml" />
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Employees", "/attendance/employees")' />
 <section class="hr admin-page">
-    <div class="heading"><h1>@ViewData["Title"]</h1><a asp-action="Employees">Back to List</a></div>
     @if (offices.Length == 0 || shifts.Length == 0)
     {
         <p class="admin-summary">Before adding employees, set up <a href="/attendance/manage">Offices</a> and <a href="/attendance/shifts">Shifts</a>.</p>
@@ -58,7 +58,7 @@
             </div>
             <div class="admin-form-actions">
                 <button class="btn btn-primary" type="submit">Save</button>
-                <a class="btn btn-secondary" asp-action="Employees">Cancel</a>
+                <a class="btn btn-secondary" asp-action="Employees">Back to List</a>
             </div>
         </form>
         @if (editing && details.ProtectedFace != null)

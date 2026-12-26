@@ -1,8 +1,8 @@
 @using System.Text.Json
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Shifts", "/attendance/shifts")' />
 <section class="hr admin-page">
- <div class="heading"><h1>@ViewData["Title"]</h1><a href="/attendance/shifts">Back to List</a></div>
  <form  class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/attendance/shifts">
  @Html.AntiForgeryToken()
  <div class="admin-fields">
@@ -14,7 +14,7 @@
         <label>Multiple sessions<select name="MultiplePunches"><option value="true">Allowed</option><option value="false">Single session</option></select></label>
         
     </div>
- <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="/attendance/shifts">Cancel</a></div>
+ <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="/attendance/shifts">Back to List</a></div>
  </form>
 </section>
 <script src="~/js/admin-form.js" asp-append-version="true"></script>

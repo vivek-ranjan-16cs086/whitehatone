@@ -1,5 +1,5 @@
 :root {
-    --radius: 0px;
+    --radius: 5px;
     --card-radius: var(--radius);
     --action-radius: var(--radius);
     --ink: #20212b;

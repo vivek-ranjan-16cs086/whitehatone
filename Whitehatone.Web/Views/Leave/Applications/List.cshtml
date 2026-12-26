@@ -1,6 +1,7 @@
 @{ Layout = "_Dashboard"; ViewData["Title"] = "My leave"; }
+<partial name="_PageHeader" model='new PageHeader("My leave", "My leave", "/leave")' />
 <section class="hr admin-page">
- <div class="heading"><h1>My leave</h1><a class="btn btn-primary" href="/leave/add">Add New</a></div>
+    <div class="module-toolbar" data-module-toolbar data-search="Search leave..."><a class="btn btn-primary module-add" href="/leave/add">Add New</a></div>
  @Html.AntiForgeryToken()
  <p id="leave-balances" class="admin-summary" role="status"></p>
  <div class="table-responsive"><table id="leave-grid" class="table table-striped"><thead><tr><th>Leave type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead></table></div>

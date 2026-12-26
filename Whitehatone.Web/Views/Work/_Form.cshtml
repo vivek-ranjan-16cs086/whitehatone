@@ -1,6 +1,6 @@
 @model Whitehatone.Endpoints.WorkTask
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Tasks", "/work")' />
 <section class="hr admin-page">
-    <div class="heading"><h1>@ViewData["Title"]</h1><a href="/work">Back to List</a></div>
     <form class="admin-form" data-admin-form data-save-url="/work/save/@Model.Id" data-list-url="/work">
         @Html.AntiForgeryToken()
         <input type="hidden" asp-for="RevisionToken">
@@ -16,7 +16,7 @@
             <label>Estimated hours<input class="form-control" asp-for="EstimatedHours" type="number" min="0" step="0.25"></label>
             <label>Description<textarea class="form-control" asp-for="Description" maxlength="4000"></textarea></label>
         </div>
-        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a href="/work" class="btn btn-secondary">Cancel</a></div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a href="/work" class="btn btn-secondary">Back to List</a></div>
     </form>
 </section>
 <script src="~/js/admin-form.js" asp-append-version="true"></script>

@@ -1,8 +1,8 @@
 @model AdminAttendanceCalendar
 @{ ViewData["Title"] = "Employee attendance calendar"; }
-<section class="admin-attendance-panel admin-calendar-panel" aria-labelledby="admin-calendar-title">
+<partial name="_PageHeader" model='new PageHeader("Employee calendar", "Attendance", "/attendance/reports", "Employee calendar")' />
+<section class="admin-attendance-panel admin-calendar-panel" aria-label="Employee calendar">
     <div class="admin-calendar-header">
-        <h1 id="admin-calendar-title">Employee calendar</h1>
         <nav class="admin-calendar-links" aria-label="Attendance administration">
             <a asp-action="Reports">Daily reports</a>
             <a asp-action="ManualAttendance" asp-route-employeeId="@Model.Selected?.Id">Manual attendance</a>

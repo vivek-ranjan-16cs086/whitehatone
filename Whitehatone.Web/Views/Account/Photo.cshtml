@@ -1,5 +1,5 @@
 @{ ViewData["Title"] = "Profile photo"; }
-<div class="hero"><h1>Profile photo</h1><a href="/account/profile" class="primary">Edit profile</a></div>
+<partial name="_PageHeader" model='new PageHeader("Profile photo", "My profile", "/account/profile", "Profile photo")' />
 <section class="hr">
     <div class="heading"><h2>Update your photo</h2></div>
     <form method="post" enctype="multipart/form-data" asp-action="Photo" class="account-form" id="photo-form">

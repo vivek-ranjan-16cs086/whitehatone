@@ -39,6 +39,7 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         if (!Modules.TryGetValue(kind, out var title)) return NotFound();
         ViewData["Title"] = "Add · " + title;
         ViewBag.Kind = kind;
+        ViewBag.ModuleTitle = title;
         ViewBag.SaveUrl = "/organization/" + kind;
         return View($"~/Views/Organization/{kind}/Add.cshtml");
     }
@@ -51,6 +52,7 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         if (item == null) return NotFound();
         ViewData["Title"] = "Edit · " + title;
         ViewBag.Kind = kind;
+        ViewBag.ModuleTitle = title;
         ViewBag.Record = item;
         ViewBag.SaveUrl = $"/organization/{kind}/{id}";
         return View($"~/Views/Organization/{kind}/Edit.cshtml");

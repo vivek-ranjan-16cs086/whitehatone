@@ -7,7 +7,7 @@
     const date = find("#activity-date");
     const search = find("input[type=search]"), size = find("#size");
     const prev = find("#prev"), next = find("#next"), retry = find("#retry");
-    const copy = find("#copy"), csv = find("#export"), print = find("#print");
+    const copy = find("#copy"), csv = find("#export"), print = find("#print"), excel = find("#excel"), pdf = find("#pdf");
     const status = find("#empty"), count = find("#count");
     const pager = tablePager(find("footer"), page => { start = page * Number(size.value); reload(false); });
     let start = 0, sort = "time", direction = "desc", draw = 0, controller, timer;
@@ -53,7 +53,7 @@
         clearTimeout(timer);
         controller?.abort();
         const current = ++draw;
-        prev.disabled = next.disabled = copy.disabled = print.disabled = csv.disabled = true;
+        prev.disabled = next.disabled = copy.disabled = excel.disabled = pdf.disabled = print.disabled = csv.disabled = true;
         retry.hidden = true;
         count.textContent = "";
         pager.clear();
@@ -90,7 +90,7 @@
             pager.show(start, Number(size.value), total);
             prev.disabled = start === 0;
             next.disabled = end >= total;
-            copy.disabled = print.disabled = csv.disabled = !total;
+            copy.disabled = excel.disabled = pdf.disabled = print.disabled = csv.disabled = !total;
         } catch {
             if (current !== draw) return;
             status.textContent = "Could not load activity. Retry or sign in again.";
@@ -129,18 +129,12 @@
         query.set("columns", headers.map((th, i) => th.hidden ? "" : i).join(""));
         return "/dashboard/activity/export?" + query;
     }
-    print.onclick = () => window.print();
+    const rows = async () => HrExport.parseCsv(await HrUI.request(exportUrl()));
+    const output = (button, run) => { button.onclick = () => HrUI.perform(button, run); };
+    output(copy, async () => { await HrExport.copy(await rows()); HrUI.toast("Table copied."); });
+    output(excel, async () => HrExport.excel(await rows()));
+    output(pdf, async () => HrExport.pdf(await rows(), "Activity log"));
+    output(print, async () => HrExport.print(await rows(), "Activity log"));
     csv.onclick = () => { window.location.href = exportUrl(); };
-    copy.onclick = async () => {
-        try {
-            const response = await fetch(exportUrl() + "&copy=true");
-            if (!response.ok || response.redirected) throw new Error();
-            await navigator.clipboard.writeText(await response.text());
-            copy.textContent = "Copied";
-        } catch {
-            copy.textContent = "Copy failed";
-        }
-        setTimeout(() => { copy.textContent = "Copy"; }, 1500);
-    };
     reload();
 })();
