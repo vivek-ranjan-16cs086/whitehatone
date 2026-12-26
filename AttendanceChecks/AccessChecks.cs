@@ -18,6 +18,70 @@ internal static class AccessChecks
         finally { if(port != null) await db.Database.EnsureDeletedAsync(); }
     }
 
+    // The tick screen: one role, one save, no side effects on what was not changed.
+    private static async Task RoleScreen(Accounts db, AccessPolicy policy, AccessChanges changes)
+    {
+        static void Require(bool valid,string message) { if(!valid) throw new Exception("Role screen: "+message); }
+        async Task Reject<T>(Func<Task> change) where T:Exception
+        {
+            try { await change(); }
+            catch(T) { db.ChangeTracker.Clear(); return; }
+            throw new Exception("Role screen: expected "+typeof(T).Name);
+        }
+        db.ChangeTracker.Clear();
+        var role=await changes.Apply("root","roles","save",0,new AccessRecord{Name="Clerk",Code="CLERK"});
+        async Task<RoleAccess> Load() => await changes.RoleAccess("root",role.Id) ?? throw new Exception("Missing role.");
+        async Task<RoleAccess> Save(params string[] cells) => await changes.SaveRoleAccess("root",role.Id,new((await Load()).Version,cells));
+        var empty=await Load();
+        Require(empty.Cells.Length==0 && !empty.Locked,"a new role starts without ticks");
+        var saved=await Save("payroll/Edit","documents/Delete","documents/View");
+        Require(saved.Cells.Order().SequenceEqual(new[]{"documents/Delete","documents/View","payroll/Edit","payroll/View"}),"Edit brings View");
+        await Reject<AccessConflict>(()=>changes.SaveRoleAccess("root",role.Id,new(empty.Version,[])));
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Save("roles/Edit"));
+        await Reject<AccessDenied>(()=>changes.SaveRoleAccess("u3",role.Id,new(saved.Version,["payroll/View"])));
+        await Reject<AccessDenied>(()=>changes.RoleAccess("u3",role.Id));
+        var system=await db.Set<AccessRecord>().SingleAsync(r=>r.Page=="roles" && r.Code=="SUPERADMIN");
+        var locked=await changes.RoleAccess("root",system.Id);
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.SaveRoleAccess("root",system.Id,new(locked!.Version,[])));
+        Require(locked!.Locked,"the system role is locked");
+
+        await changes.SaveEmployeeRole("root",3,new(role.Id,[]));
+        Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View","payroll/Edit"]) && await policy.HasGrant("u3","documents","Restore"),"ticks reach the employee");
+        await Reject<AccessConflict>(()=>changes.SaveEmployeeRole("root",3,new(null,[])));
+        await Reject<AccessDenied>(()=>changes.SaveEmployeeRole("u3",3,new(null,[role.Id])));
+
+        // A narrower scope set in the individual editor survives an unrelated save and is used for new ticks of that module.
+        foreach(var row in await db.Set<AccessRecord>().Where(r=>r.Page=="role-permissions" && r.RoleId==role.Id && r.Name.Contains("documents")).ToListAsync()) row.Scope="Department";
+        await db.SaveChangesAsync();
+        await Save("documents/View","documents/Delete","documents/Edit");
+        db.ChangeTracker.Clear();
+        var scopes=await policy.Live.Where(r=>r.Page=="role-permissions" && r.RoleId==role.Id).Select(r=>r.Scope).Distinct().ToArrayAsync();
+        Require(scopes.SequenceEqual(new[]{"Department"}),"scope kept");
+        Require((await policy.ModuleGrants("u3")).Count==0,"unticking revokes");
+        // Ticking again reuses the archived records instead of colliding with them.
+        await Save("payroll/View");
+        Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View"]) && !await policy.HasGrant("u3","documents","View"),"re-tick");
+
+        // A narrower grant on a module that shows every company's records must not open it.
+        foreach(var row in await policy.Live.Where(r=>r.Page=="role-permissions" && r.RoleId==role.Id).ToListAsync()) row.Scope="Own Records";
+        await db.SaveChangesAsync();
+        Require((await policy.ModuleGrants("u3")).Count==0 && (await Load()).Cells.Length==0,"narrow scope on a standalone module");
+
+        // Removing one tick from "Manage" leaves the others as individual permissions.
+        var manage=await changes.Apply("root","permissions","save",0,new AccessRecord{Module="contacts",Action="Manage"});
+        await changes.Apply("root","role-permissions","save",0,new AccessRecord{RoleId=role.Id,PermissionId=manage.Id,Scope="Company"});
+        Require((await Load()).Cells.Length==5,"Manage shows as fully ticked");
+        await Save("contacts/View","contacts/Export");
+        Require(await policy.HasGrant("u3","contacts","Print") && !await policy.HasGrant("u3","contacts","Delete"),"Manage split");
+
+        // A permission that was deliberately deactivated is not switched back on for everyone.
+        var contacts=await db.Set<AccessRecord>().SingleAsync(r=>r.Page=="permissions" && r.Module=="contacts" && r.Action=="View");
+        await changes.Apply("root","permissions","status",contacts.Id,new AccessRecord{Revision=contacts.Revision,Active=false});
+        await Reject<AccessConflict>(()=>Save("contacts/View"));
+        await changes.SaveEmployeeRole("root",3,new(null,[role.Id]));
+        Require(!await policy.HasGrant("u3","contacts","Export"),"removing the role revokes access");
+    }
+
     private static async Task Verify(Accounts db)
     {
         db.AddRange(new Office("Branch A",0,0,100){Id=1},new Office("Branch B",0,0,100){Id=2},
@@ -96,6 +160,7 @@ internal static class AccessChecks
         var teamIds=await (await policy.Allowed("u2","workforce","View")).Select(e=>e.Id).ToArrayAsync();
         if(!teamIds.SequenceEqual(new[]{3}) || await policy.HasGrant("u2","salary-records","View"))
             throw new Exception("Team directory or payroll isolation failed.");
+        await RoleScreen(db,policy,changes);
         Console.WriteLine("Permission scopes, revocation, Manage and live administrator membership passed.");
     }
 }

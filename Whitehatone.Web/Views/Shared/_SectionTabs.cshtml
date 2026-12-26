@@ -1,0 +1,19 @@
+@* Related pages of the current sidebar entry, plus the actions this user may perform on the module. *@
+@using Whitehatone.Endpoints
+@{
+    var groups = await DashboardNavigation.For(Context);
+    var selected = DashboardNavigation.Selected(groups, Context.Request.Path);
+    var group = groups.FirstOrDefault(g => g.Tabs && g.Links.Contains(selected));
+}
+@if (selected?.Module is { } module)
+{
+    var allowed = new List<string>();
+    foreach (var action in PermissionCatalog.Columns) { if (await Context.Can(module, action)) { allowed.Add(action); } }
+    <div hidden data-module-can="@string.Join(" ", allowed)"></div>
+}
+@if (group?.Links.Length > 1)
+{
+    <nav class="section-tabs" aria-label="@group.Title">
+        @foreach (var link in group.Links) { <a href="@link.Url" aria-current="@(link == selected ? "page" : null)">@link.Title</a> }
+    </nav>
+}

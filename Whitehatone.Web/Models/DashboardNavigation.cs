@@ -3,86 +3,98 @@ using Whitehatone.Endpoints;
 
 namespace Whitehatone.Web.Models;
 
-public sealed record NavigationLink(string Title, string Url, string Icon);
-public sealed record NavigationGroup(string Title, string Icon, NavigationLink[] Links);
+/// <summary>Module is set when the page's buttons depend on the ticks of a <see cref="PermissionCatalog"/> module.</summary>
+public sealed record NavigationLink(string Title, string Url, string Icon, string? Module = null);
+
+/// <summary>A sidebar entry. One link, or a tabbed section, is a direct link; only the rest open as a list.</summary>
+public sealed record NavigationGroup(string Title, string Icon, NavigationLink[] Links, bool Tabs = true)
+{
+    public bool Direct => Tabs || Links.Length == 1;
+}
 
 public static class DashboardNavigation
 {
-    private static readonly string[] GroupOrder =
-    [
-        "General", "People", "Organisation", "Attendance", "Leave", "Payroll", "Performance",
-        "Work", "Recruitment", "Requests", "Access", "My workspace", "Account"
-    ];
+    private static readonly object Key = new();
 
-    public static string Group(string page) => page switch
+    public static async Task<NavigationGroup[]> For(HttpContext context)
     {
-        "salary-records" => "Payroll", "leave-records" => "Leave",
-        "performance-records" => "Performance", "asset-records" or "employee-devices" => "People",
-        _ => Workforce.NavigationGroup(page)
-    };
+        if (context.Items[Key] is NavigationGroup[] known) return known;
+        string[] visible = [];
+        if (context.User.FindFirstValue(ClaimTypes.NameIdentifier) is { } actor)
+            try { visible = await context.RequestServices.GetRequiredService<AccessPolicy>().VisiblePages(actor); }
+            catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { }
+        var groups = await Build(context, visible.ToHashSet(StringComparer.Ordinal));
+        context.Items[Key] = groups;
+        return groups;
+    }
 
-    public static string Icon(string page) => page switch
+    /// <summary>The most specific match, so /dashboard/activity does not also select /dashboard.</summary>
+    public static NavigationLink? Selected(NavigationGroup[] groups, PathString path)
     {
-        "companies" or "branches" or "Organisation" => "building",
-        "locations" => "location",
-        "workforce" or "employee-roles" or "teams" or "departments" or "People" => "team",
-        "hierarchy" => "hierarchy",
-        "documents" or "responsibilities" or "role-responsibilities" or "employee-responsibilities" => "file",
-        "salary-records" or "Payroll" => "wallet",
-        "leave-records" or "Leave management" or "My workspace" => "calendar",
-        "performance-records" or "Performance" or "grades" => "chart",
-        "transfers" or "promotions" => "arrow",
-        "contacts" or "Account" => "person",
-        "employee-devices" or "Requests" => "settings",
-        "designations" or "employment-types" or "Recruitment" or "Work" or "asset-records" => "briefcase",
-        "General" => "dashboard", "Attendance" => "clock",
-        _ => "shield"
-    };
+        var current = path.Value?.TrimEnd('/') ?? "";
+        if (current.Equals("/attendance", StringComparison.OrdinalIgnoreCase)) current = "/attendance/punch";
+        bool Under(string root) => current.Equals(root, StringComparison.OrdinalIgnoreCase) ||
+            current.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase);
+        return groups.SelectMany(group => group.Links).Where(link => Under(link.Url) ||
+            link.Url == "/attendance/manage" && Under("/attendance/offices") ||
+            link.Url == "/attendance/calendar" && Under("/attendance/timecard") ||
+            link.Url == "/organization/companies" && Under("/organization")).MaxBy(link => link.Url.Length);
+    }
 
-    private static readonly string[] PageOrder =
-    [
-        "workforce","hierarchy","contacts","documents","transfers","promotions","employee-devices","asset-records",
-        "companies","branches","locations","departments","designations","teams","employment-types","grades",
-        "leave-records","salary-records","performance-records",
-        // Keep authorization simple in navigation. The underlying catalog remains
-        // available for existing links, while everyday administrators see only
-        // the role list, permission assignment, and employee role assignment.
-        "roles","role-permissions","employee-roles"
-    ];
-
-    public static NavigationGroup[] Build(ClaimsPrincipal user, IEnumerable<string> visible)
+    private static async Task<NavigationGroup[]> Build(HttpContext context, HashSet<string> visible)
     {
-        var links = GroupOrder.ToDictionary(name => name, _ => new List<NavigationLink>());
-        void Add(string group, string title, string url, string icon) =>
-            links[group].Add(new(title,url,icon));
-        if(user.IsInRole("SuperAdmin") || user.IsInRole("HR")) Add("General","Dashboard","/dashboard","dashboard");
-        if(user.IsInRole("SuperAdmin")) Add("General","Activity log","/dashboard/activity","history");
-        if(user.IsInRole("SuperAdmin") || user.IsInRole("HR"))
+        var user = context.User;
+        var manager = user.IsInRole("SuperAdmin") || user.IsInRole("HR");
+        var groups = new List<NavigationGroup>();
+        async Task<NavigationLink[]> Module(string module, string action, params (string Title, string Url)[] pages) =>
+            await context.Can(module, action) ? pages.Select(p => new NavigationLink(p.Title, p.Url, "", module)).ToArray() : [];
+        NavigationLink[] Records(params (string Page, string Title)[] pages) =>
+            pages.Where(p => visible.Contains(p.Page)).Select(p => new NavigationLink(p.Title, "/access/" + p.Page, "")).ToArray();
+        void Add(string title, string icon, params NavigationLink[] links)
         {
-            Add("People","Employee directory","/attendance/employees","team");
-            Add("Organisation","Organisation catalog","/organization/companies","building");
-            Add("Attendance","Attendance center","/attendance/reports","chart");
-            Add("Leave","Leave management","/leave","calendar");
-            Add("Payroll","Payroll management","/payroll","wallet");
-            Add("Performance","Performance management","/performance","chart");
-            Add("Work","Tasks & projects","/work","briefcase");
-            Add("Recruitment","Recruitment pipeline","/enterprise/recruitment","team");
-            Add("Requests","HR service requests","/enterprise/hr","file");
+            if (links.Length > 0) groups.Add(new(title, icon, links));
         }
-        var permitted = visible.ToHashSet(StringComparer.Ordinal);
-        foreach(var page in PageOrder.Where(permitted.Contains))
-        {
-            var title = page == "workforce" ? "Employee profiles" : AccessCatalog.Pages[page];
-            Add("Access",title,"/access/"+page,Icon(page));
-        }
-        Add("My workspace","Record attendance","/attendance/punch","camera");
-        Add("My workspace","Attendance history","/attendance/history","history");
-        Add("My workspace","My leave","/leave","calendar");
-        Add("My workspace","My shift","/attendance/my-shift","clock");
-        Add("Account","My profile","/account/profile","person");
-        Add("Account","Profile photo","/account/photo","camera");
-        Add("Account","Change password","/account/password","shield");
-        return GroupOrder.Where(group=>links[group].Count>0)
-            .Select(group=>new NavigationGroup(group,Icon(group),links[group].ToArray())).ToArray();
+
+        if (manager) Add("Dashboard", "dashboard", new NavigationLink("Dashboard", "/dashboard", ""));
+        Add("Employees", "team",
+        [
+            ..await Module("employees", "View", ("Employees", "/attendance/employees"), ("Job roles", "/attendance/roles")),
+            ..Records(("workforce", "Profiles"), ("hierarchy", "Hierarchy"), ("documents", "Documents"), ("contacts", "Contacts"),
+                ("transfers", "Transfers"), ("promotions", "Promotions"), ("employee-devices", "Devices"), ("asset-records", "Assets"))
+        ]);
+        Add("Attendance", "clock",
+        [
+            ..await Module("attendance", "View", ("Daily reports", "/attendance/reports"), ("Calendar", "/attendance/calendar"),
+                ("Requests", "/attendance/admin/management")),
+            ..await Module("attendance", "Create", ("Manual entry", "/attendance/manual")),
+            ..await Module("attendance-setup", "View", ("Shifts", "/attendance/shifts"), ("Offices", "/attendance/manage"))
+        ]);
+        Add("Leave", "calendar",
+            [..await Module("leave", "View", ("Leave types", "/leave/types")), ..Records(("leave-records", "Leave records"))]);
+        Add("Payroll", "wallet",
+            [..await Module("payroll", "View", ("Salary components", "/payroll")), ..Records(("salary-records", "Salary records"))]);
+        Add("Performance", "chart",
+            [..await Module("performance", "View", ("KPIs", "/performance")), ..Records(("performance-records", "Performance records"))]);
+        Add("Tasks", "briefcase", await Module("tasks", "View", ("Tasks", "/work")));
+        Add("Recruitment", "person", await Module("recruitment", "View", ("Recruitment", "/enterprise/recruitment")));
+        Add("HR requests", "file", await Module("hr-requests", "View", ("HR requests", "/enterprise/hr")));
+        Add("Organisation lists", "building", await Module("organisation", "View", ("Organisation lists", "/organization/companies")));
+        Add("Company setup", "location", Records(("companies", "Companies"), ("branches", "Branches"), ("locations", "Locations"),
+            ("departments", "Departments"), ("designations", "Designations"), ("teams", "Teams"),
+            ("employment-types", "Employment types"), ("grades", "Grades")));
+        Add("Roles & permissions", "shield",
+            Records(("role-permissions", "Permissions"), ("roles", "Roles"), ("employee-roles", "Employee roles")));
+        if (user.IsInRole("SuperAdmin")) Add("Activity log", "history", new NavigationLink("Activity log", "/dashboard/activity", ""));
+
+        NavigationLink[] own =
+        [
+            new("Record attendance", "/attendance/punch", "camera"), new("Attendance history", "/attendance/history", "history"),
+            new("My leave", "/leave", "calendar"), new("My shift", "/attendance/my-shift", "clock")
+        ];
+        if (manager) groups.Add(new("My workspace", "person", own, Tabs: false));
+        else foreach (var link in own) Add(link.Title, link.Icon, link);
+        Add("My account", "settings", new NavigationLink("Profile", "/account/profile", ""),
+            new NavigationLink("Photo", "/account/photo", ""), new NavigationLink("Password", "/account/password", ""));
+        return [..groups];
     }
 }

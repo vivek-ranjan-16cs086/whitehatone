@@ -2,10 +2,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
+using Whitehatone.Web.Models;
 
 namespace Whitehatone.Web.Controllers;
 
-[Authorize(AuthenticationSchemes = "Web", Roles = "SuperAdmin,HR")]
+[Authorize(AuthenticationSchemes = "Web")]
 [AutoValidateAntiforgeryToken]
 [Route("organization")]
 public sealed class OrganizationController(Accounts db, TimeProvider clock) : Controller
@@ -22,7 +23,7 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         ["employee-grades"] = "Employee Grades"
     };
 
-    [HttpGet("{kind}")]
+    [HttpGet("{kind}"), Permit("organisation", "View")]
     public IActionResult Index(string kind)
     {
         if (!Modules.TryGetValue(kind, out var title)) return NotFound();
@@ -33,7 +34,7 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         return View($"~/Views/Organization/{kind}/List.cshtml");
     }
 
-    [HttpGet("{kind}/add")]
+    [HttpGet("{kind}/add"), Permit("organisation", "Create")]
     public IActionResult Add(string kind)
     {
         if (!Modules.TryGetValue(kind, out var title)) return NotFound();
@@ -44,7 +45,7 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         return View($"~/Views/Organization/{kind}/Add.cshtml");
     }
 
-    [HttpGet("{kind}/{id:int}/edit")]
+    [HttpGet("{kind}/{id:int}/edit"), Permit("organisation", "Edit")]
     public async Task<IActionResult> Edit(string kind, int id)
     {
         if (!Modules.TryGetValue(kind, out var title)) return NotFound();
@@ -58,7 +59,7 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         return View($"~/Views/Organization/{kind}/Edit.cshtml");
     }
 
-    [HttpGet("{kind}/data")]
+    [HttpGet("{kind}/data"), Permit("organisation", "View")]
     [IgnoreAntiforgeryToken]
     public async Task<IActionResult> Data(string kind, int draw=0, int start = 0, int length = 25, string? search = null,
         string? sort=null, bool descending=false)
@@ -83,7 +84,7 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         return Json(new { draw, recordsTotal, recordsFiltered, data = rows });
     }
 
-    [HttpPost("{kind}")]
+    [HttpPost("{kind}"), Permit("organisation", "Create")]
     public async Task<IActionResult> Create(string kind, [FromForm] OrganizationCatalog input)
     {
         if (!Modules.ContainsKey(kind)) return NotFound();
@@ -103,7 +104,7 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         return Ok(new { input.Id });
     }
 
-    [HttpPost("{kind}/{id:int}")]
+    [HttpPost("{kind}/{id:int}"), Permit("organisation", "Edit")]
     public async Task<IActionResult> Update(string kind, int id, [FromForm] OrganizationCatalog input)
     {
         if (!Modules.ContainsKey(kind)) return NotFound();

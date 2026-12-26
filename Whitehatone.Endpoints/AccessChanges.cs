@@ -8,7 +8,7 @@ namespace Whitehatone.Endpoints;
 public sealed class AccessDenied : Exception;
 public sealed class AccessConflict(string message) : Exception(message);
 
-public sealed class AccessChanges(Accounts db, AccessPolicy policy, Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser>? users=null)
+public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser>? users=null)
 {
     public static readonly Dictionary<string,string[]> Fields = new()
     {
@@ -146,7 +146,7 @@ public sealed class AccessChanges(Accounts db, AccessPolicy policy, Microsoft.As
         if (fields.Contains("Company")) companies.Add(r.Company);
         Require(companies.Count > 0 && companies.All(c => !string.IsNullOrWhiteSpace(c) && c == companies[0]),"All selections must belong to one company.");
         r.Company = companies[0];
-        if (fields.Contains("Module")) Require(r.Module != null && AccessCatalog.Pages.ContainsKey(r.Module),"Choose a module.");
+        if (fields.Contains("Module")) Require(r.Module != null && PermissionCatalog.Titles.ContainsKey(r.Module),"Choose a module.");
         if (fields.Contains("Action")) Require(AccessCatalog.Actions.Contains(r.Action),"Choose an action.");
         if (fields.Contains("Scope")) Require(AccessCatalog.Scopes.Contains(r.Scope),"Choose a scope.");
         if (r.Page == "responsibilities") Require(AccessCatalog.Frequencies.Contains(r.Frequency),"Choose a frequency.");

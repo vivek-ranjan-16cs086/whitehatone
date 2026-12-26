@@ -164,7 +164,13 @@
     }
     // The one list toolbar: rows per page, Copy, Excel, PDF, Print, CSV, Column visibility, filters, search, Add New.
     // The page supplies the filters and the Add New link inside [data-module-toolbar]; everything else is built here.
+    // Pages without a marker decide per record, so nothing is hidden there.
+    function can(action) {
+        const marker = document.querySelector("[data-module-can]");
+        return !marker || marker.dataset.moduleCan.split(" ").includes(action);
+    }
     function toolbar(host, {rows, columns, toggle, onSize, onSearch, size = 10, exports = {}}) {
+        if (!can("Create")) host.querySelector(".module-add")?.remove();
         const title = document.querySelector("main h1")?.textContent.trim() || document.title;
         const length = document.createElement("label"), select = document.createElement("select");
         length.className = "module-length";
@@ -282,6 +288,6 @@
         const main = document.querySelector("#overview > main");
         if (main) observer.observe(main,{childList:true,subtree:true});
     }
-    window.HrUI = {icon,button,decorate,toast,confirm,request,showError,perform,formData,deleteButton,removal,toolbar,grid,reload};
+    window.HrUI = {can,icon,button,decorate,toast,confirm,request,showError,perform,formData,deleteButton,removal,toolbar,grid,reload};
     document.addEventListener("DOMContentLoaded",init);
 })();

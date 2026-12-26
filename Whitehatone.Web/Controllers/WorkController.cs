@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
+using Whitehatone.Web.Models;
 
 namespace Whitehatone.Web.Controllers;
 
@@ -17,7 +18,7 @@ public sealed class WorkController(Accounts db, TimeProvider clock) : Controller
     [HttpGet]
     public IActionResult Index() => View("List");
 
-    [HttpGet("add"), Authorize(Roles = "SuperAdmin,HR")]
+    [HttpGet("add"), Permit("tasks", "Create")]
     public async Task<IActionResult> Add()
     {
         ViewData["Title"] = "Add task";
@@ -25,7 +26,7 @@ public sealed class WorkController(Accounts db, TimeProvider clock) : Controller
         return View(new WorkTask());
     }
 
-    [HttpGet("{id:long}/edit"), Authorize(Roles = "SuperAdmin,HR")]
+    [HttpGet("{id:long}/edit"), Permit("tasks", "Edit")]
     public async Task<IActionResult> Edit(long id)
     {
         var task = await db.Set<WorkTask>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
@@ -35,9 +36,10 @@ public sealed class WorkController(Accounts db, TimeProvider clock) : Controller
         return View(task);
     }
 
-    [HttpPost("save/{id:long}"), Authorize(Roles = "SuperAdmin,HR")]
+    [HttpPost("save/{id:long}"), Permit("tasks", "Create", "Edit")]
     public async Task<IActionResult> Save(long id, [FromForm] WorkTask input)
     {
+        if (!await HttpContext.Can("tasks", id == 0 ? "Create" : "Edit")) return Forbid("Web");
         // These values are server-owned on creation and are never copied from this form.
         ModelState.Remove(nameof(WorkTask.AssignedBy));
         ModelState.Remove(nameof(WorkTask.RevisionToken));
@@ -68,7 +70,7 @@ public sealed class WorkController(Accounts db, TimeProvider clock) : Controller
     public async Task<IActionResult> Tasks(string? view = "list")
     {
         var employee = await db.Set<Employee>().AsNoTracking().SingleOrDefaultAsync(e => e.UserId == Actor);
-        var admin = User.IsInRole("SuperAdmin") || User.IsInRole("HR");
+        var admin = await HttpContext.Can("tasks", "View");
         IQueryable<WorkTask> query = db.Set<WorkTask>().AsNoTracking();
         if (!admin)
         {
@@ -107,7 +109,7 @@ public sealed class WorkController(Accounts db, TimeProvider clock) : Controller
         if (task == null) return NotFound();
         if (task.RevisionToken != input.RevisionToken) return Conflict("Task changed. Refresh and retry.");
         var employee = await db.Set<Employee>().AsNoTracking().SingleOrDefaultAsync(e => e.UserId == Actor);
-        var admin = User.IsInRole("SuperAdmin") || User.IsInRole("HR");
+        var admin = await HttpContext.Can("tasks", "Edit");
         if (!admin && (employee == null || task.AssignedEmployeeId != employee.Id))
             return Forbid();
         var before = JsonSerializer.Serialize(task);

@@ -1,6 +1,5 @@
 @using System.Security.Claims
 @inject Whitehatone.Endpoints.Accounts Accounts
-@inject Whitehatone.Endpoints.AccessPolicy AccessPolicy
 @{
     Layout = null;
     var account = await AccountDisplay.Load(Accounts, User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -20,7 +19,7 @@
 <link rel="stylesheet" href="~/css/radius.css" asp-append-version="true">
 <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true">
 <link rel="stylesheet" href="~/css/tables.css" asp-append-version="true">
-@if (managesAttendance)
+@if (managesAttendance || !ownAttendance)
 {
     <link rel="stylesheet" href="~/css/admin-attendance.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/admin-timecard.css" asp-append-version="true">
@@ -64,12 +63,7 @@
 <aside id="rail">
     <div class="identity"><span class="avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span><div><span class="identity-name">@(account.Name ?? role)</span><div class="online"><i></i>Online@(account.Name != null ? " · " + role : "")</div></div></div>
     <nav aria-label="Main navigation">
-        @{
-            string[] accessPages;
-            try { accessPages = await AccessPolicy.VisiblePages(User.FindFirstValue(ClaimTypes.NameIdentifier)!); }
-            catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { accessPages = []; }
-        }
-        <partial name="_Navigation" model="DashboardNavigation.Build(User, accessPages)" />
+        <partial name="_Navigation" model="await DashboardNavigation.For(Context)" />
     </nav>
     <div class="bottom">
 

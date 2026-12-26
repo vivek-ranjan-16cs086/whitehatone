@@ -10,11 +10,6 @@
 }
 <partial name="_PageHeader" model='new PageHeader("Attendance reports", "Attendance", "/attendance/reports", "Daily reports")' />
 @if (ViewBag.Error is string error) { <p class="notice error" role="alert">@error</p> }
-<nav class="admin-attendance-tabs" aria-label="Attendance administration">
-    <a asp-action="Reports" aria-current="page">Daily reports</a>
-    <a asp-action="Calendar" asp-route-employeeId="@ViewBag.Selected">Employee calendar</a>
-    <a asp-action="ManualAttendance" asp-route-employeeId="@ViewBag.Selected">Manual attendance</a>
-</nav>
 <section class="admin-report-section" aria-label="Attendance records">
     <form class="admin-report-filter" method="get">
         <label>From<input name="from" type="date" value="@from" required></label>

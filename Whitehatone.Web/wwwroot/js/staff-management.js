@@ -1,7 +1,7 @@
 (() => {
     "use strict";
     const ui=HrUI, node=document.getElementById("staff-grid"), kind=node?.dataset.managed;
-    let table, canRemove=false;
+    let table, canRemove=false, canRecord=false;
     function wireForms(container,url) {
         container.querySelectorAll("form[method=post]").forEach(form=>{
             if(form.dataset.ajaxBound)return;
@@ -22,6 +22,18 @@
             });
         });
     }
+    const access=document.getElementById("employee-access-role");
+    access?.addEventListener("submit",event=>{
+        event.preventDefault();
+        ui.perform(access,async()=>{
+            const roleId=Number(access.elements.roleId.value)||null;
+            await ui.request(access.dataset.url,{method:"POST",headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({roleId,current:JSON.parse(access.dataset.current)})});
+            access.dataset.current=JSON.stringify(roleId?[roleId]:[]);
+            access.querySelector("[data-role-note]")?.remove();
+            ui.toast("Access role saved.");
+        },{title:"Change access role?",message:"This employee's admin access will follow the selected role.",label:"Yes, change it"});
+    });
     if(kind) {
         const fields=kind==="employees"?["name","jobRole","department","designation","office","shift","registered"]:["name","employees"];
         const text=DataTable.render.text();
@@ -31,13 +43,13 @@
             columns[6].render=(value,type)=>type==="display"?'<span class="ui-badge'+(value?'':' ui-badge-pending')+'">'+(value?"Registered":"Pending")+'</span>':value;
         }
         columns.push({data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{
-            const edit=document.createElement("a"); edit.href="/attendance/"+kind+"/"+row.id+"/edit";edit.className="ui-action";edit.textContent="Edit";cell.append(edit);
+            const edit=document.createElement("a"); edit.href="/attendance/"+kind+"/"+row.id+"/edit";edit.className="ui-action";edit.textContent="Edit";if(ui.can("Edit"))cell.append(edit);
             if(kind!=="employees") {
-                cell.append(ui.deleteButton({url:"/admin-records/job-roles/"+row.id+"/delete",reload:()=>ui.reload(table)}));
+                if(ui.can("Delete"))cell.append(ui.deleteButton({url:"/admin-records/job-roles/"+row.id+"/delete",reload:()=>ui.reload(table)}));
                 return;
             }
             const manual=document.createElement("a");manual.href="/attendance/manual?employeeId="+row.id;
-            manual.className="ui-action";manual.append(ui.icon("clock"),document.createTextNode("Attendance"));cell.append(manual);
+            manual.className="ui-action";manual.append(ui.icon("clock"),document.createTextNode("Attendance"));if(canRecord)cell.append(manual);
             if(canRemove) {
                 cell.append(ui.deleteButton({url:"/attendance/employees/"+row.id+"/remove",reload:()=>ui.reload(table),
                     body:()=>{const body=new FormData();body.set("revision",row.revision);return body;},
@@ -53,7 +65,7 @@
                 return result.data;
             }}});
         table.on("xhr",(_,settings,result)=>{
-            canRemove=result.canRemove===true;
+            canRemove=result.canRemove===true;canRecord=result.canRecord===true;
         });
     } else if(!node)wireForms(document.querySelector("main"),location.pathname);
 })();

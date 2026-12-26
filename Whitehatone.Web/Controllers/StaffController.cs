@@ -3,14 +3,15 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
+using Whitehatone.Web.Models;
 
 namespace Whitehatone.Web.Controllers;
 
-[Authorize(AuthenticationSchemes = "Web", Roles = "SuperAdmin,HR")]
+[Authorize(AuthenticationSchemes = "Web")]
 [AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("attendance")]
-public class StaffController(Attendance service, Accounts accounts, UserManager<IdentityUser> users) : Controller
+public class StaffController(Attendance service, Accounts accounts, UserManager<IdentityUser> users, AccessPolicy policy) : Controller
 {
     private bool Ajax => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
     private IActionResult ValidationErrors() => BadRequest(new
@@ -19,7 +20,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
             .Select(error => string.IsNullOrEmpty(error.ErrorMessage) ? "Check the submitted values." : error.ErrorMessage))
     });
 
-    [HttpGet("employees/data")]
+    [HttpGet("employees/data"), Permit("employees", "View")]
     public async Task<IActionResult> EmployeeData(int draw=0,int start=0,int length=25,string? search=null,string? sort=null,bool descending=false,bool export=false)
     {
         var query = from employee in accounts.Set<Employee>().AsNoTracking()
@@ -50,16 +51,16 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         var page=export ? ordered.ThenBy(e=>e.Id) : ordered.ThenBy(e=>e.Id).Skip(Math.Max(0,start)).Take(Math.Clamp(length,1,100));
         return Json(new {draw,recordsTotal=total,recordsFiltered=filtered,
             data=await page.ToArrayAsync(),
-            canRemove=User.IsInRole("SuperAdmin")});
+            canRemove=await HttpContext.Can("employees","Delete"),canRecord=await HttpContext.Can("attendance","Create")});
     }
 
-    [HttpGet("roles/data")]
+    [HttpGet("roles/data"), Permit("employees", "View")]
     public async Task<IActionResult> RoleData()
     {
         var counts=await service.ActiveEmployeeCountsByRole();
         return Json((await service.JobRoles()).Select(role=>new{role.Id,role.Name,Employees=counts.GetValueOrDefault(role.Id)}));
     }
-    [HttpGet("employees")]
+    [HttpGet("employees"), Permit("employees", "View")]
     public async Task<IActionResult> Employees()
     {
         var (staff, roles) = await service.EmployeeDirectory();
@@ -71,10 +72,10 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         return View("Employees/List", staff);
     }
 
-    [HttpGet("employees/add")]
+    [HttpGet("employees/add"), Permit("employees", "Create")]
     public Task<IActionResult> AddEmployee() => Editor(new Employee("", "", "", "", 0, 0));
 
-    [HttpPost("employees/{id:int}/remove"), Authorize(Roles = "SuperAdmin")]
+    [HttpPost("employees/{id:int}/remove"), Permit("employees", "Delete")]
     public async Task<IActionResult> RemoveEmployee(int id,int? revision)
     {
         try
@@ -97,7 +98,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         return RedirectToAction(nameof(Employees));
     }
 
-    [HttpGet("employees/{id:int}/edit")]
+    [HttpGet("employees/{id:int}/edit"), Permit("employees", "Edit")]
     public async Task<IActionResult> EditEmployee(int id)
     {
         var roster = await service.Directory();
@@ -114,15 +115,24 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         ViewBag.FaceEnabled = service.FaceEnabled;
         var details = employee.Id > 0 ? await service.Details(employee.Id) : null;
         ViewBag.Details = details;
+        if (employee.Id > 0 && await policy.MayAdminister(users.GetUserId(User)!, "employee-roles"))
+        {
+            var company = await accounts.Set<EmployeeCompany>().Where(c => c.EmployeeId == employee.Id)
+                .Select(c => c.Company).SingleOrDefaultAsync() ?? "WhitehatOne";
+            ViewBag.AccessRoles = await policy.Live.AsNoTracking().Where(r => r.Page == "roles" && r.Company == company && !r.IsSystem)
+                .OrderBy(r => r.Name).ToArrayAsync();
+            ViewBag.CurrentAccessRoles = await policy.Live.Where(r => r.Page == "employee-roles" && r.EmployeeId == employee.Id)
+                .Select(r => r.RoleId ?? 0).ToArrayAsync();
+        }
         return View(employee.Id > 0 ? "Employees/Edit" : "Employees/Add", employee);
     }
 
-    [HttpPost("employees/add")]
+    [HttpPost("employees/add"), Permit("employees", "Create")]
     public Task<IActionResult> CreateEmployee([FromForm] Employee input, [FromForm] EmployeeInput profile,
         [FromForm] string? initialPassword)
         => SaveEmployee(null, input, profile, initialPassword);
 
-    [HttpPost("employees/{id:int}/edit")]
+    [HttpPost("employees/{id:int}/edit"), Permit("employees", "Edit")]
     public Task<IActionResult> UpdateEmployee([FromRoute] int id, [FromForm] Employee input, [FromForm] EmployeeInput profile)
         => SaveEmployee(id, input, profile);
 
@@ -163,7 +173,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         return await Editor(input with { Id = id ?? 0 });
     }
 
-    [HttpPost("employees/{id:int}/reset-face")]
+    [HttpPost("employees/{id:int}/reset-face"), Permit("employees", "Edit")]
     public async Task<IActionResult> ResetFace(int id, string reason, int revision)
     {
         try
@@ -180,20 +190,20 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         return RedirectToAction(nameof(EditEmployee), new { id });
     }
 
-    [HttpGet("roles")]
+    [HttpGet("roles"), Permit("employees", "View")]
     public async Task<IActionResult> Roles()
     {
         ViewBag.Counts = await service.ActiveEmployeeCountsByRole();
         return View("Roles/List", await service.JobRoles());
     }
 
-    [HttpGet("roles/add")]
+    [HttpGet("roles/add"), Permit("employees", "Create")]
     public IActionResult AddRole()
     {
         return View("Roles/Add", new JobRole { Name = "" });
     }
 
-    [HttpGet("roles/{id:int}/edit")]
+    [HttpGet("roles/{id:int}/edit"), Permit("employees", "Edit")]
     public async Task<IActionResult> EditRole(int id)
     {
         var role = await accounts.Set<JobRole>().AsNoTracking().SingleOrDefaultAsync(r => r.Id == id);
@@ -201,10 +211,10 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         return role == null ? NotFound() : View("Roles/Edit", role);
     }
 
-    [HttpPost("roles/add")]
+    [HttpPost("roles/add"), Permit("employees", "Create")]
     public Task<IActionResult> CreateRole([FromForm] string name) => SaveRole(null, name);
 
-    [HttpPost("roles/{id:int}/edit")]
+    [HttpPost("roles/{id:int}/edit"), Permit("employees", "Edit")]
     public Task<IActionResult> UpdateRole([FromRoute] int id, [FromForm] string name, [FromForm] string? originalName)
         => SaveRole(id, name, originalName);
 

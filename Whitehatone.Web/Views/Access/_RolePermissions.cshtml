@@ -1,0 +1,53 @@
+@using Whitehatone.Endpoints
+@{ AccessRecord[] roles = ViewBag.Roles; var companies = roles.Select(r => r.Company).Distinct().Count() > 1; }
+<form id="role-access" class="role-access" autocomplete="off">
+    <div class="role-access-bar">
+        <label>Role
+            <select id="role-access-role" required>
+                <option value="">Select a role</option>
+                @foreach (var role in roles) { <option value="@role.Id">@role.Name@(companies ? $" ({role.Company})" : "")</option> }
+            </select>
+        </label>
+        <a class="btn btn-secondary" href="/access/roles/add">Add role</a>
+        <span id="role-access-summary" role="status">Select a role, tick what it may do, then save.</span>
+        <button type="submit" class="btn btn-primary" disabled>Save permissions</button>
+    </div>
+    <fieldset disabled>
+        <legend class="visually-hidden">Permissions of the selected role</legend>
+        <div class="role-access-scroll"><table>
+            <thead><tr>
+                <th scope="col">Module</th>
+                <th scope="col"><label><input type="checkbox" data-all> All</label></th>
+                @foreach (var column in PermissionCatalog.Columns)
+                {
+                    <th scope="col"><label><input type="checkbox" data-all data-column="@column" aria-label="@column for every module"> @column</label></th>
+                }
+            </tr></thead>
+            @foreach (var group in PermissionCatalog.Modules.GroupBy(m => m.Group))
+            {
+                <tbody>
+                    @if (group.Count() > 1)
+                    {
+                        <tr class="role-access-group"><th scope="rowgroup">@group.Key</th>
+                            <td><input type="checkbox" data-all data-group="@group.Key" aria-label="All of @group.Key"></td>
+                            <td colspan="@PermissionCatalog.Columns.Length"></td></tr>
+                    }
+                    @foreach (var module in group)
+                    {
+                        <tr><th scope="row">@module.Title</th>
+                            <td><input type="checkbox" data-all data-module="@module.Key" aria-label="All of @module.Title"></td>
+                            @foreach (var column in PermissionCatalog.Columns)
+                            {
+                                <td>@if (module.Columns.Contains(column))
+                                {
+                                    <input type="checkbox" name="cells" value="@module.Key/@column" data-module="@module.Key" data-group="@module.Group" data-column="@column" aria-label="@column @module.Title">
+                                }</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            }
+        </table></div>
+    </fieldset>
+</form>
+<script src="~/js/role-permissions.js" asp-append-version="true"></script>

@@ -1,22 +1,20 @@
 @model NavigationGroup[]
-@{
-    var current=Context.Request.Path.Value?.TrimEnd('/') ?? "";
-    if(current=="/attendance")current="/attendance/punch";
-    bool Matches(NavigationLink link) => current.Equals(link.Url,StringComparison.OrdinalIgnoreCase) ||
-        current.StartsWith(link.Url+"/",StringComparison.OrdinalIgnoreCase) ||
-        link.Url == "/attendance/manage" && current.StartsWith("/attendance/offices/",StringComparison.OrdinalIgnoreCase) ||
-        link.Url == "/organization/companies" && current.StartsWith("/organization/",StringComparison.OrdinalIgnoreCase);
-    // Highlight only the most specific match, so /dashboard/activity does not also select /dashboard.
-    var selected = Model.SelectMany(group => group.Links).Where(Matches).MaxBy(link => link.Url.Length);
-}
-@foreach(var group in Model)
+@{ var selected = DashboardNavigation.Selected(Model, Context.Request.Path); }
+@foreach (var group in Model)
 {
-    bool Selected(NavigationLink link) => link == selected;
-    <details data-nav-group="@group.Title" open="@group.Links.Any(Selected)">
+    var active = group.Links.Contains(selected);
+    if (group.Direct)
+    {
+        <a class="nav-direct @(active ? "selected" : null)" href="@group.Links[0].Url" title="@group.Title" aria-current="@(active ? group.Links[0] == selected ? "page" : "true" : null)">
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#@group.Icon"/></svg><span class="nav-link-label">@group.Title</span>
+        </a>
+        continue;
+    }
+    <details data-nav-group="@group.Title" open="@active">
         <summary title="@group.Title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#@group.Icon"/></svg><span class="nav-group-label">@group.Title</span></summary>
-        @foreach(var link in group.Links)
+        @foreach (var link in group.Links)
         {
-            <a href="@link.Url" title="@link.Title" class="@(Selected(link) ? "selected" : null)" aria-current="@(Selected(link) ? "page" : null)">
+            <a href="@link.Url" title="@link.Title" class="@(link == selected ? "selected" : null)" aria-current="@(link == selected ? "page" : null)">
                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#@link.Icon"/></svg>
                 <span class="nav-link-label">@link.Title</span>
             </a>

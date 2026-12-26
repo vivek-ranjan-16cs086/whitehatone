@@ -1,0 +1,47 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Whitehatone.Endpoints;
+
+namespace Whitehatone.Web.Models;
+
+/// <summary>Super Admin and HR keep their built-in access; everyone else needs the ticks saved under Roles &amp; permissions.</summary>
+public static class ModuleAccess
+{
+    private static readonly object Key = new();
+
+    public static async Task<bool> Can(this HttpContext context, string module, string action)
+    {
+        var user = context.User;
+        if (user.IsInRole("SuperAdmin")) return true;
+        // Removing an employee has always been a Super Admin action, so HR needs an explicit tick for it.
+        if (user.IsInRole("HR") && (module, action) is not ("employees", "Delete")) return true;
+        return (await Grants(context)).Contains(module + "/" + action);
+    }
+
+    private static async Task<HashSet<string>> Grants(HttpContext context)
+    {
+        if (context.Items[Key] is HashSet<string> known) return known;
+        HashSet<string> grants = [];
+        if (context.User.FindFirstValue(ClaimTypes.NameIdentifier) is { } actor)
+            try { grants = await context.RequestServices.GetRequiredService<AccessPolicy>().ModuleGrants(actor); }
+            catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { }
+        context.Items[Key] = grants;
+        return grants;
+    }
+}
+
+/// <summary>Requires any one of the listed actions on a module.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class PermitAttribute(string module, params string[] actions) : Attribute, IAsyncAuthorizationFilter
+{
+    public string Module => module;
+    public string[] Actions => actions;
+
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
+    {
+        foreach (var action in actions)
+            if (await context.HttpContext.Can(module, action)) return;
+        context.Result = new ForbidResult("Web");
+    }
+}

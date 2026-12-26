@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
+using Whitehatone.Web.Models;
 
 namespace Whitehatone.Web.Controllers;
 
@@ -11,13 +12,12 @@ namespace Whitehatone.Web.Controllers;
 [Route("performance")]
 public sealed class PerformanceController(Accounts db, TimeProvider clock) : Controller
 {
-    private const string Admin = "SuperAdmin,HR";
     private string Actor => User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
-    [HttpGet("{view=dashboard}"), Authorize(Roles = Admin)]
+    [HttpGet("{view=dashboard}"), Permit("performance", "View")]
     public IActionResult Index(string view) => View("Kpis/List");
 
-    [HttpGet("add"), Authorize(Roles = Admin)]
+    [HttpGet("add"), Permit("performance", "Create")]
     public IActionResult AddKpi()
     {
         ViewData["Title"] = "Add KPI";
@@ -25,7 +25,7 @@ public sealed class PerformanceController(Accounts db, TimeProvider clock) : Con
         return View("Kpis/Add");
     }
 
-    [HttpGet("{id:int}/edit"), Authorize(Roles = Admin)]
+    [HttpGet("{id:int}/edit"), Permit("performance", "Edit")]
     public async Task<IActionResult> EditKpi(int id)
     {
         var item = await db.Set<PerformanceKpi>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
@@ -36,13 +36,14 @@ public sealed class PerformanceController(Accounts db, TimeProvider clock) : Con
         return View("Kpis/Edit");
     }
 
-    [HttpGet("kpis"), Authorize(Roles = Admin)]
+    [HttpGet("kpis"), Permit("performance", "View")]
     public async Task<IActionResult> Kpis() =>
         Ok(await db.Set<PerformanceKpi>().AsNoTracking().OrderBy(x => x.Title).ToArrayAsync());
 
-    [HttpPost("kpis"), Authorize(Roles = Admin)]
+    [HttpPost("kpis"), Permit("performance", "Create", "Edit")]
     public async Task<IActionResult> SaveKpi([FromForm] PerformanceKpi input)
     {
+        if (!await HttpContext.Can("performance", input.Id == 0 ? "Create" : "Edit")) return Forbid("Web");
         if (input.Weightage < 0 || input.Weightage > 100) return BadRequest("Weightage must be from 0 to 100.");
         if (input.Id == 0) db.Add(input);
         else
@@ -58,7 +59,7 @@ public sealed class PerformanceController(Accounts db, TimeProvider clock) : Con
         return Ok(new { input.Id });
     }
 
-    [HttpPost("assignments"), Authorize(Roles = Admin)]
+    [HttpPost("assignments"), Permit("performance", "Create")]
     public async Task<IActionResult> Assign([FromForm] PerformanceAssignment input)
     {
         var kpi = await db.Set<PerformanceKpi>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == input.KpiId);
@@ -90,7 +91,7 @@ public sealed class PerformanceController(Accounts db, TimeProvider clock) : Con
         return Ok(new { record.Id });
     }
 
-    [HttpPost("records/{id:long}/approve"), Authorize(Roles = "SuperAdmin,HR")]
+    [HttpPost("records/{id:long}/approve"), Permit("performance", "Approve")]
     public async Task<IActionResult> Approve(long id)
     {
         var record = await db.Set<PerformanceRecord>().FindAsync(id);

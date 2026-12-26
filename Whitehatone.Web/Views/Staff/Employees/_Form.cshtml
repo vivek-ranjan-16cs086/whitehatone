@@ -69,6 +69,21 @@
                 <div class="admin-form-actions"><button class="btn btn-secondary" type="submit">Reset face enrollment</button></div>
             </form>
         }
+        @if (ViewBag.AccessRoles is Whitehatone.Endpoints.AccessRecord[] accessRoles)
+        {
+            int[] current = ViewBag.CurrentAccessRoles;
+            <form id="employee-access-role" class="admin-form" data-url="/access/employee-role/@Model.Id" data-current="@System.Text.Json.JsonSerializer.Serialize(current)">
+                <div class="admin-fields">
+                    <h2>Access role</h2>
+                    <label>Role<select name="roleId">
+                        <option value="">No admin access</option>
+                        @foreach (var item in accessRoles) { <option value="@item.Id" selected="@current.Contains(item.Id)">@item.Name</option> }
+                    </select></label>
+                    @if (current.Length > 1) { <p data-role-note>This employee has @current.Length roles. Saving keeps only the selected one.</p> }
+                </div>
+                <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save access role</button><a class="btn btn-secondary" href="/access/role-permissions">Role permissions</a></div>
+            </form>
+        }
     }
 </section>
 

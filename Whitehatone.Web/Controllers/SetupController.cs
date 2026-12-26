@@ -2,28 +2,29 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
+using Whitehatone.Web.Models;
 
 namespace Whitehatone.Web.Controllers;
 
-[Authorize(AuthenticationSchemes = "Web", Roles = "SuperAdmin,HR")]
+[Authorize(AuthenticationSchemes = "Web")]
 [AutoValidateAntiforgeryToken]
 [Route("attendance")]
 public sealed class SetupController(Accounts db) : Controller
 {
-    [HttpGet("offices/add")]
+    [HttpGet("offices/add"), Permit("attendance-setup", "Create")]
     public IActionResult AddOffice() => Editor("Offices", null);
 
-    [HttpGet("shifts/add")]
+    [HttpGet("shifts/add"), Permit("attendance-setup", "Create")]
     public IActionResult AddShift() => Editor("Shifts", null);
 
-    [HttpGet("offices/{id:int}/edit")]
+    [HttpGet("offices/{id:int}/edit"), Permit("attendance-setup", "Edit")]
     public async Task<IActionResult> EditOffice(int id)
     {
         var item = await db.Set<Office>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
         return item == null ? NotFound() : Editor("Offices", item);
     }
 
-    [HttpGet("shifts/{id:int}/edit")]
+    [HttpGet("shifts/{id:int}/edit"), Permit("attendance-setup", "Edit")]
     public async Task<IActionResult> EditShift(int id)
     {
         var item = await db.Set<Shift>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
@@ -39,7 +40,7 @@ public sealed class SetupController(Accounts db) : Controller
         return View($"~/Views/Attendance/{kind}/{(id == 0 ? "Add" : "Edit")}.cshtml");
     }
 
-    [HttpPost("offices/{id:int}/edit")]
+    [HttpPost("offices/{id:int}/edit"), Permit("attendance-setup", "Edit")]
     public async Task<IActionResult> UpdateOffice(int id, [FromForm] Office input)
     {
         if (!ModelState.IsValid || string.IsNullOrWhiteSpace(input.Name) || input.Name.Length > 100 ||
@@ -52,7 +53,7 @@ public sealed class SetupController(Accounts db) : Controller
         return Ok(new { id });
     }
 
-    [HttpPost("shifts/{id:int}/edit")]
+    [HttpPost("shifts/{id:int}/edit"), Permit("attendance-setup", "Edit")]
     public async Task<IActionResult> UpdateShift(int id, [FromForm] Shift input)
     {
         if (!ModelState.IsValid || string.IsNullOrWhiteSpace(input.Name) || input.Name.Length > 100 ||

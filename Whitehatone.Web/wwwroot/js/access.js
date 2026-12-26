@@ -36,6 +36,10 @@
                     if(actions.Restore?.includes(row.id)) add("Restore","restore",()=>change(row,"restore"));
                     return;
                 }
+                if(cfg.page==="roles" && row.active && !row.isSystem) {
+                    const a=document.createElement("a");a.className="ui-action";a.append(HrUI.icon("shield"),"Permissions");
+                    a.href="/access/role-permissions?role="+row.id;cell.append(a);
+                }
                 if(actions.Edit?.includes(row.id)) {
                     link("Edit","/edit");
                     add(row.active?"Deactivate":"Activate","power",()=>change(row,"status"));
@@ -123,7 +127,14 @@
         const rail=document.querySelector("#rail nav");
         const expanded=new Set([...rail.querySelectorAll("details[open]")].map(node=>node.dataset.navGroup));
         rail.replaceChildren();
+        const here=item=>location.pathname===item.url || location.pathname.startsWith(item.url+"/");
         for(const group of groups) {
+            if(group.direct) {
+                const link=document.createElement("a"),text=document.createElement("span");
+                link.className="nav-direct"+(group.links.some(here)?" selected":"");link.href=group.links[0].url;link.title=group.title;
+                text.className="nav-link-label";text.textContent=group.title;link.append(HrUI.icon(group.icon),text);rail.append(link);
+                continue;
+            }
             const nav=document.createElement("details"),heading=document.createElement("summary"),label=document.createElement("span");
             nav.dataset.navGroup=group.title;nav.open=expanded.has(group.title);
             label.className="nav-group-label";label.textContent=group.title;heading.append(HrUI.icon(group.icon),label);nav.append(heading);
@@ -140,8 +151,6 @@
     function refreshed() {
         HrUI.reload(grid);
         refreshNavigation().catch(e=>toast(e.message));
-        matrix().catch(e=>toast(e.message));
-        toast("Changes saved.");
     }
     async function change(row,op) {
         if(busy) return;
@@ -149,7 +158,7 @@
         try {
             const label=op==="status"?(row.active?"Deactivate":"Activate"):op==="archive"?"Delete":"Restore";
             if(!await HrUI.confirm(op==="archive"?HrUI.removal:{title:label+"?",message:label+' "'+row.name+'"?',label:"Yes, "+label.toLowerCase()+" it!"})) return;
-            await post(row,op,{active:!row.active});refreshed();
+            await post(row,op,{active:!row.active});refreshed();toast("Changes saved.");
         } finally {busy=false;}
     }
     if(form) form.onsubmit=async event=>{
@@ -234,76 +243,5 @@
             result.textContent=[reply.inserted+" employee(s) created.",...reply.errors.map(e=>"Row "+e.row+": "+e.message)].join("\n");HrUI.reload(grid);
         }catch(e){result.textContent=e.message;}finally{input.value="";input.disabled=false;}
     });
-    async function matrix(){
-        const role=get("matrix-role");if(!role)return;
-        const save=get("matrix-save");
-        const table=get("access-matrix");table.replaceChildren();
-        if(!role.value){save.disabled=true;return;}
-        const [cells, permissions, assignments] = await Promise.all([
-            request("/access/matrix/"+encodeURIComponent(role.value)),
-            request("/access/permissions/list?length=1000&search="),
-            request("/access/role-permissions/list?length=1000&search=")
-        ]);
-        const actions=["View","Create","Edit","Delete"];
-        const permissionRows=(permissions.data||permissions).filter(p=>actions.includes(p.action));
-        const assigned=(assignments.data||assignments).filter(p=>String(p.roleId)===String(role.value) && !p.archived);
-        const byKey=new Map(permissionRows.map(p=>[p.module+"|"+p.action,p]));
-        const existing=new Map(assigned.map(p=>[String(p.permissionId),p]));
-        function add(values,header){const row=table.insertRow();for(const value of values){const cell=document.createElement(header?"th":"td");if(value instanceof Node)cell.append(value);else cell.textContent=value;row.append(cell);}}
-        add(["Module",...actions],true);
-        for(const [module,title] of Object.entries(cfg.modules)){
-            const row=table.insertRow(), name=row.insertCell(); name.textContent=title;
-            for(const action of actions){
-                const cell=row.insertCell(), permission=byKey.get(module+"|"+action);
-                if(!permission){cell.textContent="—";continue;}
-                const box=document.createElement("input");box.type="checkbox";box.className="permission-check";
-                box.dataset.permissionId=permission.id;box.dataset.assignmentId=existing.get(String(permission.id))?.id||"";
-                box.dataset.revision=existing.get(String(permission.id))?.revision||"0";
-                box.checked=existing.has(String(permission.id));box.setAttribute("aria-label",title+" "+action);cell.append(box);
-            }
-        }
-        save.disabled=false;
-        save.onclick=async()=>{
-            if(!await HrUI.confirm({title:"Save permissions?",message:"Update access for this role?",label:"Save permissions"}))return;
-            save.disabled=true;
-            try{
-                for(const box of table.querySelectorAll(".permission-check")){
-                    const assignmentId=Number(box.dataset.assignmentId||0);
-                    if(box.checked && !assignmentId)
-                        await request("/access/role-permissions/save/0",{method:"POST",headers:{"Content-Type":"application/json",RequestVerificationToken:csrf},body:JSON.stringify({roleId:Number(role.value),permissionId:Number(box.dataset.permissionId),scope:"Company"})});
-                    else if(!box.checked && assignmentId)
-                        await request("/access/role-permissions/archive/"+assignmentId,{method:"POST",headers:{"Content-Type":"application/json",RequestVerificationToken:csrf},body:JSON.stringify({revision:Number(box.dataset.revision||0)})});
-                }
-                toast("Permissions saved.");await matrix();
-            }catch(e){toast(e.message,true);save.disabled=false;}
-        };
-    }
-    get("matrix-role")?.addEventListener("change",()=>matrix().catch(e=>toast(e.message)));
-    async function matrixRoles() {
-        const selector=get("matrix-role");
-        const list=await request("/access/roles/list?length=100&search="+encodeURIComponent(get("matrix-search").value));
-        const roles=list.data || [];
-        selector.replaceChildren(...(roles.length > 1 ? [new Option("Choose a role","")] : []),...roles.map(r=>new Option(r.name+" ("+r.company+")",r.id)));
-        const label=get("matrix-role-label");
-        const search=get("matrix-search");
-        // Do not show a choice control when the current administrator can only
-        // manage one role. The reference workflow keeps the single available
-        // context implicit instead of forcing an unnecessary dropdown.
-        if(roles.length===1){
-            selector.hidden=true;
-            if(label) label.hidden=true;
-            if(search) search.hidden=true;
-            selector.value=String(roles[0].id);
-        } else {
-            selector.hidden=false;
-            if(label) label.hidden=false;
-            if(search) search.hidden=false;
-        }
-        await matrix();
-    }
-    if(get("matrix-search")) {
-        get("matrix-search").onchange=()=>matrixRoles().catch(e=>toast(e.message));
-        matrixRoles().catch(e=>toast(e.message));
-    }
-    matrix().catch(e=>toast(e.message));
+    document.addEventListener("access-changed",refreshed);
 })();

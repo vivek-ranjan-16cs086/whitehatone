@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
+using Whitehatone.Web.Models;
 
 namespace Whitehatone.Web.Controllers;
 
@@ -11,13 +12,12 @@ namespace Whitehatone.Web.Controllers;
 [Route("payroll")]
 public sealed class PayrollController(Accounts db, TimeProvider clock) : Controller
 {
-    private const string Admin = "SuperAdmin,HR";
     private string Actor => User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
-    [HttpGet("{page=components}"), Authorize(Roles = Admin)]
+    [HttpGet("{page=components}"), Permit("payroll", "View")]
     public IActionResult Index(string page) => View("Components/List");
 
-    [HttpGet("add"), Authorize(Roles = Admin)]
+    [HttpGet("add"), Permit("payroll", "Create")]
     public IActionResult AddComponent()
     {
         ViewData["Title"] = "Add salary component";
@@ -25,7 +25,7 @@ public sealed class PayrollController(Accounts db, TimeProvider clock) : Control
         return View("Components/Add");
     }
 
-    [HttpGet("{id:int}/edit"), Authorize(Roles = Admin)]
+    [HttpGet("{id:int}/edit"), Permit("payroll", "Edit")]
     public async Task<IActionResult> EditComponent(int id)
     {
         var item = await db.Set<PayrollComponent>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
@@ -36,13 +36,14 @@ public sealed class PayrollController(Accounts db, TimeProvider clock) : Control
         return View("Components/Edit");
     }
 
-    [HttpGet("components"), Authorize(Roles = Admin)]
+    [HttpGet("components"), Permit("payroll", "View")]
     public async Task<IActionResult> Components() =>
         Ok(await db.Set<PayrollComponent>().AsNoTracking().OrderBy(x => x.Name).ToArrayAsync());
 
-    [HttpPost("components"), Authorize(Roles = Admin)]
+    [HttpPost("components"), Permit("payroll", "Create", "Edit")]
     public async Task<IActionResult> SaveComponent([FromForm] PayrollComponent input)
     {
+        if (!await HttpContext.Can("payroll", input.Id == 0 ? "Create" : "Edit")) return Forbid("Web");
         input.Code = input.Code?.Trim().ToUpperInvariant() ?? "";
         input.Name = input.Name?.Trim() ?? "";
         if (input.Code.Length == 0 || input.Name.Length == 0) return BadRequest("Code and name are required.");
@@ -63,7 +64,7 @@ public sealed class PayrollController(Accounts db, TimeProvider clock) : Control
         return Ok(new { input.Id });
     }
 
-    [HttpPost("runs/{id:long}/transition"), Authorize(Roles = Admin)]
+    [HttpPost("runs/{id:long}/transition"), Permit("payroll", "Approve")]
     public async Task<IActionResult> TransitionRun(long id, [FromForm] string status)
     {
         var run = await db.Set<PayrollRun>().FindAsync(id);
@@ -87,7 +88,7 @@ public sealed class PayrollController(Accounts db, TimeProvider clock) : Control
     {
         var employee = await db.Set<Employee>().AsNoTracking().SingleOrDefaultAsync(e => e.Id == employeeId);
         if (employee == null) return NotFound();
-        if (!User.IsInRole("HR") && !User.IsInRole("SuperAdmin") && employee.UserId != Actor)
+        if (employee.UserId != Actor && !await HttpContext.Can("payroll", "View"))
             return Forbid();
         var line = await (from r in db.Set<PayrollRun>()
                           join p in db.Set<PayrollPeriod>() on r.PeriodId equals p.Id

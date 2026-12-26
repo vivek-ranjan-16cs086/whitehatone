@@ -107,11 +107,27 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
         return Json(await query.OrderBy(e=>e.Name).ThenBy(e=>e.Id).Take(100).Select(e=>new {e.Id,e.Name}).ToArrayAsync());
     }
 
+    /// <summary>The ticked boxes of one role, as "module/column" entries.</summary>
+    [HttpGet("role-access/{id:int}")]
+    public Task<IActionResult> RoleAccess(int id) =>
+        Guard(async () => await changes.RoleAccess(Actor,id) is { } access ? Json(access) : NotFound());
+
+    [HttpPost("role-access/{id:int}")]
+    public Task<IActionResult> SaveRoleAccess(int id,[FromBody] RoleAccessInput? input) =>
+        Guard(async () => Json(await changes.SaveRoleAccess(Actor,id,input!)), input != null);
+
+    [HttpPost("employee-role/{id:int}")]
+    public Task<IActionResult> SaveEmployeeRole(int id,[FromBody] EmployeeRoleInput? input) =>
+        Guard(async () => { await changes.SaveEmployeeRole(Actor,id,input!); return Json(new {message="Access role saved."}); }, input != null);
+
     [HttpPost("{page}/{operation}/{id:int}")]
-    public async Task<IActionResult> Change(string page,string operation,int id,[FromBody] AccessRecord? input)
+    public Task<IActionResult> Change(string page,string operation,int id,[FromBody] AccessRecord? input) =>
+        Guard(async () => Json(await changes.Apply(Actor,page,operation,id,input!)), input != null);
+
+    private async Task<IActionResult> Guard(Func<Task<IActionResult>> run,bool valid=true)
     {
-        if(input == null || !ModelState.IsValid) return BadRequest(new {message="Check the submitted fields."});
-        try { return Json(await changes.Apply(Actor,page,operation,id,input)); }
+        if(!valid || !ModelState.IsValid) return BadRequest(new {message="Check the submitted fields."});
+        try { return await run(); }
         catch(AccessDenied) { return StatusCode(403,new {message="You do not have access to this operation."}); }
         catch(ValidationException e) { return BadRequest(new {message=e.Message}); }
         catch(AttendanceError e) { return BadRequest(new {message=e.Message}); }

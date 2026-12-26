@@ -3,35 +3,24 @@
 @model string
 @{
     var columns=AccessExport.GridColumns(Model);
-    var config = new { page = Model, columns, fields = AccessChanges.Fields[Model], modules = AccessCatalog.Pages, actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies, canExport = ViewBag.Export is true, canPrint = ViewBag.Print is true };
+    var config = new { page = Model, columns, fields = AccessChanges.Fields[Model], modules = PermissionCatalog.Titles, actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies, canExport = ViewBag.Export is true, canPrint = ViewBag.Print is true };
 }
 <partial name="_PageHeader" model='new PageHeader(AccessCatalog.Pages[Model], AccessCatalog.Pages[Model], "/access/" + Model)' />
 <section class="hr admin-page" id="access-manager" data-config="@JsonSerializer.Serialize(config)">
     @Html.AntiForgeryToken()
+    @{ var ticks = Model == "role-permissions" && ViewBag.Roles != null; }
+    @if (ticks) { <partial name="~/Views/Access/_RolePermissions.cshtml" /> @Html.Raw("<details class=\"role-access-records\"><summary>Advanced: individual records and data scope</summary>") }
     <div class="module-toolbar" data-module-toolbar data-search="Search @(AccessCatalog.Pages[Model].ToLowerInvariant())...">
         <div class="module-filters"><label><input type="checkbox" id="access-archived"> Archived</label></div>
-        @if (ViewBag.CanAdd && Model != "role-permissions") { <a href="/access/@Model/add" id="access-add" class="btn btn-primary module-add">Add New</a> }
+        @if (ViewBag.CanAdd) { <a href="/access/@Model/add" id="access-add" class="btn btn-primary module-add">Add New</a> }
     </div>
     <div class="table-responsive"><table id="access-grid" class="table table-striped"><thead><tr>@foreach(var column in columns){<th>@column</th>}<th>Actions</th></tr></thead></table></div>
+    @if (ticks) { @Html.Raw("</details>") }
     @if (ViewBag.Import) {
         <details class="admin-secondary"><summary>Import employees from CSV</summary>
         <label>CSV file <input id="staff-import" type="file" accept=".csv,text/csv"></label>
         <p>Columns: <code>Name,Email,Company,Department,Designation,OfficeId,ShiftId</code></p><p>Up to 500 employees per file. Valid rows are saved independently.</p>
         <pre id="staff-import-result" role="status"></pre></details>
-    }
-    @if (Model == "role-permissions")
-    {
-        <section class="permission-panel" aria-labelledby="permission-title">
-            <h2 id="permission-title">Role permissions</h2>
-            <p class="permission-help">Choose a role to view its access. Permissions are grouped by module so they can be reviewed quickly.</p>
-            <div class="permission-role-picker">
-                <label id="matrix-role-label" for="matrix-role">Role</label>
-                <select id="matrix-role"><option value="">Choose a role</option></select>
-                <input id="matrix-search" type="search" placeholder="Search roles..." aria-label="Search roles">
-                <button type="button" id="matrix-save" class="btn btn-primary" disabled>Save permissions</button>
-            </div>
-            <div class="table-responsive"><table class="table" id="access-matrix"></table></div>
-        </section>
     }
 </section>
 <script src="~/js/access.js" asp-append-version="true"></script>

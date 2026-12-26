@@ -14,7 +14,7 @@ public sealed class AccessController(Accounts db, AccessPolicy policy, AccessCha
     public async Task<IActionResult> Navigation()
     {
         var pages = await Policy.VisiblePages(Actor);
-        return Json(new { pages, groups = Whitehatone.Web.Models.DashboardNavigation.Build(User, pages) });
+        return Json(new { pages, groups = await Whitehatone.Web.Models.DashboardNavigation.For(HttpContext) });
     }
 
     [HttpGet("{page}")]
@@ -29,6 +29,8 @@ public sealed class AccessController(Accounts db, AccessPolicy policy, AccessCha
         ViewBag.Import = page=="workforce" && (admin || await Policy.HasGrant(Actor,page,"Import") && await Policy.HasGrant(Actor,page,"Create"));
         ViewBag.CanAdd = admin || (await Policy.MayAdminister(Actor,page) &&
             await Policy.HasGrant(Actor,page, AccessCatalog.Assignment(page) ? "Assign" : "Create"));
+        if (page == "role-permissions" && await Policy.MayAdminister(Actor, page))
+            ViewBag.Roles = await Policy.Live.AsNoTracking().Where(r => r.Page == "roles").OrderBy(r => r.Name).ToArrayAsync();
         return View($"~/Views/Access/{page}/List.cshtml", page);
     }
 

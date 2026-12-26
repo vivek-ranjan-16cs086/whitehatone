@@ -13,7 +13,6 @@ namespace Whitehatone.Web.Controllers;
 [Route("attendance")]
 public class AttendanceController(Attendance service, IWebHostEnvironment environment, IConfiguration config) : Controller
 {
-    private const string Admin = "SuperAdmin,HR";
     private string Account => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
     private bool FaceOnlyTest => environment.IsDevelopment() && config.GetValue<bool>("Attendance:FaceOnlyTest") &&
         HttpContext.Connection.RemoteIpAddress is { } address && System.Net.IPAddress.IsLoopback(address);
@@ -70,10 +69,10 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         return View();
     }
 
-    [HttpGet("manage"), Authorize(Roles = Admin)]
+    [HttpGet("manage"), Permit("attendance-setup", "View")]
     public async Task<IActionResult> Manage() => View("Offices/List", await service.Directory());
 
-    [HttpGet("setup-data/{kind}"), Authorize(Roles = Admin)]
+    [HttpGet("setup-data/{kind}"), Permit("attendance-setup", "View")]
     public async Task<IActionResult> SetupData(string kind)
     {
         var roster=await service.Directory();
@@ -84,14 +83,14 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         };
     }
 
-    [HttpGet("shifts"), Authorize(Roles = Admin)]
+    [HttpGet("shifts"), Permit("attendance-setup", "View")]
     public async Task<IActionResult> Shifts()
     {
         ViewData["ShiftsOnly"] = true;
         return View("Shifts/List", await service.Directory());
     }
 
-    [HttpGet("reports"), Authorize(Roles = Admin)]
+    [HttpGet("reports"), Permit("attendance", "View")]
     public async Task<IActionResult> Reports(DateOnly? from, DateOnly? to, int? employeeId, string? layout = null)
     {
         var staff = (await service.Directory()).Employees;
@@ -109,7 +108,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         catch (AttendanceError e) { ViewBag.Error = e.Message; return View(Array.Empty<DayReport>()); }
     }
 
-    [HttpGet("calendar"), Authorize(Roles = Admin)]
+    [HttpGet("calendar"), Permit("attendance", "View")]
     public async Task<IActionResult> Calendar(int? employeeId, string? month = null, string? layout = null)
     {
         if (!ModelState.IsValid) return BadRequest();
@@ -126,7 +125,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         return View(new AdminAttendanceCalendar(staff, employee, selectedMonth, today, start, days, layout == "list"));
     }
 
-    [HttpGet("timecard"), Authorize(Roles = Admin)]
+    [HttpGet("timecard"), Permit("attendance", "View")]
     public async Task<IActionResult> Timecard(int employeeId, DateOnly? day, [FromServices] Accounts accounts)
     {
         var date = day ?? service.Today;
@@ -147,7 +146,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         return View(new AdminTimecard(employee, details?.Code, photo, shift, office, report, display, service.Today, entries, approvers));
     }
 
-    [HttpGet("manual"), Authorize(Roles = Admin)]
+    [HttpGet("manual"), Permit("attendance", "Create")]
     public async Task<IActionResult> ManualAttendance(int? employeeId)
     {
         var (roster, _) = await service.EmployeeDirectory();
@@ -268,7 +267,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
     {
         var (photo, _, userId) = await service.PunchPhoto(punchId);
         if (photo == null) return NotFound();
-        if (!User.IsInRole("HR") && !User.IsInRole("SuperAdmin") && !string.Equals(userId, Account, StringComparison.Ordinal))
+        if (!string.Equals(userId, Account, StringComparison.Ordinal) && !await HttpContext.Can("attendance", "View"))
             return Forbid();
         return File(photo, "image/jpeg");
     }
@@ -286,10 +285,10 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
             return service.EnrollSelf(Account, faceImage, consent);
         }, nameof(Index), "Your face was registered successfully.");
 
-    [HttpPost("office"), Authorize(Roles = Admin)]
+    [HttpPost("office"), Permit("attendance-setup", "Create")]
     public Task<IActionResult> Office([FromForm] Office office) => Submit(() => service.AddOffice(office));
 
-    [HttpPost("manual"), Authorize(Roles = Admin)]
+    [HttpPost("manual"), Permit("attendance", "Create")]
     public async Task<IActionResult> Manual(int employeeId, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] bool checkIn,
         Guid requestId, string reason)
     {
@@ -303,9 +302,9 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         return RedirectToAction(nameof(ManualAttendance), new { employeeId });
     }
 
-    [HttpPost("shift"), Authorize(Roles = Admin)]
+    [HttpPost("shift"), Permit("attendance-setup", "Create")]
     public Task<IActionResult> Shift([FromForm] Shift shift) => Submit(() => service.AddShift(shift), nameof(Shifts));
 
-    [HttpPost("employee"), Authorize(Roles = Admin)]
+    [HttpPost("employee"), Permit("employees", "Create")]
     public Task<IActionResult> Employee([FromForm] Employee employee) => Submit(() => service.AddEmployee(employee));
 }

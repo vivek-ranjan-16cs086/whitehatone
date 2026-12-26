@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
+using Whitehatone.Web.Models;
 
 namespace Whitehatone.Web.Controllers;
 
@@ -11,7 +12,6 @@ namespace Whitehatone.Web.Controllers;
 [Route("leave")]
 public sealed class LeaveController(Accounts db, LeaveService leaveService, TimeProvider clock) : Controller
 {
-    private const string Admin = "SuperAdmin,HR";
     private string Actor => User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
     [HttpGet]
@@ -81,10 +81,10 @@ public sealed class LeaveController(Accounts db, LeaveService leaveService, Time
         return Ok(new { item.Id });
     }
 
-    [HttpGet("types"), Authorize(Roles = Admin)]
+    [HttpGet("types"), Permit("leave", "View")]
     public IActionResult Types() => View("Types/List");
 
-    [HttpGet("types/add"), Authorize(Roles = Admin)]
+    [HttpGet("types/add"), Permit("leave", "Create")]
     public IActionResult AddType()
     {
         ViewData["Title"] = "Add leave type";
@@ -92,7 +92,7 @@ public sealed class LeaveController(Accounts db, LeaveService leaveService, Time
         return View("Types/Add");
     }
 
-    [HttpGet("types/{id:int}/edit"), Authorize(Roles = Admin)]
+    [HttpGet("types/{id:int}/edit"), Permit("leave", "Edit")]
     public async Task<IActionResult> EditType(int id)
     {
         var item = await db.Set<LeaveType>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
@@ -103,16 +103,17 @@ public sealed class LeaveController(Accounts db, LeaveService leaveService, Time
         return View("Types/Edit");
     }
 
-    [HttpGet("types/data"), Authorize(Roles = Admin)]
+    [HttpGet("types/data"), Permit("leave", "View")]
     public async Task<IActionResult> TypesData()
     {
         var rows = await db.Set<LeaveType>().AsNoTracking().OrderBy(x => x.Name).ToArrayAsync();
         return Ok(rows);
     }
 
-    [HttpPost("types"), Authorize(Roles = Admin)]
+    [HttpPost("types"), Permit("leave", "Create", "Edit")]
     public async Task<IActionResult> SaveType([FromForm] LeaveType input)
     {
+        if (!await HttpContext.Can("leave", input.Id == 0 ? "Create" : "Edit")) return Forbid("Web");
         input.Company = input.Company?.Trim() ?? "";
         input.Code = input.Code?.Trim() ?? "";
         input.Name = input.Name?.Trim() ?? "";
@@ -169,7 +170,7 @@ public sealed class LeaveController(Accounts db, LeaveService leaveService, Time
         return Ok(new { input.Id });
     }
 
-    [HttpPost("applications/{id:long}/approve"), Authorize(Roles = Admin)]
+    [HttpPost("applications/{id:long}/approve"), Permit("leave", "Approve")]
     public async Task<IActionResult> Approve(long id)
     {
         try { await leaveService.ApproveApplication(id, Actor); return Ok(new { success = true }); }

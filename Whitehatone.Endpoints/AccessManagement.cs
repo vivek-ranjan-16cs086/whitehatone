@@ -7,9 +7,9 @@ public static class AccessCatalog
 {
     public static readonly Dictionary<string, string> Pages = new()
     {
-        ["roles"] = "Role Management", ["permissions"] = "Permission Management",
-        ["role-permissions"] = "Role Permission Assignment", ["responsibilities"] = "Responsibility Management",
-        ["role-responsibilities"] = "Role Responsibility Mapping", ["employee-roles"] = "Employee Role Assignment",
+        ["roles"] = "Roles", ["permissions"] = "Permission Management",
+        ["role-permissions"] = "Role Permissions", ["responsibilities"] = "Responsibility Management",
+        ["role-responsibilities"] = "Role Responsibility Mapping", ["employee-roles"] = "Employee Roles",
         ["employee-responsibilities"] = "Employee Responsibility Assignment", ["hierarchy"] = "Reporting Hierarchy",
         ["authorities"] = "Approval Authority Management",
         ["companies"] = "Companies",
@@ -178,6 +178,15 @@ public sealed class AccessPolicy(Accounts db)
     public async Task<string[]> VisiblePages(string actor)
     {
         if (await Administrator(actor)) return AccessCatalog.Pages.Keys.ToArray();
-        return await Grants(actor).Where(g=>g.Action=="View" || g.Action=="Manage").Select(g=>g.Module).Distinct().ToArrayAsync();
+        var modules = await Grants(actor).Where(g=>g.Action=="View" || g.Action=="Manage").Select(g=>g.Module).Distinct().ToArrayAsync();
+        return modules.Where(AccessCatalog.Pages.ContainsKey).ToArray();
+    }
+
+    /// <summary>"module/action" entries for the modules that show every company's records, so only that scope counts.</summary>
+    public async Task<HashSet<string>> ModuleGrants(string actor)
+    {
+        var grants = await Grants(actor).Where(g=>g.Scope=="All Companies")
+            .Select(g=>new {g.Module,g.Action}).Distinct().ToListAsync();
+        return grants.Where(g=>PermissionCatalog.Standalone.Contains(g.Module)).SelectMany(g=>g.Action=="Manage" ? AccessCatalog.Actions.Select(a=>g.Module+"/"+a) : [g.Module+"/"+g.Action]).ToHashSet();
     }
 }

@@ -367,6 +367,56 @@ static class HttpChecks
             var signedIn = await member.PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string,string> {
                 ["Email"]="employee@example.org", ["Password"]=password, ["__RequestVerificationToken"]=await Token(member,"/")
             }));
+            // Ticks saved for a role decide what an ordinary employee can open and change.
+            async Task Expect(string path, System.Net.HttpStatusCode status, Dictionary<string,string>? form = null)
+            {
+                if (form != null) form["__RequestVerificationToken"] = await Token(member, "/leave/add");
+                using var reply = form == null ? await member.GetAsync(path) : await member.PostAsync(path, new FormUrlEncodedContent(form));
+                if (reply.StatusCode != status) throw new Exception($"{path}: expected {status}, got {reply.StatusCode}");
+            }
+            const System.Net.HttpStatusCode denied = System.Net.HttpStatusCode.Redirect, allowed = System.Net.HttpStatusCode.OK;
+            string[] modulePages = ["/attendance/employees","/attendance/roles","/attendance/reports","/attendance/calendar","/attendance/manual","/attendance/shifts",
+                "/attendance/manage","/attendance/admin/management","/leave/types","/payroll","/performance","/enterprise/recruitment","/enterprise/hr","/organization/companies","/work/add"];
+            foreach (var path in modulePages) await Expect(path, denied);
+            var clerkReply = await ChangeAccess("roles/save/0", new { name="Clerk", code="CLERK", company="WhitehatOne" });
+            clerkReply.EnsureSuccessStatusCode();
+            var clerk = (await clerkReply.Content.ReadFromJsonAsync<AccessRecord>())!.Id;
+            async Task Tick(params string[] cells)
+            {
+                var before = await http.GetFromJsonAsync<RoleAccess>("/access/role-access/" + clerk);
+                (await ChangeAccess("role-access/" + clerk, new { version = before!.Version, cells })).EnsureSuccessStatusCode();
+            }
+            if ((await ChangeAccess("role-access/" + clerk, new { version="x", cells=Array.Empty<string>() }, false)).StatusCode != System.Net.HttpStatusCode.BadRequest ||
+                (await ChangeAccess("role-access/" + clerk, new { version="x", cells=Array.Empty<string>() })).StatusCode != System.Net.HttpStatusCode.Conflict)
+                throw new Exception("Role ticks need an antiforgery token and the current version.");
+            (await ChangeAccess("employee-role/1", new { roleId=clerk, current=Array.Empty<int>() })).EnsureSuccessStatusCode();
+            await Tick("payroll/Create", "leave/Edit");
+            await Expect("/payroll", allowed);
+            await Expect("/payroll/add", allowed);
+            await Expect("/payroll/701/edit", denied);
+            await Expect("/leave/types", allowed);
+            await Expect("/leave/types/add", denied);
+            await Expect("/leave/types", denied, new() { ["Company"]="WhitehatOne", ["Name"]="Sneaky", ["Code"]="SNEAKY" });
+            await Expect("/payroll/components", denied, new() { ["Id"]="701", ["Name"]="Changed", ["Code"]="PAGE" });
+            await Expect("/payroll/components", denied, new() { ["input.Id"]="701", ["input.Name"]="Changed", ["input.Code"]="PAGE" });
+            await Expect("/admin-records/components/701/status", denied, new() { ["originalActive"]="true", ["operation"]="delete" });
+            await Expect("/admin-records/leave-types/701/status", denied, new() { ["originalActive"]="true", ["operation"]="delete" });
+            await Expect("/access/role-permissions", System.Net.HttpStatusCode.Forbidden);
+            foreach (var path in modulePages.Except(["/payroll", "/leave/types"])) await Expect(path, denied);
+            var clerkPage = await member.GetStringAsync("/payroll");
+            if (!clerkPage.Contains("data-module-can=\"View Create\"") || clerkPage.Contains("href=\"/attendance/employees\""))
+                throw new Exception("The page must show only the ticked actions and modules.");
+            await Tick();
+            await Expect("/payroll", denied);
+            (await ChangeAccess("employee-role/1", new { roleId=(int?)null, current=new[]{clerk} })).EnsureSuccessStatusCode();
+            foreach (var controller in new[] { typeof(StaffController), typeof(SetupController), typeof(AdminActionsController), typeof(AttendanceManagementController), typeof(OrganizationController) })
+                foreach (var action in controller.GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.DeclaredOnly))
+                    if (!action.IsDefined(typeof(PermitAttribute), false)) throw new Exception($"{controller.Name}.{action.Name} has no permission check.");
+            var sidebar = Regex.Match(await http.GetStringAsync("/attendance/calendar"), "<nav aria-label=\"Main navigation\">.*?</nav>", RegexOptions.Singleline).Value;
+            foreach (Match menu in Regex.Matches(sidebar, "<details.*?</details>", RegexOptions.Singleline))
+                if (Regex.Matches(menu.Value, "<a ").Count < 2) throw new Exception("A sidebar menu with one page must be a direct link.");
+            if (Regex.Matches(sidebar, "aria-current").Count != 1) throw new Exception("Exactly one sidebar entry must be selected.");
+
             if ((int)signedIn.StatusCode != 302 || signedIn.Headers.Location?.OriginalString != "/attendance")
                 throw new Exception("Employee login must open attendance.");
             var personal = await member.GetStringAsync("/attendance");

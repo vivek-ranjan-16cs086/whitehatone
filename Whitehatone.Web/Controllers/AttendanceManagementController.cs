@@ -3,18 +3,19 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
+using Whitehatone.Web.Models;
 
 namespace Whitehatone.Web.Controllers;
 
-[Authorize(AuthenticationSchemes = "Web", Roles = "SuperAdmin,HR")]
+[Authorize(AuthenticationSchemes = "Web")]
 [AutoValidateAntiforgeryToken]
 [Route("attendance/admin")]
 public sealed class AttendanceManagementController(Accounts db, TimeProvider clock) : Controller
 {
-    [HttpGet("management")]
+    [HttpGet("management"), Permit("attendance", "View")]
     public IActionResult Management() => View("Requests/List");
 
-    [HttpGet("management/add")]
+    [HttpGet("management/add"), Permit("attendance", "Create")]
     public IActionResult AddRequest()
     {
         ViewData["Title"] = "Add attendance request";
@@ -22,7 +23,7 @@ public sealed class AttendanceManagementController(Accounts db, TimeProvider clo
         return View("Requests/Add");
     }
 
-    [HttpGet("management/{id:int}/edit")]
+    [HttpGet("management/{id:int}/edit"), Permit("attendance", "Edit")]
     public async Task<IActionResult> EditRequest(int id)
     {
         var item = await db.Set<AttendanceRequest>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
@@ -34,7 +35,7 @@ public sealed class AttendanceManagementController(Accounts db, TimeProvider clo
         return View("Requests/Edit");
     }
 
-    [HttpPost("requests/{id:int}/edit")]
+    [HttpPost("requests/{id:int}/edit"), Permit("attendance", "Edit")]
     public async Task<IActionResult> UpdateRequest(int id, [FromForm] AttendanceRequest input)
     {
         ModelState.Remove(nameof(AttendanceRequest.SubmittedBy));
@@ -49,7 +50,7 @@ public sealed class AttendanceManagementController(Accounts db, TimeProvider clo
         return Ok(new { item.Id });
     }
 
-    [HttpGet("requests")]
+    [HttpGet("requests"), Permit("attendance", "View")]
     public async Task<IActionResult> Requests()
     {
         var rows = await (from request in db.Set<AttendanceRequest>()
@@ -64,7 +65,7 @@ public sealed class AttendanceManagementController(Accounts db, TimeProvider clo
         return Ok(rows);
     }
 
-    [HttpPost("requests")]
+    [HttpPost("requests"), Permit("attendance", "Create")]
     public async Task<IActionResult> SubmitRequest([FromForm] AttendanceRequest input)
     {
         if (!new[] { "MissedPunch", "Regularisation", "WorkFromHome" }.Contains(input.Type))
@@ -81,7 +82,7 @@ public sealed class AttendanceManagementController(Accounts db, TimeProvider clo
         return Ok(new { input.Id });
     }
 
-    [HttpPost("requests/{id:int}/decision")]
+    [HttpPost("requests/{id:int}/decision"), Permit("attendance", "Approve")]
     public async Task<IActionResult> DecideRequest(int id, [FromForm] string decision, [FromForm] string? note)
     {
         if (decision is not ("Approved" or "Rejected")) return BadRequest("Decision must be Approved or Rejected.");
@@ -95,7 +96,7 @@ public sealed class AttendanceManagementController(Accounts db, TimeProvider clo
         return Ok(new { request.Id, request.Status });
     }
 
-    [HttpPost("corrections")]
+    [HttpPost("corrections"), Permit("attendance", "Create")]
     public async Task<IActionResult> RequestCorrection([FromForm] int punchId, [FromForm] DateTimeOffset correctedAt,
         [FromForm] bool correctedCheckIn, [FromForm] string reason)
     {
@@ -118,7 +119,7 @@ public sealed class AttendanceManagementController(Accounts db, TimeProvider clo
         return Ok(new { success = true });
     }
 
-    [HttpPost("corrections/{id:int}/decision")]
+    [HttpPost("corrections/{id:int}/decision"), Permit("attendance", "Approve")]
     public async Task<IActionResult> DecideCorrection(int id, [FromForm] string decision)
     {
         if (decision is not ("Approved" or "Rejected")) return BadRequest("Decision must be Approved or Rejected.");
@@ -132,7 +133,7 @@ public sealed class AttendanceManagementController(Accounts db, TimeProvider clo
         return Ok(new { correction.Id, correction.Status });
     }
 
-    [HttpGet("statuses")]
+    [HttpGet("statuses"), Permit("attendance", "View")]
     public async Task<IActionResult> Statuses() =>
         Ok(await db.Set<AttendanceStatus>().AsNoTracking().OrderBy(s => s.Name).ToArrayAsync());
 }
