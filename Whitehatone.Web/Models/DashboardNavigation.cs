@@ -10,15 +10,14 @@ public static class DashboardNavigation
 {
     private static readonly string[] GroupOrder =
     [
-        "General", "Employee management", "Organisation", "Attendance management", "Leave management",
-        "Payroll", "Performance", "Work management", "Recruitment", "HR operations",
-        "Access management", "My workspace", "Account"
+        "General", "People", "Organisation", "Attendance", "Leave", "Payroll", "Performance",
+        "Work", "Recruitment", "Requests", "Access", "My workspace", "Account"
     ];
 
     public static string Group(string page) => page switch
     {
-        "salary-records" => "Payroll", "leave-records" => "Leave management",
-        "performance-records" => "Performance", "asset-records" or "employee-devices" => "Employee management",
+        "salary-records" => "Payroll", "leave-records" => "Leave",
+        "performance-records" => "Performance", "asset-records" or "employee-devices" => "People",
         _ => Workforce.NavigationGroup(page)
     };
 
@@ -26,7 +25,7 @@ public static class DashboardNavigation
     {
         "companies" or "branches" or "Organisation" => "building",
         "locations" => "location",
-        "workforce" or "employee-roles" or "teams" or "departments" or "Employee management" => "team",
+        "workforce" or "employee-roles" or "teams" or "departments" or "People" => "team",
         "hierarchy" => "hierarchy",
         "documents" or "responsibilities" or "role-responsibilities" or "employee-responsibilities" => "file",
         "salary-records" or "Payroll" => "wallet",
@@ -34,9 +33,9 @@ public static class DashboardNavigation
         "performance-records" or "Performance" or "grades" => "chart",
         "transfers" or "promotions" => "arrow",
         "contacts" or "Account" => "person",
-        "employee-devices" or "HR operations" => "settings",
-        "designations" or "employment-types" or "Recruitment" or "Work management" or "asset-records" => "briefcase",
-        "General" => "dashboard", "Attendance management" => "clock",
+        "employee-devices" or "Requests" => "settings",
+        "designations" or "employment-types" or "Recruitment" or "Work" or "asset-records" => "briefcase",
+        "General" => "dashboard", "Attendance" => "clock",
         _ => "shield"
     };
 
@@ -45,7 +44,10 @@ public static class DashboardNavigation
         "workforce","hierarchy","contacts","documents","transfers","promotions","employee-devices","asset-records",
         "companies","branches","locations","departments","designations","teams","employment-types","grades",
         "leave-records","salary-records","performance-records",
-        "roles","permissions","role-permissions","responsibilities","role-responsibilities","employee-roles","employee-responsibilities","authorities"
+        // Keep authorization simple in navigation. The underlying catalog remains
+        // available for existing links, while everyday administrators see only
+        // the role list, permission assignment, and employee role assignment.
+        "roles","role-permissions","employee-roles"
     ];
 
     public static NavigationGroup[] Build(ClaimsPrincipal user, IEnumerable<string> visible)
@@ -57,27 +59,21 @@ public static class DashboardNavigation
         if(user.IsInRole("SuperAdmin")) Add("General","Activity log","/dashboard/activity","history");
         if(user.IsInRole("SuperAdmin") || user.IsInRole("HR"))
         {
-            Add("Employee management","Employee directory","/attendance/employees","team");
-            Add("Employee management","Job roles","/attendance/roles","briefcase");
+            Add("People","Employee directory","/attendance/employees","team");
             Add("Organisation","Organisation catalog","/organization/companies","building");
-            Add("Organisation","Office geofences","/attendance/manage","location");
-            Add("Attendance management","Daily reports","/attendance/reports","chart");
-            Add("Attendance management","Employee calendar","/attendance/calendar","calendar");
-            Add("Attendance management","Manual attendance","/attendance/manual","clock");
-            Add("Attendance management","Requests & corrections","/attendance/admin/management","file");
-            Add("Attendance management","Shifts & policies","/attendance/shifts","clock");
-            Add("Leave management","Leave types","/leave/types","calendar");
+            Add("Attendance","Attendance center","/attendance/reports","chart");
+            Add("Leave","Leave management","/leave","calendar");
             Add("Payroll","Payroll management","/payroll","wallet");
             Add("Performance","Performance management","/performance","chart");
-            Add("Work management","Tasks & projects","/work","briefcase");
+            Add("Work","Tasks & projects","/work","briefcase");
             Add("Recruitment","Recruitment pipeline","/enterprise/recruitment","team");
-            Add("HR operations","Service requests","/enterprise/hr","file");
+            Add("Requests","HR service requests","/enterprise/hr","file");
         }
         var permitted = visible.ToHashSet(StringComparer.Ordinal);
         foreach(var page in PageOrder.Where(permitted.Contains))
         {
             var title = page == "workforce" ? "Employee profiles" : AccessCatalog.Pages[page];
-            Add(Group(page),title,"/access/"+page,Icon(page));
+            Add("Access",title,"/access/"+page,Icon(page));
         }
         Add("My workspace","Record attendance","/attendance/punch","camera");
         Add("My workspace","Attendance history","/attendance/history","history");

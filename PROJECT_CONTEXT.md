@@ -100,6 +100,32 @@ wwwroot/js/module.js         # module-specific behavior only
 
 The List view is the module entry point and contains the title/breadcrumb, compact Add New action, and list table. Add and Edit are separate focused pages, never modal or side-panel editors. Use separate List, Add, Edit, save, update, delete, and status-change actions/routes as appropriate. Adapt the Laravel example’s workflow and compactness to ASP.NET MVC/Razor conventions and the shared project layout.
 
+## HR simplification direction
+
+The HR area should follow the inspected WhitehatRealty `Backend` reference at `C:\Users\dell\Desktop\whitehat realty\Backend`: a small admin shell, a dashboard, focused module pages, and simple authorization screens. Do not expose a large collection of complex or low-value modules merely because the underlying system can support them.
+
+- Keep only modules that support a real day-to-day HR workflow. Consolidate overlapping modules and remove or hide unused, duplicate, experimental, or confusing features from navigation.
+- Follow the reference’s simple pattern: Dashboard, Activities, business modules, and Settings/Authorization. Use plain business names and a small number of clear navigation groups, such as **People**, **Attendance**, **Leave**, **Payroll**, **Reports**, and **Settings**. Do not scatter related functions across many menus.
+- Make the dashboard and navigation role-aware: users see only the modules and actions permitted by their role.
+- Keep each module focused on one job: list records, add/edit a record, and perform the few relevant actions. Avoid dense dashboards, unnecessary statistics, long explanatory text, multi-purpose screens, and competing controls.
+- Prefer sensible defaults and short forms. Hide advanced fields and actions unless they are needed by the current role or workflow.
+- Use the same List/Add/Edit layout, toolbar, search, spacing, buttons, table, 5px radius, and delete confirmation popup defined in this document for every HR module.
+
+The reference module convention is one folder/module with separate `list`, `add`, and `edit` views. Apply the same convention in Razor using `List.cshtml`, `Add.cshtml`, and `Edit.cshtml`, with one focused controller area per module. Use AJAX/server-side list loading where the dataset can grow, as in the reference’s DataTables lists.
+
+### Simple role management
+
+Role management should follow the reference’s compact **Modules** and **Operations** authorization screens and must be understandable to a non-technical administrator:
+
+- Maintain a short module registry containing the display name, navigation group, URL, icon, and sort order. Do not expose technical controller or route names.
+- Provide one compact Operations/Permissions screen where an administrator selects a role and assigns module actions in a grouped matrix.
+- Use clear actions such as `Read`, `Create`, `Update`, `Delete`, and only where required `Approve` or `Export`. Avoid implementation terms.
+- Provide Select all / Clear all per module/group and a concise summary of selected permissions.
+- Make role assignment simple from the employee/user record: choose one clear role from a searchable select, show the current role, and save explicitly.
+- Save the complete permission set transactionally and validate every role/module/action combination server-side.
+- Keep SuperAdmin/system permissions protected from accidental modification. Require the shared confirmation popup before deleting a role or changing sensitive access.
+- Enforce permissions server-side on every route and mutation; hiding a menu item is not authorization.
+
 ## API essentials
 
 - `POST /api/v1/auth/register` — registration with email, password, and invitation code.
