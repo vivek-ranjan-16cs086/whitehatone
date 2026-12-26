@@ -1,25 +1,5 @@
 /* Shared management controls follow the existing indigo dashboard palette. */
 .ui-icon { width:17px; height:17px; flex:0 0 17px; fill:none; vertical-align:middle; }
-#rail nav { padding:9px 8px 18px; }
-#rail nav details { border:0; margin:3px 0; }
-#rail nav summary { gap:10px; padding:12px 10px; border-radius:7px; min-height:42px; font-size:12px; letter-spacing:.01em; }
-#rail nav summary:hover { background:#ffffff0c; }
-#rail nav summary::after { margin-left:auto; }
-#rail nav .nav-group-label { flex:1; max-width:none; white-space:normal; color:#e9ebff; font-weight:600; }
-#rail nav a { gap:10px; margin:3px 0 3px 10px; padding:9px 10px; border-radius:6px; font-size:12px; line-height:1.4; color:#cfd4f7; }
-#rail nav a .ui-icon { opacity:.8; }
-#rail nav a:hover { background:#ffffff0d; color:white; }
-#rail nav a.selected { color:white; background:#ffffff18; box-shadow:inset 3px 0 #aab5ff; }
-#rail nav a.selected .ui-icon { opacity:1; }
-#rail nav .nav-link-label { max-width:none; white-space:normal; }
-#rail nav summary .ui-icon { color:#abb9ff; }
-@media(min-width:901px) {
-    body:not(.expanded) #rail nav { padding-inline:4px; }
-    body:not(.expanded) #rail .nav-group-label,body:not(.expanded) #rail .nav-link-label { display:none; }
-    body:not(.expanded) #rail nav a { margin-left:0; justify-content:center; padding-inline:5px; }
-    body:not(.expanded) #rail nav summary { justify-content:center; padding-inline:5px; }
-    body:not(.expanded) #rail nav summary::after { display:none; }
-}
 #overview main > .hr, #overview main > .staff, #access-manager {
     border:1px solid #e1e5f0; border-radius:9px; background:white;
     box-shadow:0 3px 12px #20305b06;
@@ -102,7 +82,6 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .ui-column-menu label { display:flex; gap:8px; align-items:center; padding:7px 12px; }
 #staff-grid[data-managed=employees] { min-width:1000px; }
 #overview main th:not(.dt-orderable-asc):not(.dt-orderable-desc) .dt-column-order { display:none; }
-#rail nav details { border-bottom:0; }
 
 /* Compact list pages and focused, full-page editors. */
 #overview main .admin-page, #access-manager { border-radius:5px; }

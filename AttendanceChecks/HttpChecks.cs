@@ -444,8 +444,8 @@ static class HttpChecks
             }));
             hrLogin.EnsureSuccessStatusCode();
             var hrDashboard = await hr.GetStringAsync("/dashboard");
-            if (!hrDashboard.Contains("id=\"dashboard-modules\"") || !hrDashboard.Contains("href=\"/leave/types\"") || hrDashboard.Contains("/dashboard/activity"))
-                throw new Exception("HR dashboard must list only permitted modules.");
+            if (hrDashboard.Contains("id=\"dashboard-modules\"") || !hrDashboard.Contains("href=\"/leave/types\"") || hrDashboard.Contains("/dashboard/activity"))
+                throw new Exception("HR dashboard must offer only permitted modules, in the sidebar alone.");
             const string manualPage = "/attendance/manual?employeeId=1";
             var manual = await hr.GetStringAsync(manualPage);
             if (!manual.Contains("Record clock-out") || !manual.Contains("href=\"/attendance/manual\""))

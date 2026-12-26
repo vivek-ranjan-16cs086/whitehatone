@@ -27,7 +27,7 @@
     <link rel="stylesheet" href="~/css/admin-reports.css" asp-append-version="true">
 }
 <link rel="stylesheet" href="~/css/management-ui.css" asp-append-version="true">
-<link rel="stylesheet" href="~/css/dashboard-home.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/sidebar.css" asp-append-version="true">
 <link rel="stylesheet" href="~/css/links.css" asp-append-version="true">
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/dataTables.min.js"></script>
@@ -61,7 +61,7 @@
 </defs></svg>
 <button class="shade" aria-label="Close navigation"></button>
 <aside id="rail">
-    <div class="identity"><span class="avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span><div>@(account.Name ?? role)<div class="online"><i></i>Online</div></div></div>
+    <div class="identity"><span class="avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span><div><span class="identity-name">@(account.Name ?? role)</span><div class="online"><i></i>Online@(account.Name != null ? " · " + role : "")</div></div></div>
     <nav aria-label="Main navigation">
         @{
             string[] accessPages;
