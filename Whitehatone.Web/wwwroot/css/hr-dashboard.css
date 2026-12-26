@@ -1,5 +1,5 @@
 /* HR dashboard. Series colours are checked for colour-blind separation; the chart also has a table view. */
-#hr-dashboard { --on-time:#3546a2; --late:#d98a00; --on-leave:#17a398; --absent-mark:#d0434a; --gap:10px; }
+#hr-dashboard { --on-time:#3546a2; --late:#d98a00; --absent-mark:#d0434a; --gap:10px; }
 .dash-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; font-size:12px; }
 .dash-filters label { display:flex; align-items:center; gap:6px; margin:0; color:#56637f; }
 .dash-filters label[hidden] { display:none; }
@@ -57,7 +57,6 @@
 .dash-state[data-state=In]::before { background:#2d8564; box-shadow:0 0 0 3px #2d856430; }
 .dash-state[data-state=Out]::before { background:var(--on-time); }
 .dash-state[data-state=Absent]::before { background:var(--absent-mark); }
-.dash-state[data-state="On leave"]::before { background:var(--on-leave); }
 .dash-late { margin-left:8px; padding:2px 6px; border-radius:var(--radius); background:#fff6e8; color:#8a5c10; font-size:11px; font-weight:600; }
 
 .dash-meters li { padding:7px 12px; }
@@ -71,7 +70,6 @@
 .dash-legend i { width:10px; height:10px; border-radius:2px; }
 [data-series=onTime] { background:var(--on-time); }
 [data-series=late] { background:var(--late); }
-[data-series=onLeave] { background:var(--on-leave); }
 [data-series=absent] { background:var(--absent-mark); }
 .dash-plot { position:relative; flex:1; min-height:0; margin:12px 14px 28px 42px; }
 .dash-line { position:absolute; left:0; right:0; border-top:1px solid #e9ecf5; }

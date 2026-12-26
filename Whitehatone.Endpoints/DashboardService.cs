@@ -10,7 +10,6 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
 
     private sealed record Person(int Id, string UserId, string Name, string Department, int OfficeId, int ShiftId,
         string Company, DateOnly? Joined, DateOnly? BirthDate, DateTime? Enrolled);
-    private sealed record Absence(int EmployeeId, DateOnly From, DateOnly To);
 
     private static DateOnly Local(DateTimeOffset time) => DateOnly.FromDateTime(time.ToOffset(Offset).DateTime);
     private static DateTimeOffset Utc(DateTime time) => new(DateTime.SpecifyKind(time, DateTimeKind.Utc));
@@ -57,7 +56,7 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
         DashboardGroup[]? departments = null, branches = null;
         if (access.Employees)
         {
-            var offices = await BranchNames();
+            var offices = await db.Set<Office>().AsNoTracking().ToDictionaryAsync(o => o.Id, o => o.Name);
             departments = Groups(p => p.Department.Length == 0 ? "Not set" : p.Department);
             branches = Groups(p => offices.GetValueOrDefault(p.OfficeId, "Not set"));
         }
@@ -65,24 +64,13 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
         return new(now, filters,
             access.Employees ? new(scoped.Length, active.Length, scoped.Length - active.Length) : null,
             day, days, departments, branches, approvals, waiting,
-            await Upcoming(access, active, company, today),
+            access.Employees ? Upcoming(active, today) : [],
             await Activity(access, inScope, filtered));
     }
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     private static string[] Names(IEnumerable<string> values) => values.Where(v => v.Length > 0)
         .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
-
-    private async Task<Dictionary<int, string>> BranchNames()
-    {
-        var names = await db.Set<Office>().AsNoTracking().ToDictionaryAsync(o => o.Id, o => o.Name);
-        var linked = await (from location in policy.Live
-                            join branch in policy.Live on location.BranchId equals (int?)branch.Id
-                            where location.Page == "locations" && branch.Page == "branches" && location.OfficeId != null
-                            select new { location.OfficeId, branch.Name }).ToListAsync();
-        foreach (var link in linked) names[link.OfficeId!.Value] = link.Name;
-        return names;
-    }
 
     private async Task<(DashboardToday, DashboardTrendDay[]?)> AttendanceFigures(Person[] staff, Person[] everyone,
         DateTimeOffset now, DateOnly today, bool trend)
@@ -94,11 +82,6 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
             .Select(p => new { p.Id, p.EmployeeId, p.Day, p.CheckIn, p.At, p.DistanceMeters, p.OfficeId, p.ShiftId }).ToListAsync();
         var logs = rows.Select(p => new Punch(p.EmployeeId, p.Day, p.CheckIn, p.At, p.DistanceMeters, Guid.Empty, p.OfficeId, p.ShiftId) { Id = p.Id })
             .ToLookup(p => (p.EmployeeId, p.Day));
-        var leave = (await db.Set<LeaveApplication>().AsNoTracking().Where(a => a.Status == "Approved" && a.EndDate >= from && a.StartDate <= today)
-            .Select(a => new { a.EmployeeId, a.StartDate, a.EndDate }).ToListAsync())
-            .Select(a => new Absence(a.EmployeeId, a.StartDate, a.EndDate)).ToLookup(a => a.EmployeeId);
-        var holidays = (await db.Set<Holiday>().AsNoTracking().Where(h => h.Active && !h.Restricted && h.HolidayDate >= from && h.HolidayDate <= today)
-            .ToListAsync()).ToLookup(h => h.HolidayDate);
         var starts = await StartDates(staff, today);
         var companies = everyone.ToDictionary(p => p.Id, p => p.Company);
         var working = rows.Where(p => companies.ContainsKey(p.EmployeeId)).Select(p => (companies[p.EmployeeId].ToUpperInvariant(), p.Day)).ToHashSet();
@@ -110,14 +93,12 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
             var report = Attendance.Calculate(person.Id, date, shift, punches, now);
             var state = punches.Length > 0 ? date == today && punches[^1].CheckIn ? "In" : "Out" :
                 date < starts[person.Id] ? "Not started" :
-                leave[person.Id].Any(a => a.From <= date && a.To >= date) ? "On leave" :
-                holidays[date].Any(h => Same(h.Company, person.Company)) ? "Holiday" :
                 date == today && now.ToOffset(Offset).DateTime <= date.ToDateTime(shift.Start).AddMinutes(shift.GraceMinutes) ? "Not due yet" :
                 date < today && !working.Contains((person.Company.ToUpperInvariant(), date)) ? "Not recorded" : "Absent";
             return (state, report);
         }
 
-        var order = new[] { "In", "Out", "Absent", "On leave", "Not due yet", "Holiday", "Not started" };
+        var order = new[] { "In", "Out", "Absent", "Not due yet", "Not started" };
         var list = staff.Select(person =>
         {
             var (state, report) = Classify(person, today);
@@ -125,8 +106,8 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
                 report.Punches.LastOrDefault(p => !p.CheckIn)?.At, report.WorkedMinutes);
         }).OrderBy(p => Array.IndexOf(order, p.State)).ThenBy(p => p.Name).ToArray();
         int Count(string state) => list.Count(p => p.State == state);
-        var figures = new DashboardToday(Count("In") + Count("Out"), list.Count(p => p.Late), Count("On leave"), Count("Absent"),
-            Count("Not due yet"), Count("Holiday"), Count("In"), list);
+        var figures = new DashboardToday(Count("In") + Count("Out"), list.Count(p => p.Late), Count("Absent"),
+            Count("Not due yet"), Count("In"), list);
         if (!trend) return (figures, null);
 
         var days = Enumerable.Range(0, TrendDays).Select(index => from.AddDays(index)).Select(date =>
@@ -134,9 +115,8 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
             var results = staff.Select(person => Classify(person, date)).ToArray();
             var present = results.Count(r => r.Report.Punches.Length > 0);
             var late = results.Count(r => r.Report.Late);
-            var holiday = holidays[date].FirstOrDefault(h => staff.Any(p => Same(p.Company, h.Company)))?.Name;
-            return new DashboardTrendDay(date, present - late, late, results.Count(r => r.State == "On leave"),
-                results.Count(r => r.State == "Absent"), results.Any(r => r.State is "In" or "Out" or "On leave" or "Absent"), holiday);
+            return new DashboardTrendDay(date, present - late, late,
+                results.Count(r => r.State == "Absent"), results.Any(r => r.State is "In" or "Out" or "Absent"));
         }).ToArray();
         return (figures, days);
     }
@@ -169,7 +149,7 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
             items.AddRange(from r in requests where scope.ContainsKey(r.EmployeeId)
                 select new DashboardApproval("request", r.Id, scope[r.EmployeeId].Name,
                     r.Type switch { "MissedPunch" => "Missed punch", "WorkFromHome" => "Work from home", _ => r.Type } + $" · {r.RequestDate:dd MMM}",
-                    r.Reason, r.SubmittedUtc, access.ApproveAttendance, null));
+                    r.Reason, r.SubmittedUtc, access.ApproveAttendance));
             var corrections = await (from c in db.Set<AttendanceCorrection>().AsNoTracking()
                                      join p in db.Set<Punch>() on c.PunchId equals p.Id
                                      where c.Status == "Pending"
@@ -177,50 +157,22 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
             items.AddRange(from c in corrections where scope.ContainsKey(c.EmployeeId)
                 select new DashboardApproval("correction", c.Id, scope[c.EmployeeId].Name,
                     $"Correct {(c.CorrectedCheckIn ? "clock-in" : "clock-out")} to {c.CorrectedAt.ToOffset(Offset):dd MMM, HH:mm}",
-                    c.Reason, c.RequestedUtc, access.ApproveAttendance, null));
-        }
-        if (access.Leave)
-        {
-            var leave = await (from a in db.Set<LeaveApplication>().AsNoTracking()
-                               join t in db.Set<LeaveType>() on a.LeaveTypeId equals t.Id
-                               where a.Status == "Pending"
-                               select new { a.Id, a.EmployeeId, Type = t.Name, a.StartDate, a.EndDate, a.RequestedDays, a.Reason, a.SubmittedUtc }).ToListAsync();
-            var levels = (await (from step in db.Set<LeaveApproval>().AsNoTracking()
-                                 join a in db.Set<LeaveApplication>() on step.ApplicationId equals a.Id
-                                 where a.Status == "Pending" && step.Status == "Pending"
-                                 select new { step.ApplicationId, step.Level, step.ApproverId }).ToListAsync()).ToLookup(s => s.ApplicationId);
-            foreach (var a in leave.Where(a => scope.ContainsKey(a.EmployeeId)))
-            {
-                var person = scope[a.EmployeeId];
-                var approver = levels[a.Id].OrderBy(s => s.Level).FirstOrDefault()?.ApproverId;
-                var blocked = !access.ApproveLeave ? null : person.UserId == access.Actor ? "Your own request" :
-                    approver != null && approver != access.Actor ? "Waiting for another approver" : null;
-                items.Add(new("leave", a.Id, person.Name, $"{a.Type} · {a.StartDate:dd MMM}" +
-                    (a.EndDate == a.StartDate ? "" : $" – {a.EndDate:dd MMM}") + $" ({a.RequestedDays:0.##} {(a.RequestedDays == 1 ? "day" : "days")})",
-                    a.Reason, a.SubmittedUtc, access.ApproveLeave && blocked == null, blocked));
-            }
+                    c.Reason, c.RequestedUtc, access.ApproveAttendance));
         }
         return (items.OrderByDescending(i => i.CanDecide).ThenBy(i => i.At).Take(ApprovalSize).ToArray(), items.Count);
     }
 
-    private async Task<DashboardEvent[]> Upcoming(DashboardAccess access, Person[] active, string? company, DateOnly today)
+    private static DashboardEvent[] Upcoming(Person[] active, DateOnly today)
     {
-        var until = today.AddDays(90);
-        var holidays = await db.Set<Holiday>().AsNoTracking().Where(h => h.Active && h.HolidayDate >= today && h.HolidayDate <= until).ToListAsync();
-        var several = holidays.Select(h => h.Company).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1;
-        var events = holidays.Where(h => company == null || Same(h.Company, company)).Select(h => new DashboardEvent("holiday", h.HolidayDate, h.Name,
-            string.Join(" · ", new[] { h.Restricted ? "Optional holiday" : "Holiday", several && company == null ? h.Company : null }.OfType<string>()))).ToList();
-        if (access.Employees)
+        var events = new List<DashboardEvent>();
+        var soon = today.AddDays(30);
+        foreach (var p in active)
         {
-            var soon = today.AddDays(30);
-            foreach (var p in active)
+            if (p.BirthDate is { } born && Next(born, today) is var birthday && birthday <= soon) events.Add(new("birthday", birthday, p.Name, "Birthday"));
+            if (p.Joined is { } joined && Next(joined, today) is var date && date <= soon && date.Year > joined.Year)
             {
-                if (p.BirthDate is { } born && Next(born, today) is var birthday && birthday <= soon) events.Add(new("birthday", birthday, p.Name, "Birthday"));
-                if (p.Joined is { } joined && Next(joined, today) is var date && date <= soon && date.Year > joined.Year)
-                {
-                    var years = date.Year - joined.Year;
-                    events.Add(new("anniversary", date, p.Name, $"{years} {(years == 1 ? "year" : "years")} with the company"));
-                }
+                var years = date.Year - joined.Year;
+                events.Add(new("anniversary", date, p.Name, $"{years} {(years == 1 ? "year" : "years")} with the company"));
             }
         }
         return events.OrderBy(e => e.Day).ThenBy(e => e.Title).Take(ListSize).ToArray();
@@ -250,10 +202,6 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
                 .Take(ListSize).ToListAsync())
                 Add("request", r.EmployeeId, "Sent an attendance request · " + r.Status, r.SubmittedUtc);
         }
-        if (access.Leave)
-            foreach (var a in await db.Set<LeaveApplication>().AsNoTracking().Where(a => !filtered || ids.Contains(a.EmployeeId)).OrderByDescending(a => a.Id)
-                .Take(ListSize).ToListAsync())
-                Add("leave", a.EmployeeId, $"Applied for leave from {a.StartDate:dd MMM} · {a.Status}", a.SubmittedUtc);
         if (access.Employees)
             foreach (var e in await db.Set<EmploymentEvent>().AsNoTracking().Where(e => !filtered || ids.Contains(e.EmployeeId)).OrderByDescending(e => e.Id)
                 .Take(ListSize).Select(e => new { e.EmployeeId, e.Operation, e.At, Added = e.BeforeJson == null }).ToListAsync())

@@ -22,23 +22,12 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
         ["employee-responsibilities"] = ["EmployeeId","ResponsibilityId"],
         ["hierarchy"] = ["EmployeeId","ManagerId"],
         ["authorities"] = ["EmployeeId","Module","Action","Scope","Priority"],
-        ["companies"] = ["Name","Company","Code","Description"],
-        ["branches"] = ["Name","Company","Code","Description"],
-        ["departments"] = ["Name","Company","Code","Description"],
-        ["designations"] = ["Name","Company","Code","Description"],
-        ["teams"] = ["Name","Company","Code","Department","Description"],
-        ["employment-types"] = ["Name","Company","Code","Description"],
-        ["grades"] = ["Name","Company","Code","Priority","Description"],
-        ["locations"] = ["Name","Company","Code","BranchId","Latitude","Longitude","RadiusMeters"],
-        ["workforce"] = ["Name","Email","Company","Department","Designation","OfficeId","ShiftId","TeamId","GradeId","EffectiveDate","Category"],
+        ["workforce"] = ["Name","Email","Company","Department","Designation","OfficeId","ShiftId","EffectiveDate","Category"],
         ["documents"] = ["Name","EmployeeId","Category","FileContent"],
         ["contacts"] = ["Name","EmployeeId","Category","Description"],
         ["transfers"] = ["EmployeeId","OfficeId","Department","EffectiveDate","Description"],
         ["promotions"] = ["EmployeeId","Designation","EffectiveDate","Description"],
-        ["salary-records"] = ["Name","EmployeeId","Amount","Category","Description","EffectiveDate"],
         ["employee-devices"] = ["Name","EmployeeId","Category","Description","EffectiveDate"],
-        ["leave-records"] = ["Name","EmployeeId","Category","Description","EffectiveDate"],
-        ["performance-records"] = ["Name","EmployeeId","Category","Description","EffectiveDate"],
         ["asset-records"] = ["Name","EmployeeId","Category","Description","EffectiveDate"],
     };
 
@@ -79,11 +68,6 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
                 var value = property.GetValue(input);
                 property.SetValue(record, value is string s ? s.Trim() : value);
             }
-            if (id!=0 && page is "departments" or "designations" or "employment-types")
-            {
-                var previousName=db.Entry(record).OriginalValues.GetValue<string>("Name");
-                if(previousName!=record.Name) await Workforce.CheckDependencies(db,new AccessRecord{Id=id,Name=previousName,Company=record.Company,Page=page});
-            }
             if (page == "modules") await PrepareModule(record);
             if (Workforce.Modules.Contains(page)) await Workforce.Prepare(db,policy,record,input,actor);
             else await Validate(record);
@@ -93,7 +77,6 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
         }
         else if (operation == "archive")
         {
-            await Workforce.CheckDependencies(db,record);
             if (await db.Set<AccessRecord>().AnyAsync(r => !r.Archived && (r.RoleId == id || r.PermissionId == id || r.ResponsibilityId == id)))
                 throw new AccessConflict("Remove dependent assignments before archiving.");
             record.Archived = true;

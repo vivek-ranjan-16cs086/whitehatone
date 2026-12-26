@@ -52,12 +52,11 @@ public abstract partial class AccessDataController
                 .Select(r=>new{r.Name,r.Frequency,r.Outcome}).ToListAsync();
             return Json(new{roles=await roles.Select(r=>r.Name).ToListAsync(),responsibilities});
         }
-        var page=tab switch{"leaves"=>"leave-records","salary"=>"salary-records","documents"=>"documents",
-            "performance"=>"performance-records","assets"=>"asset-records",_=>null};
+        var page=tab switch{"documents"=>"documents","assets"=>"asset-records",_=>null};
         if(page==null)return NotFound();
         if(!await policy.Administrator(Actor) && !await policy.HasGrant(Actor,page,"View"))return StatusCode(403);
         return Json(await (await policy.Allowed(Actor,page,"View")).Where(r=>r.EmployeeId==id && !r.Archived)
-            .OrderByDescending(r=>r.Id).Take(100).Select(r=>new{r.Id,r.Name,r.Category,r.Description,r.Amount,r.EffectiveDate}).ToListAsync());
+            .OrderByDescending(r=>r.Id).Take(100).Select(r=>new{r.Id,r.Name,r.Category,r.Description,r.EffectiveDate}).ToListAsync());
     }
 
     [HttpPost("workforce/profile/{id:int}/personal")]

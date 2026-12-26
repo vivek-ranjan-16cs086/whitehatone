@@ -1,8 +1,0 @@
-@{ Layout = "_Dashboard"; ViewData["Title"] = "Candidates"; }
-<partial name="_PageHeader" model='new PageHeader("Candidates", "Candidates", "/enterprise/recruitment")' />
-<section class="hr admin-page">
-    <div class="module-toolbar" data-module-toolbar data-search="Search candidates..."><a class="btn btn-primary module-add" href="/enterprise/recruitment/add">Add New</a></div>
- @Html.AntiForgeryToken()
- <div class="table-responsive"><table id="candidate-grid" class="table table-striped"><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Created</th></tr></thead></table></div>
-</section>
-<script src="~/js/module-pages.js" asp-append-version="true"></script>

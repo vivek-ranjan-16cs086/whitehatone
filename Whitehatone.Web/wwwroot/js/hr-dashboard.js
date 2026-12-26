@@ -3,7 +3,7 @@
     const root = document.getElementById("hr-dashboard"), form = document.getElementById("dash-filters");
     const updated = document.getElementById("dash-updated"), {company, department} = form.elements;
     const zone = "Asia/Kolkata", poll = 60000, trendEvery = 5;
-    const series = [["onTime", "On time"], ["late", "Late"], ["onLeave", "On leave"], ["absent", "Absent"]];
+    const series = [["onTime", "On time"], ["late", "Late"], ["absent", "Absent"]];
     let data = null, trend = [], days = 7, view = "chart", loadedAt = 0, sequence = 0, ticks = 0, stopped = false;
 
     // Every value from the server is added as text, never as markup.
@@ -68,7 +68,7 @@
     const tip = el("div", "dash-tip");
     tip.hidden = true;
     root.append(tip);
-    const note = day => day.holiday ? day.holiday : day.recorded ? "" : "No attendance recorded";
+    const note = day => day.recorded ? "" : "No attendance recorded";
     function showTip(column, day) {
         tip.replaceChildren(el("strong", "", date(day.day, {weekday:"short", day:"2-digit", month:"short"})), ...series.map(([key, label]) => {
             const mark = el("i");
@@ -128,7 +128,6 @@
     }
 
     const routes = {
-        leave:{url:id => "/leave/applications/" + id + "/", noun:"leave application"},
         request:{url:id => "/attendance/admin/requests/" + id + "/decision", noun:"attendance request"},
         correction:{url:id => "/attendance/admin/corrections/" + id + "/decision", noun:"attendance correction"}
     };
@@ -137,7 +136,7 @@
         const button = HrUI.button(label, status === "Approved" ? "check" : "close", () => HrUI.perform(button, async () => {
             const body = new FormData();
             body.set("decision", status);
-            try { await HrUI.request(route.url(item.id) + (item.kind === "leave" ? label.toLowerCase() : ""), {method:"POST", body}); }
+            try { await HrUI.request(route.url(item.id), {method:"POST", body}); }
             finally { load().catch(() => {}); }
             HrUI.toast(item.employee + ": " + route.noun + " " + status.toLowerCase() + ".");
         }, {title:label + " " + route.noun + "?", message:item.employee + " – " + item.title, label:"Yes, " + label.toLowerCase() + " it!"}), status === "Rejected");
@@ -153,7 +152,7 @@
         count.hidden = !data.approvalTotal;
         host.querySelector("ul").replaceChildren(...(data.approvals.length ? data.approvals.map(item => el("li", "",
             el("div", "dash-text", el("strong", "", item.employee), el("span", "", item.title), item.detail && el("small", "", item.detail)),
-            item.canDecide ? el("div", "dash-actions", decide(item, "Approve", "Approved"), decide(item, "Reject", "Rejected")) : item.blocked && el("small", "", item.blocked))) : [empty("Nothing is waiting for approval.")]),
+            item.canDecide ? el("div", "dash-actions", decide(item, "Approve", "Approved"), decide(item, "Reject", "Rejected")) : null)) : [empty("Nothing is waiting for approval.")]),
             ...(data.approvalTotal > data.approvals.length ? [empty("Showing the first " + data.approvals.length + " of " + data.approvalTotal + ".")] : []));
         // Redrawing must not take the keyboard position away.
         if (focused) host.querySelector("[data-key=\"" + focused + "\"]")?.focus({preventScroll:true});
@@ -164,11 +163,11 @@
     const icon = (kind, icons) => el("span", "dash-icon", HrUI.icon(icons[kind]));
     function lists() {
         list("upcoming", data.upcoming, "Nothing in the coming weeks.", item => el("li", "",
-            icon(item.kind, {holiday:"calendar", birthday:"person", anniversary:"briefcase"}),
+            icon(item.kind, {birthday:"person", anniversary:"briefcase"}),
             el("div", "dash-text", el("strong", "", item.title), el("small", "", item.detail)),
             el("time", "", item.day === today() ? "Today" : date(item.day, {weekday:"short", day:"2-digit", month:"short"}))));
         list("activity", data.activity, "No activity yet.", item => el("li", "",
-            icon(item.kind, {attendance:"clock", request:"file", leave:"calendar", employee:"person"}),
+            icon(item.kind, {attendance:"clock", request:"file", employee:"person"}),
             el("div", "dash-text", el("strong", "", item.employee), el("small", "", item.text)), el("time", "", when(item.at))));
         for (const [id, groups] of [["departments", data.departments], ["branches", data.branches]]) {
             const largest = Math.max(1, ...(groups || []).map(group => group.total));
@@ -202,8 +201,8 @@
             stopped = false;
             if (result.trend) trend = result.trend;
             else if (trend.length && result.today && trend.at(-1).day === today()) {
-                const {present, late, onLeave, absent} = result.today;
-                Object.assign(trend.at(-1), {onTime:present - late, late, onLeave, absent, recorded:present + onLeave + absent > 0});
+                const {present, late, absent} = result.today;
+                Object.assign(trend.at(-1), {onTime:present - late, late, absent, recorded:present + absent > 0});
             }
             render();
         } catch (error) {

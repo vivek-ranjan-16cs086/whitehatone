@@ -6,7 +6,7 @@
     // Built per role, so a user without a module never receives its panel or its figures.
     var figures = new List<(string Key, string Label, string Icon, string? Show)>();
     if (Model.Employees) { figures.AddRange([("total", "Total employees", "team", null), ("active", "Active", "check", null), ("inactive", "Inactive", "power", null)]); }
-    if (Model.Attendance) { figures.AddRange([("present", "Present today", "clock", "present"), ("late", "Late today", "warning", "late"), ("onLeave", "On leave today", "calendar", "On leave"), ("absent", "Absent today", "close", "Absent")]); }
+    if (Model.Attendance) { figures.AddRange([("present", "Present today", "clock", "present"), ("late", "Late today", "warning", "late"), ("absent", "Absent today", "close", "Absent")]); }
 }
 @if (TempData["SignedIn"] is true) { <p class="notice" role="status">You have successfully logged in!</p> }
 <div id="hr-dashboard" aria-busy="true">
@@ -42,7 +42,7 @@
                 <div class="dash-body" data-trend></div>
             </section>
         }
-        @if (Model.Attendance || Model.Leave)
+        @if (Model.Attendance)
         {
             <section class="dash-panel" id="dash-approvals"><header><h2>Pending approvals <span class="dash-count" hidden></span></h2></header><ul class="dash-list dash-body"></ul></section>
         }
@@ -52,15 +52,15 @@
                 <header><h2>Live attendance</h2><span class="dash-note"></span>
                     <label><span class="visually-hidden">Show employees</span><select>
                         <option value="">Everyone</option><option value="present">Present</option><option value="In">Clocked in</option><option value="Out">Clocked out</option>
-                        <option value="late">Late</option><option value="Absent">Absent</option><option value="On leave">On leave</option><option value="Not due yet">Not due yet</option>
+                        <option value="late">Late</option><option value="Absent">Absent</option><option value="Not due yet">Not due yet</option>
                     </select></label></header>
                 <div class="dash-body"><table><thead><tr><th>Employee</th><th>Status</th><th>First in</th><th>Last out</th><th>Hours</th></tr></thead><tbody></tbody></table></div>
             </section>
         }
-        <section class="dash-panel" id="dash-upcoming"><header><h2>@(Model.Employees ? "Holidays, birthdays & anniversaries" : "Upcoming holidays")</h2></header><ul class="dash-list dash-body"></ul></section>
         @if (Model.Employees)
         {
-            foreach (var (id, title) in new[] { ("departments", "Departments"), ("branches", "Branches") })
+            <section class="dash-panel" id="dash-upcoming"><header><h2>Birthdays &amp; anniversaries</h2></header><ul class="dash-list dash-body"></ul></section>
+            foreach (var (id, title) in new[] { ("departments", "Departments"), ("branches", "Offices") })
             {
                 <section class="dash-panel" id="dash-@id"><header><h2>@title</h2><span class="dash-note">@(Model.Attendance ? "Present today / active" : "Active employees")</span></header><ul class="dash-list dash-meters dash-body"></ul></section>
             }

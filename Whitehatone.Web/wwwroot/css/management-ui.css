@@ -143,7 +143,6 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
     #overview main .admin-page .table-responsive { padding-inline:10px; }
     .page-header { padding:10px 12px; }
 }
-#overview main .module-toolbar #organization-kind { width:130px; }
 #overview main .admin-form-actions .btn-primary { background:var(--blue); border-color:var(--blue); }
 #overview main .admin-form-actions .btn-primary:hover { background:var(--blue-hover); }
 

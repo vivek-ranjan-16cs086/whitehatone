@@ -14,7 +14,7 @@ namespace Whitehatone.Web.Controllers;
 [AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("account")]
-public class AccountController(Accounts db, UserManager<IdentityUser> users, ActivityHistory history) : Controller
+public class AccountController(Accounts db, UserManager<IdentityUser> users) : Controller
 {
     private async Task<bool> Save(IdentityUser user, string key, string? value)
     {
@@ -106,7 +106,6 @@ public class AccountController(Accounts db, UserManager<IdentityUser> users, Act
             foreach (var error in result.Errors) ModelState.AddModelError("", error.Description);
             return View(model);
         }
-        history.Record(user.Id, "Password changed", HttpContext);
         await HttpContext.SignOutAsync("Web");
         TempData["AccountMessage"] = "Password changed. Sign in with your new password.";
         return LocalRedirect("/");

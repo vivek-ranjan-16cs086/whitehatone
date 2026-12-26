@@ -30,18 +30,15 @@ internal static class AccessChecks
         // 18:29 and 18:30 UTC are the last minute of 10 March and the first of 11 March in India.
         foreach(var (name,at) in new[]{("Before",new DateTime(2026,3,9,18,29,0)),("Start",new DateTime(2026,3,9,18,30,0)),("End",new DateTime(2026,3,10,18,29,0)),("After",new DateTime(2026,3,10,18,30,0))})
         {
-            db.Add(new AccessRecord{Page="grades",Name=name,Code="LD-"+name,Company="Dates",CreatedAt=at,UpdatedAt=at});
-            db.Add(new OrganizationCatalog{Kind="departments",Name=name,Code="LD-"+name,CreatedUtc=new(at,TimeSpan.Zero),UpdatedUtc=new(at,TimeSpan.Zero)});
+            db.Add(new AccessRecord{Page="asset-records",Name=name,Code="LD-"+name,Company="Dates",CreatedAt=at,UpdatedAt=at});
         }
         db.Add(new Employee("dated@example.test","Dated employee","Dates","Staff",1,1){Id=890,UserId="dated"});
         db.Add(new EmployeeDetails{EmployeeId=890,Joined=day});
         await db.SaveChangesAsync();db.ChangeTracker.Clear();
         var access=new Whitehatone.Web.Controllers.AccessController(db,policy,changes){ControllerContext=context};
-        Require(Rows(await access.List("grades",sort:"createdAt",date:day)),2,"access records");
-        var csv=System.Text.Encoding.UTF8.GetString(((Microsoft.AspNetCore.Mvc.FileContentResult)await access.Output("grades","csv",null,"name,createdAt",false,day)).FileContents);
+        Require(Rows(await access.List("asset-records",sort:"createdAt",date:day)),2,"access records");
+        var csv=System.Text.Encoding.UTF8.GetString(((Microsoft.AspNetCore.Mvc.FileContentResult)await access.Output("asset-records","csv",null,"name,createdAt",false,day)).FileContents);
         if(!csv.Contains("10 Mar 2026, 23:59") || csv.Contains("After")) throw new Exception("List dates: export "+csv);
-        var organisation=new Whitehatone.Web.Controllers.OrganizationController(db,TimeProvider.System){ControllerContext=context};
-        Require(Rows(await organisation.Data("departments",sort:"createdUtc",date:day)),2,"organisation lists");
         var staff=new Whitehatone.Web.Controllers.StaffController(null!,db,null!,policy){ControllerContext=context};
         Require(Rows(await staff.EmployeeData(sort:"joined",descending:true,date:day)),1,"employees");
         await db.Set<EmployeeDetails>().Where(d=>d.EmployeeId==890).ToListAsync().ContinueWith(t=>db.RemoveRange(t.Result));
@@ -60,42 +57,51 @@ internal static class AccessChecks
             throw new Exception("Module list: expected "+typeof(T).Name);
         }
         db.ChangeTracker.Clear();
+        // Rows and ticks left behind by a removed module are neither offered nor effective, and its name stays reserved.
+        db.Add(new AccessRecord{Page="modules",Name="Payroll",Code="payroll",Category="Payroll",Revision=1});
+        db.Add(new AccessRecord{Page="permissions",Name="Payroll / View",Code="payroll/View",Module="payroll",Action="View",Revision=1});
+        await db.SaveChangesAsync();db.ChangeTracker.Clear();
+        Require((await policy.Modules()).All(m=>m.Key!="payroll") && !(await policy.ModuleTitles()).ContainsKey("payroll"),"a removed module is not offered");
+        foreach(var page in new[]{"modules","permissions"})
+            Require(!await (await policy.Allowed("root",page,"View")).AnyAsync(r=>r.Code!.StartsWith("payroll")),"a removed module is listed under "+page);
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","modules","save",0,new AccessRecord{Name="Payroll"}));
+        db.RemoveRange(await db.Set<AccessRecord>().Where(r=>r.Code!.StartsWith("payroll")).ToListAsync());await db.SaveChangesAsync();
         await changes.RegisterModules("u3");
         Require(!await db.Set<AccessRecord>().AnyAsync(r=>r.Page=="modules"),"only an administrator registers modules");
         var role=await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page=="roles" && r.Code=="CLERK");
         async Task<RoleAccess> Load() => await changes.RoleAccess("root",role.Id) ?? throw new Exception("Missing role.");
         async Task Save(params string[] cells) => await changes.SaveRoleAccess("root",role.Id,new((await Load()).Version,cells));
         await changes.SaveEmployeeRole("root",3,new(role.Id,[]));
-        await Save("payroll/View","salary-records/View");
+        await Save("attendance/View","asset-records/View");
         await changes.RegisterModules("root");await changes.RegisterModules("root");
         Require(await db.Set<AccessRecord>().CountAsync(r=>r.Page=="modules")==PermissionCatalog.Modules.Length,"registered once");
-        Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View"]),"registering changes nobody's access");
+        Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View"]),"registering changes nobody's access");
         async Task<AccessRecord> Row(string key){db.ChangeTracker.Clear();return await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page=="modules" && r.Code==key);}
         async Task Change(string operation,string key,Action<AccessRecord> edit){var row=await Row(key);edit(row);await changes.Apply("root","modules",operation,row.Id,row);db.ChangeTracker.Clear();}
 
-        await Change("save","payroll",r=>{r.Name="Pay desk";r.Code="roles";});
-        Require((await policy.Modules()).Single(m=>m.Key=="payroll").Title=="Pay desk","renaming keeps the key");
+        await Change("save","attendance",r=>{r.Name="Pay desk";r.Code="roles";});
+        Require((await policy.Modules()).Single(m=>m.Key=="attendance").Title=="Pay desk","renaming keeps the key");
         foreach(var (off,on) in new[]{("archive","restore"),("status","status")})
         {
-            await Change(off,"payroll",r=>r.Active=off!="status");
-            Require((await policy.ModuleGrants("u3")).Count==0 && (await policy.Modules()).All(m=>m.Key!="payroll"),off+" stops the ticks");
-            await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Save("payroll/View"));
-            await Save("salary-records/View","salary-records/Edit");
-            await Change(on,"payroll",r=>r.Active=true);
-            Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View"]),on+" brings the ticks back");
+            await Change(off,"attendance",r=>r.Active=off!="status");
+            Require((await policy.ModuleGrants("u3")).Count==0 && (await policy.Modules()).All(m=>m.Key!="attendance"),off+" stops the ticks");
+            await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Save("attendance/View"));
+            await Save("asset-records/View","asset-records/Edit");
+            await Change(on,"attendance",r=>r.Active=true);
+            Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View"]),on+" brings the ticks back");
         }
-        await Change("archive","salary-records",_=>{});
-        Require(!await policy.HasGrant("u3","salary-records","View") && !(await policy.VisiblePages("u3")).Contains("salary-records"),"scoped modules stop too");
+        await Change("archive","asset-records",_=>{});
+        Require(!await policy.HasGrant("u3","asset-records","View") && !(await policy.VisiblePages("u3")).Contains("asset-records"),"scoped modules stop too");
 
         var added=await changes.Apply("root","modules","save",0,new AccessRecord{Name="Visitor Desk",Code="roles"});
         Require(added is {Code:"visitor-desk",Category:"Other"},"key comes from the name");
-        await Save("payroll/View","visitor-desk/Create");
-        Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View","visitor-desk/View","visitor-desk/Create"]),"an added module can be ticked");
-        foreach(var name in new[]{"Roles","role permissions","Visitor desk","Payroll","---",""})
+        await Save("attendance/View","visitor-desk/Create");
+        Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View","visitor-desk/View","visitor-desk/Create"]),"an added module can be ticked");
+        foreach(var name in new[]{"Roles","role permissions","Visitor desk","Attendance","---",""})
             await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","modules","save",0,new AccessRecord{Name=name}));
         await Reject<AccessDenied>(()=>changes.Apply("u3","modules","save",0,new AccessRecord{Name="Sneaky"}));
         await Change("archive","visitor-desk",_=>{});
-        Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View"]),"deleting an added module");
+        Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View"]),"deleting an added module");
         await changes.SaveEmployeeRole("root",3,new(null,[role.Id]));
     }
 
@@ -122,54 +128,34 @@ internal static class AccessChecks
         In(901,today,9,0);await db.SaveChangesAsync();
         In(902,today,9,30);await db.SaveChangesAsync();In(902,today,10,15,false);
         In(901,today.AddDays(-2),9,5);await db.SaveChangesAsync();In(901,today.AddDays(-2),18,0,false);
-        var type1=new LeaveType{Company="Dash Co",Code="D",Name="Dash leave"};db.Add(type1);await db.SaveChangesAsync();
-        LeaveApplication Leave(int id,DateOnly from,DateOnly to,string status,decimal days)
-        { var a=new LeaveApplication{EmployeeId=id,LeaveTypeId=type1.Id,StartDate=from,EndDate=to,Status=status,RequestedDays=days,SubmittedUtc=now};db.Add(a);return a; }
-        Leave(903,today,today,"Approved",1);
-        var first=Leave(901,today.AddDays(5),today.AddDays(6),"Pending",2);var second=Leave(902,today.AddDays(5),today.AddDays(5),"Pending",1);
-        db.Add(new LeaveLedger{EmployeeId=901,LeaveTypeId=type1.Id,EntryDate=today,EntryType="Credit",Days=5,BalanceAfter=5,ReferenceType="Test",Actor="root",CreatedUtc=now});
-        db.AddRange(new Holiday{Company="Dash Co",Name="Past holiday",HolidayDate=today.AddDays(-3)},new Holiday{Company="Dash Co",Name="Next holiday",HolidayDate=today.AddDays(3)});
         var punch=await db.Set<Punch>().FirstAsync(p=>p.EmployeeId==902);
         db.Add(new AttendanceCorrection{PunchId=punch.Id,OriginalAt=punch.At,CorrectedAt=punch.At,Reason="Test",RequestedBy="d2",RequestedUtc=now});
         db.Add(new AttendanceRequest{EmployeeId=904,Type="MissedPunch",RequestDate=today,Reason="Test",SubmittedBy="d4",SubmittedUtc=now});
         await db.SaveChangesAsync();db.ChangeTracker.Clear();
 
         var service=new DashboardService(db,policy,clock);
-        var access=new DashboardAccess("d1",true,true,true,true,true);
+        var access=new DashboardAccess(true,true,true);
         var result=await service.Load(access,"Dash Co",null,true);
         Require(result.Headcount is {Total:5,Active:4,Inactive:1},"headcount "+result.Headcount);
-        Require(result.Today is {Present:2,Late:1,OnLeave:1,Absent:1,ClockedIn:1,NotDue:0},"today "+result.Today);
+        Require(result.Today is {Present:2,Late:1,Absent:2,ClockedIn:1,NotDue:0},"today "+result.Today);
         Require(result.Today!.People.Single(p=>p.Id==901).WorkedMinutes==120 && result.Today.People.Single(p=>p.Id==902).WorkedMinutes==45,"working hours");
         DashboardTrendDay Day(int back)=>result.Trend!.Single(d=>d.Day==today.AddDays(-back));
-        Require(Day(0) is {OnTime:1,Late:1,OnLeave:1,Absent:1},"trend today "+Day(0));
+        Require(Day(0) is {OnTime:1,Late:1,Absent:2},"trend today "+Day(0));
         Require(Day(2) is {OnTime:1,Late:0,Absent:2},"employees who had not joined are not absent "+Day(2));
-        Require(Day(1) is {Recorded:false,Absent:0} && Day(3) is {Holiday:"Past holiday",Absent:0},"days off");
+        Require(Day(1) is {Recorded:false,Absent:0} && Day(3) is {Recorded:false,Absent:0},"days off");
         Require(result.Departments is [{Name:"Dash team",Total:4,Present:2}],"departments");
-        Require(result.Approvals.Length==4 && result.ApprovalTotal==4 && result.Approvals.Single(a=>a.Kind=="leave" && a.Id==first.Id) is {CanDecide:false},"approvals");
-        Require(result.Upcoming.Select(e=>e.Kind).SequenceEqual(["birthday","holiday","anniversary","anniversary","anniversary"]) && result.Upcoming[2].Detail=="2 years with the company","upcoming");
+        Require(result.Approvals.Length==2 && result.ApprovalTotal==2 && result.Approvals.All(a=>a.CanDecide),"approvals");
+        Require(result.Upcoming.Select(e=>e.Kind).SequenceEqual(["birthday","anniversary","anniversary","anniversary"]) && result.Upcoming[1].Detail=="2 years with the company","upcoming");
         Require(result.Activity.Length>0 && result.Activity.All(a=>a.Employee.StartsWith("Dash")),"activity scope");
         var other=await service.Load(access,"Dash Co","Dash other",false);
         Require(other is {Headcount:{Total:1,Active:0},Trend:null,ApprovalTotal:0} && other.Filters.Departments.Length==2,"department filter");
-        var limited=await service.Load(new("d1",false,false,true,false,false),null,null,true);
-        Require(limited is {Headcount:null,Today:null,Trend:null,Departments:null} && limited.Approvals.All(a=>a.Kind=="leave" && !a.CanDecide) && limited.Activity.All(a=>a.Kind=="leave") && limited.Upcoming.All(e=>e.Kind=="holiday"),"role visibility");
-        var early=await new DashboardService(db,policy,new FixedClock(new DateTimeOffset(2026,6,15,8,0,0,zone).ToUniversalTime())).Load(access,"Dash Co",null,false);
-        Require(early.Today is {Absent:0,Holiday:4},"holiday today");
-        early=await new DashboardService(db,policy,new FixedClock(new DateTimeOffset(2026,6,16,8,0,0,zone).ToUniversalTime())).Load(access,"Dash Co",null,false);
+        var limited=await service.Load(new(false,true,false),"Dash Co",null,true);
+        Require(limited is {Headcount:null,Today:not null,Departments:null,Branches:null,Upcoming.Length:0} && limited.Approvals.All(a=>!a.CanDecide) && limited.Activity.All(a=>a.Kind!="employee"),"attendance role");
+        limited=await service.Load(new(true,false,false),"Dash Co",null,true);
+        Require(limited is {Headcount:not null,Today:null,Trend:null,ApprovalTotal:0} && limited.Activity.All(a=>a.Kind=="employee"),"employee role");
+        var early=await new DashboardService(db,policy,new FixedClock(new DateTimeOffset(2026,6,16,8,0,0,zone).ToUniversalTime())).Load(access,"Dash Co",null,false);
         Require(early.Today is {Absent:0,NotDue:4},"nobody is absent before the shift starts");
         Require(DashboardService.Next(new(2000,2,29),new(2027,1,1))==new DateOnly(2027,2,28),"leap day");
-
-        var leave=new LeaveService(db,clock);
-        async Task Refused(Func<Task> run) { try { await run(); } catch(AttendanceError) { db.ChangeTracker.Clear(); return; } throw new Exception("Dashboard: expected a refused decision"); }
-        async Task<string> Status(long id)=>await db.Set<LeaveApplication>().AsNoTracking().Where(a=>a.Id==id).Select(a=>a.Status).SingleAsync();
-        await Refused(()=>leave.ApproveApplication(first.Id,"d1"));
-        await leave.ApproveApplication(first.Id,"d2");
-        await Refused(()=>leave.RejectApplication(first.Id,"d2"));
-        await Refused(()=>leave.ApproveApplication(second.Id,"d1"));
-        Require(await Status(second.Id)=="Pending","an insufficient balance still blocks approval");
-        db.Add(new LeaveApproval{ApplicationId=second.Id,Level=1,ApproverId="d3"});await db.SaveChangesAsync();
-        await Refused(()=>leave.RejectApplication(second.Id,"d1"));
-        await leave.RejectApplication(second.Id,"d3");
-        Require(await Status(first.Id)=="Approved" && await Status(second.Id)=="Rejected" && await leave.Balance(901,type1.Id)==3,"leave decisions");
     }
 
     // The tick screen: one role, one save, no side effects on what was not changed.
@@ -188,11 +174,11 @@ internal static class AccessChecks
         async Task<RoleAccess> Save(params string[] cells) => await changes.SaveRoleAccess("root",role.Id,new((await Load()).Version,cells));
         var empty=await Load();
         Require(empty.Cells.Length==0 && !empty.Locked,"a new role starts without ticks");
-        var saved=await Save("payroll/Edit","documents/Delete","documents/View");
-        Require(saved.Cells.Order().SequenceEqual(new[]{"documents/Delete","documents/View","payroll/Edit","payroll/View"}),"Edit brings View");
+        var saved=await Save("attendance/Edit","documents/Delete","documents/View");
+        Require(saved.Cells.Order().SequenceEqual(new[]{"attendance/Edit","attendance/View","documents/Delete","documents/View"}),"Edit brings View");
         await Reject<AccessConflict>(()=>changes.SaveRoleAccess("root",role.Id,new(empty.Version,[])));
         await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Save("roles/Edit"));
-        await Reject<AccessDenied>(()=>changes.SaveRoleAccess("u3",role.Id,new(saved.Version,["payroll/View"])));
+        await Reject<AccessDenied>(()=>changes.SaveRoleAccess("u3",role.Id,new(saved.Version,["attendance/View"])));
         await Reject<AccessDenied>(()=>changes.RoleAccess("u3",role.Id));
         var system=await db.Set<AccessRecord>().SingleAsync(r=>r.Page=="roles" && r.Code=="SUPERADMIN");
         var locked=await changes.RoleAccess("root",system.Id);
@@ -200,7 +186,7 @@ internal static class AccessChecks
         Require(locked!.Locked,"the system role is locked");
 
         await changes.SaveEmployeeRole("root",3,new(role.Id,[]));
-        Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View","payroll/Edit"]) && await policy.HasGrant("u3","documents","Restore"),"ticks reach the employee");
+        Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View","attendance/Edit"]) && await policy.HasGrant("u3","documents","Restore"),"ticks reach the employee");
         await Reject<AccessConflict>(()=>changes.SaveEmployeeRole("root",3,new(null,[])));
         await Reject<AccessDenied>(()=>changes.SaveEmployeeRole("u3",3,new(null,[role.Id])));
 
@@ -213,8 +199,8 @@ internal static class AccessChecks
         Require(scopes.SequenceEqual(new[]{"Department"}),"scope kept");
         Require((await policy.ModuleGrants("u3")).Count==0,"unticking revokes");
         // Ticking again reuses the archived records instead of colliding with them.
-        await Save("payroll/View");
-        Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View"]) && !await policy.HasGrant("u3","documents","View"),"re-tick");
+        await Save("attendance/View");
+        Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View"]) && !await policy.HasGrant("u3","documents","View"),"re-tick");
 
         // A narrower grant on a module that shows every company's records must not open it.
         foreach(var row in await policy.Live.Where(r=>r.Page=="role-permissions" && r.RoleId==role.Id).ToListAsync()) row.Scope="Own Records";
@@ -296,12 +282,20 @@ internal static class AccessChecks
         await changes.Apply("root","role-permissions","save",0,new AccessRecord{RoleId=another.Id,PermissionId=101,Scope="Assigned Team"});
         await changes.Apply("root","hierarchy","save",0,new AccessRecord{EmployeeId=3,ManagerId=2});
         await Check("u2","View",202,203);
-        foreach(var (page,name,code) in new[]{("companies","WhitehatOne","WHO"),("departments","Support","SUP"),("designations","Technician","TECH"),("designations","Supervisor","LEAD")})
-            await changes.Apply("root",page,"save",0,new AccessRecord{Name=name,Code=code});
-        var location=await changes.Apply("root","locations","save",0,new AccessRecord{Name="New office",Code="NEW",Latitude=12,Longitude=77,RadiusMeters=100});
+        async Task<string[]> Choices(string actor,string kind) => await ((Func<Task<string[]>>)(async()=>{
+            var form=new Whitehatone.Web.Controllers.AccessController(db,policy,changes){ControllerContext=new(){HttpContext=new Microsoft.AspNetCore.Http.DefaultHttpContext{User=new(new System.Security.Claims.ClaimsIdentity([new("sub",actor)],"Test"))}}};
+            return await form.Choices(kind,"") is Microsoft.AspNetCore.Mvc.JsonResult reply ? System.Text.Json.JsonSerializer.SerializeToElement(reply.Value,System.Text.Json.JsonSerializerOptions.Web).EnumerateArray().Select(r=>r.GetProperty("name").GetString()!).ToArray() : [];}))();
+        if(!(await Choices("root","departments")).SequenceEqual(["Sales","Tech"]) || !(await Choices("root","offices")).SequenceEqual(["Branch A","Branch B"]) ||
+            !(await Choices("root","shifts")).SequenceEqual(["Day"]) || !(await Choices("root","employment-types")).Contains("Contract") || (await Choices("u3","offices")).Length!=0)
+            throw new Exception("Employee form suggestions.");
         db.Add(new IdentityUser("new@example.test"){Email="new@example.test",NormalizedEmail="NEW@EXAMPLE.TEST"});await db.SaveChangesAsync();
-        var hired=await changes.Apply("root","workforce","save",0,new AccessRecord{Name="New hire",Email="new@example.test",Department="Support",Designation="Technician",OfficeId=location.OfficeId,ShiftId=1});
+        var hired=await changes.Apply("root","workforce","save",0,new AccessRecord{Name="New hire",Email="new@example.test",Department="Support",Designation="Technician",OfficeId=2,ShiftId=1,Category="Contract"});
         if(hired.Code!="WHO-"+hired.Id.ToString("D6"))throw new Exception("Company prefix generation failed.");
+        foreach(var wrong in new[]{new AccessRecord{EmployeeId=hired.Id,OfficeId=99,Department="Sales"},new AccessRecord{EmployeeId=hired.Id,OfficeId=1}})
+        { wrong.Description="Move";wrong.EffectiveDate=DateTime.UtcNow.Date;await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","transfers","save",0,wrong)); }
+        await changes.Apply("root","transfers","save",0,new AccessRecord{EmployeeId=hired.Id,OfficeId=1,Department="Field service",Description="Move",EffectiveDate=DateTime.UtcNow.Date});
+        hired=await Workforce.Directory(db).SingleAsync(e=>e.Id==hired.Id);
+        if(hired is not {OfficeId:1,Department:"Field service",Category:"Contract"})throw new Exception("Transfer missing from the profile.");
         await changes.Apply("root","promotions","save",0,new AccessRecord{EmployeeId=hired.Id,Designation="Supervisor",Description="Promotion",EffectiveDate=DateTime.UtcNow.Date});
         hired=await Workforce.Directory(db).SingleAsync(e=>e.Id==hired.Id);
         if(hired.Designation!="Supervisor" || !await db.Set<EmploymentEvent>().AnyAsync(e=>e.EmployeeId==hired.Id && e.Operation=="promotions"))throw new Exception("Promotion missing from profile or history.");
@@ -312,8 +306,8 @@ internal static class AccessChecks
         var workforcePermission=await changes.Apply("root","permissions","save",0,new AccessRecord{Module="workforce",Action="View"});
         await changes.Apply("root","role-permissions","save",0,new AccessRecord{RoleId=another.Id,PermissionId=workforcePermission.Id,Scope="Assigned Team"});
         var teamIds=await (await policy.Allowed("u2","workforce","View")).Select(e=>e.Id).ToArrayAsync();
-        if(!teamIds.SequenceEqual(new[]{3}) || await policy.HasGrant("u2","salary-records","View"))
-            throw new Exception("Team directory or payroll isolation failed.");
+        if(!teamIds.SequenceEqual(new[]{3}) || await policy.HasGrant("u2","documents","View"))
+            throw new Exception("Team directory or document isolation failed.");
         await RoleScreen(db,policy,changes);
         await ListDates(db,policy,changes);
         await ModuleList(db,policy,changes);

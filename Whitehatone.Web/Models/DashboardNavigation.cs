@@ -28,7 +28,7 @@ public static class DashboardNavigation
         return groups;
     }
 
-    /// <summary>The most specific match, so /dashboard/activity does not also select /dashboard.</summary>
+    /// <summary>The most specific match, so a page below another one selects only itself.</summary>
     public static NavigationLink? Selected(NavigationGroup[] groups, PathString path)
     {
         var current = path.Value?.TrimEnd('/') ?? "";
@@ -37,8 +37,7 @@ public static class DashboardNavigation
             current.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase);
         return groups.SelectMany(group => group.Links).Where(link => Under(link.Url) ||
             link.Url == "/attendance/manage" && Under("/attendance/offices") ||
-            link.Url == "/attendance/calendar" && Under("/attendance/timecard") ||
-            link.Url == "/organization/companies" && Under("/organization")).MaxBy(link => link.Url.Length);
+            link.Url == "/attendance/calendar" && Under("/attendance/timecard")).MaxBy(link => link.Url.Length);
     }
 
     private static async Task<NavigationGroup[]> Build(HttpContext context, HashSet<string> visible)
@@ -66,35 +65,20 @@ public static class DashboardNavigation
             ..Records(("workforce", "Profiles", "person"), ("hierarchy", "Hierarchy", "hierarchy"), ("documents", "Documents", "file"), ("contacts", "Contacts", "question"),
                 ("transfers", "Transfers", "arrow"), ("promotions", "Promotions", "chart"), ("employee-devices", "Devices", "shield"), ("asset-records", "Assets", "briefcase"), ("employee-roles", "Access roles", "shield"))
         ]);
+        NavigationLink[] own =
+        [
+            new("Record attendance", "/attendance/punch", "camera"), new("Attendance history", "/attendance/history", "history"),
+            new("My shift", "/attendance/my-shift", "clock")
+        ];
         Add("Attendance", "clock",
         [
             ..await Module("attendance", "View", ("Daily reports", "/attendance/reports", "file"), ("Calendar", "/attendance/calendar", "calendar"),
                 ("Requests", "/attendance/admin/management", "question")),
             ..await Module("attendance", "Create", ("Manual entry", "/attendance/manual", "edit")),
-            ..await Module("attendance-setup", "View", ("Shifts", "/attendance/shifts", "clock"), ("Offices", "/attendance/manage", "location"))
+            ..await Module("attendance-setup", "View", ("Shifts", "/attendance/shifts", "clock"), ("Offices", "/attendance/manage", "location")),
+            ..manager ? own : []
         ]);
-        Add("Leave", "calendar",
-            [..await Module("leave", "View", ("Leave types", "/leave/types", "calendar")), ..Records(("leave-records", "Leave records", "file"))]);
-        Add("Payroll", "wallet",
-            [..await Module("payroll", "View", ("Salary components", "/payroll", "wallet")), ..Records(("salary-records", "Salary records", "file"))]);
-        Add("Performance", "chart",
-            [..await Module("performance", "View", ("KPIs", "/performance", "chart")), ..Records(("performance-records", "Performance records", "file"))]);
-        Add("Tasks", "briefcase", await Module("tasks", "View", ("Tasks", "/work", "briefcase")));
-        Add("Recruitment", "person", await Module("recruitment", "View", ("Recruitment", "/enterprise/recruitment", "person")));
-        Add("HR requests", "file", await Module("hr-requests", "View", ("HR requests", "/enterprise/hr", "file")));
-        Add("Organisation lists", "building", await Module("organisation", "View", ("Organisation lists", "/organization/companies", "building")));
-        Add("Company setup", "location", Records(("companies", "Companies", "building"), ("branches", "Branches", "hierarchy"), ("locations", "Locations", "location"),
-            ("departments", "Departments", "team"), ("designations", "Designations", "person"), ("teams", "Teams", "team"),
-            ("employment-types", "Employment types", "file"), ("grades", "Grades", "chart")));
-        if (user.IsInRole("SuperAdmin")) Add("Activity log", "history", new NavigationLink("Activity log", "/dashboard/activity", ""));
-
-        NavigationLink[] own =
-        [
-            new("Record attendance", "/attendance/punch", "camera"), new("Attendance history", "/attendance/history", "history"),
-            new("My leave", "/leave", "calendar"), new("My shift", "/attendance/my-shift", "clock")
-        ];
-        if (manager) groups.Add(new("My workspace", "person", own));
-        else foreach (var link in own) Add(link.Title, link.Icon, link);
+        if (!manager) foreach (var link in own) Add(link.Title, link.Icon, link);
         Add("My account", "settings", new NavigationLink("Profile", "/account/profile", "person"),
             new NavigationLink("Photo", "/account/photo", "camera"), new NavigationLink("Password", "/account/password", "shield"));
         return [..groups];

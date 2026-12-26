@@ -72,12 +72,11 @@
     const labels = {RoleId:"Assigned role",EmployeeId:"Employee",PermissionId:"Permission",ResponsibilityId:"Responsibility",
         ManagerId:"Reporting manager",IsSystem:"Protected system role",Kpi:"KPI mapping",Outcome:"Expected outcome",EffectiveDate:"Effective date"};
     const references = {RoleId:"roles",ResponsibilityId:"responsibilities",PermissionId:"permissions",ManagerId:"employees",EmployeeId:"employees",
-        OfficeId:"locations",BranchId:"branches",TeamId:"teams",GradeId:"grades",Department:"departments",Designation:"designations"};
+        OfficeId:"offices",ShiftId:"shifts",Department:"departments",Designation:"designations"};
     if(cfg.page==="workforce"){references.Category="employment-types";labels.Category="Employment type";labels.EffectiveDate="Joining date";}
+    const suggestions = ["offices","shifts","departments","designations","employment-types"];
     if(cfg.page==="modules") {labels.Name="Module name";labels.Category="Group";labels.Description="Short description";}
-    if(cfg.page==="companies") labels.Code="Employee code prefix";
     if(cfg.page==="contacts"){labels.Description="Phone";labels.Category="Relationship";}
-    if(cfg.page==="salary-records") {labels.Amount="Amount (INR)";labels.Category="Pay component";}
     async function open(id,readOnly) {
         current = id ? await request(base+"/record/"+id) : {company:"WhitehatOne",priority:0};
         const wrapper=get("access-fields"); wrapper.replaceChildren();
@@ -101,7 +100,6 @@
             else if(key.endsWith("Id") || key==="Priority") {input.type="number";input.min=key==="Priority"?0:1;}
             else if(key==="EffectiveDate") input.type="date";
             else if(key==="FileContent") {input.type="file";input.accept="image/png,image/jpeg";}
-            else if(["Latitude","Longitude","RadiusMeters","Amount"].includes(key)){input.type="number";input.step="any";}
             if(key!=="IsSystem" && value!=null) input.value=key==="EffectiveDate"?value.slice(0,10):value;
             label.append(input); wrapper.append(label);
             if(cfg.page==="modules") input.required=key==="Name";
@@ -115,8 +113,8 @@
                 label.insertBefore(filter,input);
                 const load=async()=>{
                     const target=references[key], q=encodeURIComponent(filter.value);
-                    const result=await request(target==="employees"?"/access/employees?search="+q:"/access/"+target+"/list?length=100&search="+q);
-                    list.replaceChildren(...(result.data || result).filter(r=>r.active!==false && !(r.isSystem && r.code==="SUPERADMIN")).map(r=>new Option(r.name,key==="OfficeId"?r.officeId:key.endsWith("Id")?r.id:r.name)));
+                    const result=await request(target==="employees"?"/access/employees?search="+q:suggestions.includes(target)?"/access/choices/"+target+"?search="+q:"/access/"+target+"/list?length=100&search="+q);
+                    list.replaceChildren(...(result.data || result).filter(r=>r.active!==false && !(r.isSystem && r.code==="SUPERADMIN")).map(r=>new Option(r.name,key.endsWith("Id")?r.id:r.name)));
                 };
                 filter.onchange=()=>load().catch(e=>toast(e.message));
                 load().catch(()=>{filter.hidden=true;});
@@ -208,7 +206,7 @@
                 dt.textContent=key.replace(/([a-z])([A-Z])/g,"$1 $2");dd.append(display(item));dl.append(dt,dd);}
             return dl;
         }
-        for(const title of ["Overview","Employment","Attendance","Leaves","Salary","Documents","Responsibilities","Performance","Assets","Activity History"]){
+        for(const title of ["Overview","Employment","Attendance","Documents","Responsibilities","Assets","Activity History"]){
             const tab=document.createElement("button");tab.type="button";tab.className="btn btn-outline-secondary btn-sm";tab.textContent=title;tabs.append(tab);
             tab.onclick=async()=>{
                 selected=title;for(const b of tabs.children)b.classList.toggle("active",b===tab);section.textContent="Loading…";

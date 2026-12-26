@@ -1,8 +1,0 @@
-@{ Layout = "_Dashboard"; ViewData["Title"] = "KPIs"; }
-<partial name="_PageHeader" model='new PageHeader("KPIs", "KPIs", "/performance")' />
-<section class="hr admin-page">
-    <div class="module-toolbar" data-module-toolbar data-search="Search KPIs..."><a class="btn btn-primary module-add" href="/performance/add">Add New</a></div>
- @Html.AntiForgeryToken()
- <div class="table-responsive"><table id="performance-kpis" class="table table-striped"><thead><tr><th>Title</th><th>Department</th><th>Unit</th><th>Target</th><th>Weight</th><th>Frequency</th><th>Status</th></tr></thead></table></div>
-</section>
-<script src="~/js/module-pages.js" asp-append-version="true"></script>

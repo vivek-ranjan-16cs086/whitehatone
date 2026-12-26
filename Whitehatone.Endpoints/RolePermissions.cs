@@ -32,24 +32,13 @@ public static class PermissionCatalog
         new("asset-records", "Assets", "People", Records),
         new("attendance", "Attendance", "Attendance", Reviewed, true),
         new("attendance-setup", "Shifts & offices", "Attendance", Lists, true),
-        new("leave", "Leave types & approvals", "Leave", Reviewed, true),
-        new("leave-records", "Leave records", "Leave", Records),
-        new("payroll", "Payroll", "Payroll", Reviewed, true),
-        new("salary-records", "Salary records", "Payroll", Records),
-        new("performance", "KPIs & reviews", "Performance", Reviewed, true),
-        new("performance-records", "Performance records", "Performance", Records),
-        new("tasks", "Tasks", "Work", Lists, true),
-        new("recruitment", "Recruitment", "Work", Lists, true),
-        new("hr-requests", "HR requests", "Work", Lists, true),
-        new("organisation", "Organisation lists", "Organisation", Lists, true),
-        new("companies", "Companies", "Organisation", Records),
-        new("branches", "Branches", "Organisation", Records),
-        new("locations", "Office locations", "Organisation", Records),
-        new("departments", "Departments", "Organisation", Records),
-        new("designations", "Designations", "Organisation", Records),
-        new("teams", "Teams", "Organisation", Records),
-        new("employment-types", "Employment types", "Organisation", Records),
-        new("grades", "Employee grades", "Organisation", Records),
+    ];
+
+    /// <summary>Keys of modules that were removed. Databases may still hold their list rows and permissions.</summary>
+    public static readonly string[] Retired =
+    [
+        "leave", "leave-records", "payroll", "salary-records", "performance", "performance-records", "tasks", "recruitment", "hr-requests",
+        "organisation", "companies", "branches", "locations", "departments", "designations", "teams", "employment-types", "grades"
     ];
 
     public static bool BuiltIn(string key) => Modules.Any(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase));

@@ -17,7 +17,7 @@ public sealed partial class AccessPolicy
         static bool On(AccessRecord r) => r.Active && !r.Archived;
         var builtIn = PermissionCatalog.Modules.Where(m => !saved.TryGetValue(m.Key, out var r) || On(r))
             .Select(m => saved.TryGetValue(m.Key, out var r) ? m with { Title = r.Name, Group = r.Category ?? m.Group } : m);
-        var added = rows.Where(r => On(r) && !PermissionCatalog.BuiltIn(r.Code!))
+        var added = rows.Where(r => On(r) && !PermissionCatalog.BuiltIn(r.Code!) && !PermissionCatalog.Retired.Contains(r.Code!))
             .Select(r => new PermissionModule(r.Code!, r.Name, r.Category ?? "Other", PermissionCatalog.Lists, true));
         return [..builtIn, ..added];
     }
@@ -70,10 +70,11 @@ public sealed partial class AccessChanges
             if (key.Length > 32) key = key[..32].TrimEnd('-');
             if (key.Length == 0) throw new ValidationException("Use English letters or numbers in the module name.");
             // "roles", "permissions" and similar pages protect access itself and must never become a tickable module.
-            if (AccessCatalog.Pages.ContainsKey(key) || PermissionCatalog.BuiltIn(key)) throw new ValidationException("This name is reserved. Choose another module name.");
+            if (AccessCatalog.Pages.ContainsKey(key) || PermissionCatalog.BuiltIn(key) || PermissionCatalog.Retired.Contains(key)) throw new ValidationException("This name is reserved. Choose another module name.");
             module.Code = key;
         }
         var twin = await db.Set<AccessRecord>().AsNoTracking().FirstOrDefaultAsync(r => r.Page == "modules" && r.Id != module.Id &&
+            !PermissionCatalog.Retired.Contains(r.Code!) &&
             (r.Name == module.Name || r.Code == module.Code));
         if (twin != null) throw new ValidationException(twin.Archived
             ? $"\"{twin.Name}\" was deleted earlier. Tick Archived in the list to restore it." : "A module with this name already exists.");

@@ -171,19 +171,7 @@ header details[open] summary{background:var(--blue-hover)}
     .dashboard-bar + .stats article > div { display: flex; align-items: center; justify-content: space-between; flex: 1; }
     .dashboard-bar + .stats strong { margin: 0; }
 }
-#activity td small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
-#activity th button{width:100%;justify-content:space-between}
-#activity th button::after{content:"↕";color:#48618b}
-#activity th[aria-sort=descending] button::after{content:"↓";color:var(--blue)}
-#activity th[aria-sort=ascending] button::after{content:"↑";color:var(--blue)}
-#activity td,#activity th{line-height:1.25;padding:10px}
-#activity, #activity footer{font-size:11.5px}
-#activity .heading{padding:9px 15px}
-#activity h2{font-size:14px}
-#activity .scroll{margin-inline:15px}
-#activity footer{padding:12px 15px}
 @media(max-width:660px){
-    #activity .scroll{margin:0}
 }
 @media(min-width:901px){
     .expanded aside :is(a,button){min-height:36px}
@@ -200,8 +188,6 @@ header details[open] summary{background:var(--blue-hover)}
     .scroll,section{overflow:visible}
 }
 @media(min-width:901px){
-    #activity th{height:48px;vertical-align:bottom}
-    #activity td{vertical-align:top}
     #size{min-width:82px}
 }
 .avatar img{width:100%;height:100%;object-fit:cover}
@@ -247,4 +233,3 @@ summary span:nth-child(2){max-width:18vw;white-space:nowrap;overflow:hidden;text
 #location-message { color: var(--muted); line-height: 1.5; }
 #retry { color: var(--blue); padding: 6px; }
 #retry { margin: 0 auto 16px; }
-#activity button:disabled { opacity: .55; cursor: default; }

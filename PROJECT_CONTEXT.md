@@ -2,7 +2,7 @@
 
 ## Purpose
 
-WhitehatOne is an ASP.NET Core 10 HR and attendance platform with a web admin portal, a standalone API, a React Native mobile client, and optional face-verification services. It supports employee records, offices, shifts, attendance, leave, payroll, performance, organization setup, access management, activity tracking, and manual attendance.
+WhitehatOne is an ASP.NET Core 10 HR and attendance platform with a web admin portal, a standalone API, a React Native mobile client, and optional face-verification services. It has five modules: Dashboard, Access Management, Employees, Attendance (including offices, shifts and manual entry), and My account. Leave, payroll, performance, tasks, recruitment, HR requests, organisation lists, company setup and the activity log were removed; do not add them back unless asked.
 
 ## Repository layout
 
@@ -13,6 +13,7 @@ WhitehatOne is an ASP.NET Core 10 HR and attendance platform with a web admin po
 - `face-service/` — optional Python DeepFace embedding service.
 - `AttendanceChecks/` — executable checks and tests for attendance, authorization, face matching, and liveness.
 - `WhitehatOne.complete.sql` — database schema/data reference. Back up the database before deployment or schema changes.
+- `WhitehatOne.cleanup.sql` — optional one-time script that permanently deletes the data of the removed modules. Run it only after a backup and after publishing both hosts.
 - `FACE-ATTENDANCE-AUDIT.md` — face-attendance security and validation notes.
 
 ## Local development
@@ -105,7 +106,7 @@ The List view is the module entry point and contains the title/breadcrumb, compa
 The HR area should follow the inspected WhitehatRealty `Backend` reference at `C:\Users\dell\Desktop\whitehat realty\Backend`: a small admin shell, a dashboard, focused module pages, and simple authorization screens. Do not expose a large collection of complex or low-value modules merely because the underlying system can support them.
 
 - Keep only modules that support a real day-to-day HR workflow. Consolidate overlapping modules and remove or hide unused, duplicate, experimental, or confusing features from navigation.
-- Follow the reference’s simple pattern: Dashboard, Activities, business modules, and Settings/Authorization. Use plain business names and a small number of clear navigation groups, such as **People**, **Attendance**, **Leave**, **Payroll**, **Reports**, and **Settings**. Do not scatter related functions across many menus.
+- Follow the reference’s simple pattern: Dashboard, business modules, and authorization. Use plain business names and only these navigation groups: **Dashboard**, **Access Management**, **Employees**, **Attendance**, and **My account**. Do not scatter related functions across many menus.
 - Make the dashboard and navigation role-aware: users see only the modules and actions permitted by their role.
 - Keep each module focused on one job: list records, add/edit a record, and perform the few relevant actions. Avoid dense dashboards, unnecessary statistics, long explanatory text, multi-purpose screens, and competing controls.
 - Prefer sensible defaults and short forms. Hide advanced fields and actions unless they are needed by the current role or workflow.

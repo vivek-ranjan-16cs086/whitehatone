@@ -61,11 +61,6 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
     {
         if (!AccessCatalog.Pages.ContainsKey(page)) return NotFound();
         var row = await (await policy.Allowed(Actor,page,"View")).AsNoTracking().SingleOrDefaultAsync(r=>r.Id==id);
-        if(row!=null && page=="locations" && row.OfficeId.HasValue)
-        {
-            var office=await db.Set<Office>().SingleAsync(o=>o.Id==row.OfficeId);
-            row.Latitude=office.Latitude; row.Longitude=office.Longitude; row.RadiusMeters=office.RadiusMeters;
-        }
         if(row!=null && page=="workforce")
         {
             var joined=await db.Set<EmployeeDetails>().Where(d=>d.EmployeeId==id).Select(d=>d.Joined).SingleOrDefaultAsync();
@@ -119,6 +114,26 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
         if (!string.IsNullOrWhiteSpace(search)) query=query.Where(e=>e.Name.Contains(search));
         return Json(await query.OrderBy(e=>e.Name).ThenBy(e=>e.Id).Take(100).Select(e=>new {e.Id,e.Name}).ToArrayAsync());
     }
+
+    /// <summary>Suggestions for the employee, transfer and promotion forms.</summary>
+    [HttpGet("choices/{kind}")]
+    public async Task<IActionResult> Choices(string kind,string? search)
+    {
+        if (!await policy.Administrator(Actor) && !await policy.HasGrant(Actor,"workforce","Create") && !await policy.HasGrant(Actor,"workforce","Edit") &&
+            !await policy.HasGrant(Actor,"transfers","Create") && !await policy.HasGrant(Actor,"promotions","Create")) return StatusCode(403);
+        search = search?.Trim() ?? "";
+        if (kind=="offices") return Json(await db.Set<Office>().Where(o=>o.Name.Contains(search)).OrderBy(o=>o.Name).Take(100).Select(o=>new {o.Id,o.Name}).ToArrayAsync());
+        if (kind=="shifts") return Json(await db.Set<Shift>().Where(s=>s.Name.Contains(search)).OrderBy(s=>s.Name).Take(100).Select(s=>new {s.Id,s.Name}).ToArrayAsync());
+        var staff = await policy.Allowed(Actor,"workforce","View");
+        var names = kind switch {
+            "departments" => staff.Select(e=>e.Department), "designations" => staff.Select(e=>e.Designation),
+            "employment-types" => staff.Select(e=>e.Category), _ => null };
+        if (names==null) return NotFound();
+        var used = await names.Where(n=>n!=null && n!="" && n.Contains(search)).Distinct().Take(100).ToListAsync();
+        if (kind=="employment-types") used.AddRange(EmploymentTypes.Where(t=>t.Contains(search,StringComparison.OrdinalIgnoreCase)));
+        return Json(used.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).Select(name=>new {name}));
+    }
+    private static readonly string[] EmploymentTypes = ["Full-time","Part-time","Contract","Intern"];
 
     /// <summary>The ticked boxes of one role, as "module/column" entries.</summary>
     [HttpGet("role-access/{id:int}")]

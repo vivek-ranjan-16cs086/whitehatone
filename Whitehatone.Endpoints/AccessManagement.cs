@@ -12,23 +12,12 @@ public static class AccessCatalog
         ["role-responsibilities"] = "Role Responsibility Mapping", ["employee-roles"] = "Employee Roles",
         ["employee-responsibilities"] = "Employee Responsibility Assignment", ["hierarchy"] = "Reporting Hierarchy",
         ["authorities"] = "Approval Authority Management",
-        ["companies"] = "Companies",
-        ["branches"] = "Branches",
-        ["departments"] = "Departments",
-        ["designations"] = "Designations",
-        ["teams"] = "Teams",
-        ["employment-types"] = "Employment Types",
-        ["grades"] = "Employee Grades",
-        ["locations"] = "Office Locations",
         ["workforce"] = "Employee Management",
         ["documents"] = "Employee Documents",
         ["contacts"] = "Emergency Contacts",
         ["transfers"] = "Employee Transfers",
         ["promotions"] = "Employee Promotions",
-        ["salary-records"] = "Salary",
         ["employee-devices"] = "Authorised Devices",
-        ["leave-records"] = "Leaves",
-        ["performance-records"] = "Performance",
         ["asset-records"] = "Assets",
     };
     public static readonly string[] Actions = ["View","Create","Edit","Delete","Restore","Approve","Reject","Assign","Import","Export","Print","Manage"];
@@ -41,14 +30,7 @@ public sealed class AccessRecord
 {
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string? Email { get; set; }
     public int? OfficeId { get; set; }
-    public int? BranchId { get; set; }
-    [Microsoft.EntityFrameworkCore.Precision(16,2)] public decimal? Amount {get;set;}
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public int? GradeId { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public int? TeamId { get; set; }
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public int? ShiftId { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public double? Latitude { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public double? Longitude { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public int? RadiusMeters { get; set; }
     [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string? FileContent { get; set; }
     public int Id { get; set; }
     [MaxLength(32)] public string Page { get; set; } = "";
@@ -96,8 +78,6 @@ public sealed class AccessAudit
 // Company attribution is independent of employee profile editing.
 public sealed class EmployeeCompany
 {
-    public int? GradeId {get;set;}
-    public int? TeamId {get;set;}
     [Key] public int EmployeeId { get; set; }
     [MaxLength(100)] public required string Company { get; set; }
 }
@@ -155,6 +135,9 @@ public sealed partial class AccessPolicy(Accounts db)
     public async Task<IQueryable<AccessRecord>> Allowed(string actor, string module, string action,IQueryable<AccessRecord>? subjects=null)
     {
         var records = subjects ?? (module == "workforce" ? Workforce.Directory(db) : db.Set<AccessRecord>().Where(r => r.Page == module));
+        // Rows saved for modules that no longer exist stay in the database but are not offered anywhere.
+        if (module == "modules") records = records.Where(r => r.Code == null || !PermissionCatalog.Retired.Contains(r.Code));
+        else if (module is "permissions" or "authorities") records = records.Where(r => r.Module == null || !PermissionCatalog.Retired.Contains(r.Module));
         if (await Administrator(actor)) return records;
         var scopes = await Grants(actor).Where(g=>g.Module==module && (g.Action==action || g.Action=="Manage")).Select(g=>g.Scope).Distinct().ToListAsync();
         if (scopes.Count == 0) return records.Where(r=>false);
@@ -164,14 +147,11 @@ public sealed partial class AccessPolicy(Accounts db)
         records = records.Where(r => r.Company == company);
         if (scopes.Contains("Company")) return records;
         var team = Live.Where(h => h.Page == "hierarchy" && h.Company == company && h.ManagerId == employee.Id).Select(h => h.EmployeeId);
-        var branch=await Live.Where(r=>r.Page=="locations" && r.Company==company && r.OfficeId==employee.OfficeId)
-            .Select(r=>r.BranchId).FirstOrDefaultAsync();
-        var branchOffices=Live.Where(r=>r.Page=="locations" && r.Company==company && branch.HasValue && r.BranchId==branch).Select(r=>r.OfficeId);
         var peers = db.Set<Employee>().Where(e =>
             (scopes.Contains("Department") && employee.Department != "" && e.Department == employee.Department) ||
-            (scopes.Contains("Branch") && (e.OfficeId == employee.OfficeId || branchOffices.Contains(e.OfficeId)))).Select(e => (int?)e.Id);
+            (scopes.Contains("Branch") && e.OfficeId == employee.OfficeId)).Select(e => (int?)e.Id);
         return records.Where(r => (!r.EmployeeId.HasValue && scopes.Contains("Own Records") && r.CreatedBy == actor) ||
-            (!r.EmployeeId.HasValue && scopes.Contains("Branch") && (r.OfficeId==employee.OfficeId || branch.HasValue && (r.BranchId==branch || r.Page=="branches" && r.Id==branch))) ||
+            (!r.EmployeeId.HasValue && scopes.Contains("Branch") && r.OfficeId==employee.OfficeId) ||
             (!r.EmployeeId.HasValue && scopes.Contains("Department") && employee.Department != "" && r.Department == employee.Department) ||
             r.EmployeeId.HasValue && ((scopes.Contains("Own Records") && r.EmployeeId == employee.Id) ||
             (scopes.Contains("Assigned Team") && team.Contains(r.EmployeeId)) || peers.Contains(r.EmployeeId)));
