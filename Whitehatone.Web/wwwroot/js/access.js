@@ -11,15 +11,14 @@
     let actions = {}, current = {}, busy = false;
     const toast = HrUI.toast, request = HrUI.request;
     const names = cfg.columns.map(key=>key[0].toLowerCase()+key.slice(1));
-    const archived = () => get("access-archived").checked;
     const output = format => base+"/output/"+format+"?"+new URLSearchParams({
-        columns:names.filter((_,index)=>grid.column(index+1).visible()).join(","),search:grid.search(),archived:archived(),date:HrUI.listDate()});
+        columns:names.filter((_,index)=>grid.column(index+1).visible()).join(","),search:grid.search(),date:HrUI.listDate()});
     // Export and Print stay on the server, which checks the separate Export and Print permissions.
     const exported = async() => HrExport.parseCsv(await request(output("csv")));
     const download = format => async() => {const link=document.createElement("a");link.href=output(format);link.download="";link.click();};
     const grid = editingPage ? null : HrUI.grid("#access-grid",null,
         [...names.map(data=>data==="active" ? {data,render:value=>value?"Active":"Inactive",createdCell:(cell,_,row)=>
-            cell.replaceChildren(HrUI.status(row.active,!row.archived && actions.Edit?.includes(row.id) ? ()=>change(row,"status").catch(e=>toast(e.message,true)) : null))} :
+            cell.replaceChildren(HrUI.status(row.active,actions.Edit?.includes(row.id) ? ()=>change(row,"status").catch(e=>toast(e.message,true)) : null))} :
             data==="createdAt" ? {data,render:HrUI.when} : {data}),
             {data:null,orderable:false,searchable:false,createdCell:(cell,_,row)=>{
                 cell.replaceChildren();
@@ -33,11 +32,7 @@
                     a.href=base+"/"+row.id+suffix;cell.append(a);
                 }
                 if(!actions.Edit?.includes(row.id) || cfg.page==="workforce") link("View","/view");
-                if(cfg.page==="documents" && !row.archived)add("Download","download",async()=>{location.href=base+"/file/"+row.id;});
-                if (row.archived) {
-                    if(actions.Restore?.includes(row.id)) add("Restore","restore",()=>change(row,"restore"));
-                    return;
-                }
+                if(cfg.page==="documents")add("Download","download",async()=>{location.href=base+"/file/"+row.id;});
                 if(cfg.page==="roles" && row.active && !row.isSystem) {
                     const a=document.createElement("a");a.className="ui-action";a.append(HrUI.icon("shield"),"Permissions");
                     a.href="/access/role-permissions?role="+row.id;cell.append(a);
@@ -51,7 +46,7 @@
         ajax:async (params,done) => {
             const order = params.order[0];
             const query = new URLSearchParams({draw:params.draw,start:params.start,length:params.length,
-                search:params.search.value,sort:names[order?.column] || "name",descending:order?.dir === "desc",archived:archived(),date:params.date});
+                search:params.search.value,sort:names[order?.column] || "name",descending:order?.dir === "desc",date:params.date});
             try { const result = await request(base+"/list?"+query); actions = result.actions; done(result); }
             catch(e) { toast(e.message,true); done({draw:params.draw,recordsTotal:0,recordsFiltered:0,data:[]}); }
         },
@@ -67,10 +62,9 @@
             CSV:cfg.canExport && download("csv")
         }}
     });
-    if(grid) get("access-archived").onchange=()=>grid.ajax.reload();
     const lower = key => key[0].toLowerCase()+key.slice(1);
     const labels = {RoleId:"Assigned role",EmployeeId:"Employee",PermissionId:"Permission",ResponsibilityId:"Responsibility",
-        ManagerId:"Reporting manager",IsSystem:"Protected system role",Kpi:"KPI mapping",Outcome:"Expected outcome",EffectiveDate:"Effective date"};
+        ManagerId:"Reporting manager",IsSystem:"Protected system role",Active:"Status",Kpi:"KPI mapping",Outcome:"Expected outcome",EffectiveDate:"Effective date"};
     const references = {RoleId:"roles",ResponsibilityId:"responsibilities",PermissionId:"permissions",ManagerId:"employees",EmployeeId:"employees",
         OfficeId:"offices",ShiftId:"shifts",Department:"departments",Designation:"designations"};
     if(cfg.page==="workforce"){references.Category="employment-types";labels.Category="Employment type";labels.EffectiveDate="Joining date";}
@@ -78,7 +72,7 @@
     if(cfg.page==="modules") {labels.Name="Module name";labels.Category="Group";labels.Description="Short description";}
     if(cfg.page==="contacts"){labels.Description="Phone";labels.Category="Relationship";}
     async function open(id,readOnly) {
-        current = id ? await request(base+"/record/"+id) : {company:"WhitehatOne",priority:0};
+        current = id ? await request(base+"/record/"+id) : {company:"WhitehatOne",priority:0,active:true,category:cfg.groups ? "Other" : null};
         const wrapper=get("access-fields"); wrapper.replaceChildren();
         form.querySelector("[role=alert]").textContent="";
 
@@ -87,15 +81,16 @@
             await showProfile(id,wrapper);
             form.querySelector("[type=submit]").hidden=true;return;
         }
-        const fields = readOnly ? [...cfg.fields,"Active","CreatedBy","CreatedAt","UpdatedBy","UpdatedAt","Revision"] : cfg.fields;
+        const fields = readOnly ? [...cfg.fields.filter(key=>key!=="Active"),"Active","CreatedBy","CreatedAt","UpdatedBy","UpdatedAt","Revision"] : cfg.fields;
         for (const key of fields) {
             const value=current[lower(key)];
-            const choices={Frequency:cfg.frequencies,Module:Object.keys(cfg.modules),Action:cfg.page==="authorities"?["Approve","Reject"]:cfg.actions,Scope:cfg.scopes}[key];
+            const own=readOnly?null:{Category:cfg.groups,Company:cfg.companies}[key];
+            const choices=own || {Active:readOnly?null:["true","false"],Frequency:cfg.frequencies,Module:Object.keys(cfg.modules),Action:cfg.page==="authorities"?["Approve","Reject"]:cfg.actions,Scope:cfg.scopes}[key];
             const label=document.createElement("label"); label.className="d-block mb-2";
             label.textContent=labels[key] || key.replace(/([a-z])([A-Z])/g,"$1 $2");
             const input=document.createElement(choices?"select":"input"); input.name=key; input.disabled=readOnly;
             input.className=choices?"form-select":"form-control";
-            if(choices) for(const c of choices) input.add(new Option(key==="Module"?cfg.modules[c]:c,c));
+            if(choices) for(const c of choices) input.add(new Option(key==="Module"?cfg.modules[c]:key==="Active"?(c==="true"?"Active":"Inactive"):c,c));
             if(key==="IsSystem") {input.type="checkbox"; input.className="form-check-input ms-2";input.checked=!!value;}
             else if(key.endsWith("Id") || key==="Priority") {input.type="number";input.min=key==="Priority"?0:1;}
             else if(key==="EffectiveDate") input.type="date";
@@ -103,9 +98,18 @@
             if(key!=="IsSystem" && value!=null) input.value=key==="EffectiveDate"?value.slice(0,10):value;
             label.append(input); wrapper.append(label);
             if(cfg.page==="modules") input.required=key==="Name";
-            if(cfg.groups && key==="Category") {
-                const list=document.createElement("datalist");list.id="access-groups";list.append(...cfg.groups.map(name=>new Option(name,name)));
-                input.placeholder="Other";input.setAttribute("list",list.id);wrapper.append(list);
+            if(own) {
+                if(value && !own.includes(value)) {input.add(new Option(value,value));input.value=value;}
+                // A role keeps its company after it was created.
+                if(key==="Company" && id) input.disabled=true;
+                else {
+                    input.add(new Option("+ Add new…",""));
+                    input.onchange=()=>{
+                        if(input.value)return;
+                        const typed=document.createElement("input");typed.name=key;typed.className="form-control";typed.maxLength=100;typed.required=true;
+                        typed.placeholder="New "+(labels[key] || key).toLowerCase();input.replaceWith(typed);typed.focus();
+                    };
+                }
             }
             if(references[key] && !readOnly) {
                 const list=document.createElement("datalist"); list.id="access-options-"+key; wrapper.append(list);input.setAttribute("list",list.id);
@@ -157,13 +161,14 @@
         HrUI.reload(grid);
         refreshNavigation().catch(e=>toast(e.message));
     }
+    const turnedOff=(name,again)=>'Roles lose their access to "'+name+'" until you '+again+" it again. Super Admin and HR keep theirs.";
     async function change(row,op) {
         if(busy) return;
         busy=true;
         try {
-            const label=op==="status"?(row.active?"Deactivate":"Activate"):op==="archive"?"Delete":"Restore";
+            const label=op==="archive"?"Delete":row.active?"Deactivate":"Activate";
             if(!await HrUI.confirm(cfg.page==="modules" && (op==="archive" || op==="status" && row.active)?{title:label+"?",
-                message:'Roles lose their access to "'+row.name+'" until you '+(op==="archive"?"restore":"activate")+" it again. Super Admin and HR keep theirs.",label:"Yes, "+label.toLowerCase()+" it!"}:op==="archive"?HrUI.removal:{title:label+"?",message:label+' "'+row.name+'"?',label:"Yes, "+label.toLowerCase()+" it!"})) return;
+                message:turnedOff(row.name,op==="archive"?"add":"activate"),label:"Yes, "+label.toLowerCase()+" it!"}:op==="archive"?HrUI.removal:{title:label+"?",message:label+' "'+row.name+'"?',label:"Yes, "+label.toLowerCase()+" it!"})) return;
             await post(row,op,{active:!row.active});refreshed();toast("Changes saved.");
         } finally {busy=false;}
     }
@@ -181,6 +186,11 @@
                     body.fileContent=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(",")[1]);reader.onerror=reject;reader.readAsDataURL(file);});continue;
                 }
                 body[lower(key)]=input.type==="checkbox"?input.checked:input.type==="number"?(input.value===""?null:Number(input.value)):(input.value||null);
+            }
+            if(cfg.fields.includes("Active")) {
+                body.active=body.active==="true";
+                if(current.id && current.active && !body.active && !await HrUI.confirm({title:"Deactivate?",label:"Yes, deactivate it!",
+                    message:cfg.page==="modules"?turnedOff(current.name,"activate"):"Employees with this role lose the access it gives until you activate it again."})) return;
             }
             await post(current,"save",body);location.assign(base);
         } catch(e){form.querySelector("[role=alert]").textContent=e.message;}

@@ -69,14 +69,18 @@ public sealed partial class AccessChanges
             var key = Regex.Replace(module.Name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
             if (key.Length > 32) key = key[..32].TrimEnd('-');
             if (key.Length == 0) throw new ValidationException("Use English letters or numbers in the module name.");
+            // Adding a deleted module again restores it under its own key, together with the ticks saved for it.
+            var deleted = await db.Set<AccessRecord>().AsNoTracking().Where(r => r.Page == "modules" && r.Archived && !PermissionCatalog.Retired.Contains(r.Code!) &&
+                (r.Name == module.Name || r.Code == key)).OrderBy(r => r.Name == module.Name ? 0 : 1).FirstOrDefaultAsync();
+            if (deleted != null) key = deleted.Code!;
             // "roles", "permissions" and similar pages protect access itself and must never become a tickable module.
-            if (AccessCatalog.Pages.ContainsKey(key) || PermissionCatalog.BuiltIn(key) || PermissionCatalog.Retired.Contains(key)) throw new ValidationException("This name is reserved. Choose another module name.");
+            else if (AccessCatalog.Pages.ContainsKey(key) || PermissionCatalog.BuiltIn(key) || PermissionCatalog.Retired.Contains(key)) throw new ValidationException("This name is reserved. Choose another module name.");
             module.Code = key;
         }
         var twin = await db.Set<AccessRecord>().AsNoTracking().FirstOrDefaultAsync(r => r.Page == "modules" && r.Id != module.Id &&
             !PermissionCatalog.Retired.Contains(r.Code!) &&
-            (r.Name == module.Name || r.Code == module.Code));
+            (r.Name == module.Name || r.Code == module.Code) && !(module.Id == 0 && r.Archived && r.Code == module.Code));
         if (twin != null) throw new ValidationException(twin.Archived
-            ? $"\"{twin.Name}\" was deleted earlier. Tick Archived in the list to restore it." : "A module with this name already exists.");
+            ? $"\"{twin.Name}\" was deleted earlier. Choose another name." : "A module with this name already exists.");
     }
 }

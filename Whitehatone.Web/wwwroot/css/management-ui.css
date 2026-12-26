@@ -69,6 +69,8 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .admin-fields > label, .admin-fields .form-label { display:block; font-size:13px; color:#394762; }
 .admin-fields :is(input:not([type=checkbox]),select,textarea) { display:block; width:100%; height:auto; min-height:36px; line-height:1.4; box-sizing:border-box; padding:8px 10px; margin-top:5px; border:1px solid #dce2ed; border-radius:var(--radius); font-size:13px; background:#fff; color:#232c4b; }
 #overview .admin-fields textarea { min-height:95px; }
+.admin-fields select:not([multiple]) { appearance:none; padding-right:32px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2346536b' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 11px center/12px; }
+.admin-form > [role=alert]:empty { display:none; }
 .admin-fields input[type=checkbox] { width:16px; height:16px; min-height:0; padding:0; flex:none; appearance:auto; }
 .admin-fields .form-check { display:flex; align-items:center; gap:8px; padding-left:0; }
 .admin-fields .form-check input { float:none; margin:0; }
@@ -206,6 +208,9 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #overview main .module-tools > :is(button,.ui-column-menu) :focus-visible, #overview main .module-tools > button:focus-visible { outline:2px solid white; outline-offset:-4px; }
 #overview main .module-tools summary::after { content:"▾"; }
 .module-filters { margin-left:auto; }
+/* Titles, the toolbar and column headings stay on one line. */
+#overview main table th, .module-add, .module-toolbar label { white-space:nowrap; }
+@media(min-width:1100px) { .page-header, #overview main .module-toolbar, .module-tools, .module-filters { flex-wrap:nowrap; } .module-toolbar .module-search { min-width:90px; } #overview main .module-toolbar .module-add { flex:none; } #overview .page-header h1 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .page-breadcrumb { flex:none; } }
 .module-filters ~ .module-search { margin-left:0!important; }
 #overview main .module-toolbar .module-date { width:132px; }
 .module-search .ui-icon { left:auto; right:10px; }

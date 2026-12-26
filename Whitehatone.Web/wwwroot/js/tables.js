@@ -14,8 +14,8 @@ function tablePager(footer, go) {
         show(start, size, total) {
             const current = Math.floor(start / size);
             const pages = Math.ceil(total / size);
-            count.textContent = "Showing " + (total ? start + 1 : 0) + " to " +
-                Math.min(start + size, total) + " of " + total.toLocaleString() + " entries";
+            count.textContent = (total ? start + 1 : 0) + " to " +
+                Math.min(start + size, total) + " of " + total.toLocaleString();
             prev.disabled = !current;
             next.disabled = current + 1 >= pages;
             numbers.replaceChildren();

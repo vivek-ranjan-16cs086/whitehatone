@@ -219,7 +219,7 @@
         for (const count of [10,25,50,100]) select.add(new Option(count, count, false, count === size));
         select.setAttribute("aria-label", "Rows per page");
         select.onchange = () => onSize(Number(select.value));
-        length.append("Show", select, "entries");
+        length.append(select);
         const tools = document.createElement("div");
         tools.className = "module-tools";
         const actions = {
@@ -330,7 +330,7 @@
             processing:true, pageLength:10, order:[], autoWidth:false,
             layout:{topStart:null,topEnd:null,bottomStart:"info",bottomEnd:{paging:{type:"simple_numbers"}}},
             language:{emptyTable:"No records found.",zeroRecords:"No matching records.",loadingRecords:"Loading records…",processing:"Loading records…",
-                info:"Showing _START_ to _END_ of _TOTAL_ entries",infoEmpty:"Showing 0 to 0 of 0 entries",paginate:{previous:"Previous",next:"Next"}},
+                info:"_START_ to _END_ of _TOTAL_",infoEmpty:"0 of 0",infoFiltered:"(filtered from _MAX_)",paginate:{previous:"Previous",next:"Next"}},
             // DataTables treats a returned value as an XHR and aborts it on reload, so do not return the promise.
             ajax:ajax ? (params, done) => { ajax(parameters(params), done); } : (params, done) => { (async () => {
                 try { const result = await request(typeof address==="function" ? address(params) : address); done(Array.isArray(result) ? {data:result} : result); }

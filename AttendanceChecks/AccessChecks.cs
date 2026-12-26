@@ -102,6 +102,24 @@ internal static class AccessChecks
         await Reject<AccessDenied>(()=>changes.Apply("u3","modules","save",0,new AccessRecord{Name="Sneaky"}));
         await Change("archive","visitor-desk",_=>{});
         Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View"]),"deleting an added module");
+        // Deleted records are not listed any more, so adding them again must bring them back.
+        added=await changes.Apply("root","modules","save",0,new AccessRecord{Name="Visitor Desk",Category="Front office"});
+        Require(added is {Code:"visitor-desk",Category:"Front office",Archived:false} && (await policy.ModuleGrants("u3")).Contains("visitor-desk/Create"),"adding a deleted module restores it");
+        Require((await policy.Modules()).Any(m=>m.Key=="visitor-desk" && m.Group=="Front office"),"restored module is offered");
+        var builtIn=await Row("attendance");await Change("archive","attendance",_=>{});
+        added=await changes.Apply("root","modules","save",0,new AccessRecord{Name="Attendance",Active=false});
+        Require(added.Id==builtIn.Id && added is {Code:"attendance",Active:false} && (await policy.Modules()).All(m=>m.Key!="attendance"),"a built-in module returns with the chosen status");
+        await Change("save","attendance",r=>r.Active=true);
+        Require((await policy.Modules()).Any(m=>m.Key=="attendance"),"status is saved by the form");
+        var spare=await changes.Apply("root","roles","save",0,new AccessRecord{Name="Spare",Code="SPARE",Description="Old"});
+        await changes.Apply("root","roles","archive",spare.Id,new AccessRecord{Revision=spare.Revision});db.ChangeTracker.Clear();
+        var again=await changes.Apply("root","roles","save",0,new AccessRecord{Name="Spare again",Code="SPARE"});
+        Require(again.Id==spare.Id && again is {Name:"Spare again",Description:null,Archived:false},"adding a deleted role restores it");
+        if(db.Database.IsRelational()) await Reject<DbUpdateException>(()=>changes.Apply("root","roles","save",0,new AccessRecord{Name="Twin",Code="SPARE"}));
+        var line=await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page=="hierarchy" && r.EmployeeId==3);
+        await changes.Apply("root","hierarchy","archive",line.Id,line);db.ChangeTracker.Clear();
+        Require((await changes.Apply("root","hierarchy","save",0,new AccessRecord{EmployeeId=3,ManagerId=1})) is {ManagerId:1} moved && moved.Id==line.Id,"a deleted reporting line can be added again");
+        db.ChangeTracker.Clear();
         await changes.SaveEmployeeRole("root",3,new(null,[role.Id]));
     }
 

@@ -12,8 +12,8 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
 {
     public static readonly Dictionary<string,string[]> Fields = new()
     {
-        ["modules"] = ["Name","Category","Description"],
-        ["roles"] = ["Name","Code","Description","Company","Priority","IsSystem"],
+        ["modules"] = ["Name","Category","Description","Active"],
+        ["roles"] = ["Name","Code","Company","Description","Priority","Active","IsSystem"],
         ["permissions"] = ["Module","Action","Company","Description"],
         ["role-permissions"] = ["RoleId","PermissionId","Scope"],
         ["responsibilities"] = ["Name","Code","Company","Description","Department","Designation","RoleId","Category","Priority","Frequency","Outcome","Kpi","ManagerId","EffectiveDate"],
@@ -72,6 +72,20 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
             if (Workforce.Modules.Contains(page)) await Workforce.Prepare(db,policy,record,input,actor);
             else await Validate(record);
             record.FileContent=null;
+            // Codes are unique, deleted records included, so adding one again brings the deleted record back.
+            if (id == 0 && await allowed.SingleOrDefaultAsync(r => r.Page == page && r.Company == record.Company && r.Code == record.Code && r.Archived && !r.IsSystem) is { } deleted)
+            {
+                before = JsonSerializer.Serialize(deleted);
+                foreach (var field in Fields[page].Append("Name"))
+                {
+                    var property = typeof(AccessRecord).GetProperty(field)!;
+                    property.SetValue(deleted, property.GetValue(record));
+                }
+                deleted.Active = record.Active;
+                deleted.Archived = false;
+                record = deleted;
+                id = deleted.Id;
+            }
             if (id != 0 && db.Entry(record).OriginalValues.GetValue<string>("Company") != record.Company)
                 throw new ValidationException("Company cannot be changed on an existing record.");
         }
