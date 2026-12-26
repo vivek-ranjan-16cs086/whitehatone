@@ -14,7 +14,7 @@
     }
     @Html.AntiForgeryToken()
         <div class="@(roles != null ? "table-responsive" : "scroll")"><table id="staff-grid" class="table table-striped" data-managed="@(roles != null ? "employees" : null)">
-            <thead><tr><th>Employee</th><th>Job role</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th><th>Face enrollment</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Employee</th><th>Job role</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th><th>Face enrollment</th>@if (roles != null) { <th>Joined</th> }<th>Actions</th></tr></thead>
             <tbody>
             @foreach (var e in Model.Employees)
             {

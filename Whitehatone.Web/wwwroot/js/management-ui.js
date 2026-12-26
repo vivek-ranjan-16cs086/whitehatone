@@ -29,6 +29,48 @@
             else if (["Remove","Archive","Reject","Deactivate"].includes(word)) button.classList.add("ui-action-danger");
         });
     }
+    // Common row actions show only their icon; the name stays for screen readers and as a tooltip.
+    const iconOnly = ["View","Edit","Delete","Restore","Download","Attendance"];
+    function compact(table) {
+        for (const action of table.querySelectorAll("tbody td:last-child .ui-action:not(.ui-action-icon)")) {
+            const name = action.textContent.trim(), image = action.querySelector("svg");
+            if (!image || !iconOnly.includes(name)) continue;
+            const text = document.createElement("span");
+            text.className = "visually-hidden";
+            text.textContent = name;
+            action.replaceChildren(name === "Delete" ? icon("close") : image, text);
+            action.title = name;
+            action.classList.add("ui-action-icon");
+        }
+    }
+    const escape = value => DataTable.render.text().display(value);
+    // The Status column: a button that switches the record, or plain text for users who may not.
+    function status(active, change) {
+        const element = document.createElement(change ? "button" : "span"), name = active ? "Active" : "Inactive";
+        element.className = "ui-status" + (active ? "" : " ui-status-off");
+        element.textContent = name;
+        if (change) {
+            element.type = "button";
+            element.title = active ? "Deactivate" : "Activate";
+            element.setAttribute("aria-label", name + ". " + element.title);
+            element.addEventListener("click", () => change(element));
+        }
+        return element;
+    }
+    const tones = {Pending:"wait",Open:"wait",OnHold:"wait",UnderReview:"wait",Rejected:"off",Cancelled:"off",Closed:"off"};
+    const statusText = (value, type) => type !== "display" || !value ? value ?? "" :
+        '<span class="ui-status' + (tones[value] ? " ui-status-" + tones[value] : "") + '">' + escape(String(value).replace(/([a-z])([A-Z])/g, "$1 $2")) + "</span>";
+    // Dates are shown in Indian time. Stored times are UTC, with or without a zone suffix.
+    const zone = "Asia/Kolkata", instant = value => new Date(/Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + "Z");
+    const dayOf = value => !value ? "" : value.length === 10 ? value : instant(value).toLocaleDateString("en-CA", {timeZone:zone});
+    function when(value, type = "display") {
+        if (type !== "display") return value ?? "";
+        if (!value) return "—";
+        const day = {day:"2-digit",month:"short",year:"numeric"};
+        return value.length === 10 ? new Date(value + "T00:00:00Z").toLocaleDateString("en-GB", {...day,timeZone:"UTC"}) :
+            instant(value).toLocaleString("en-GB", {...day,hour:"2-digit",minute:"2-digit",timeZone:zone});
+    }
+    const listDate = () => document.querySelector(".module-date")?.value || "";
     function button(label, name, callback, danger = false) {
         const element = document.createElement("button");
         element.type = "button";
@@ -187,15 +229,17 @@
             Print:async () => HrExport.print(await rows(), title),
             CSV:async () => HrExport.csv(await rows())
         };
-        const icons = {Copy:"copy",Excel:"download",PDF:"file",Print:"print",CSV:"download"};
         for (const [name, standard] of Object.entries(actions)) {
             if (exports[name] === false) continue;
-            const element = button(name, icons[name], () => perform(element, exports[name] || standard));
+            const element = document.createElement("button");
+            element.type = "button";
+            element.textContent = name;
+            element.addEventListener("click", () => perform(element, exports[name] || standard));
             tools.append(element);
         }
         const menu = document.createElement("details"), summary = document.createElement("summary"), choices = document.createElement("div");
         menu.className = "ui-column-menu";
-        summary.append(icon("columns"), "Column visibility");
+        summary.append("Column visibility");
         columns.forEach((name, index) => {
             const label = document.createElement("label"), box = document.createElement("input");
             box.type = "checkbox"; box.checked = true;
@@ -230,7 +274,7 @@
             .filter(item => typeof item.column.mData === "string" && table.column(item.index).visible());
         if (!selected.length) throw Error("Show at least one data column first.");
         let records;
-        if (loadRows) records = await loadRows();
+        if (loadRows) records = await loadRows(parameters(table.ajax.params()));
         else if (settings.oFeatures.bServerSide) {
             records = [];
             for (let total = 1; records.length < total;) {
@@ -243,14 +287,33 @@
         const value = (record, column) => {
             const raw = record[column.mData];
             if (column.mData === "active") return raw ? "Active" : "Inactive";
+            if (/^\d{4}-\d\d-\d\dT/.test(raw)) return when(raw);
             return typeof raw === "boolean" ? raw ? "Yes" : "No" : String(raw ?? "").replace(/\s+/g, " ");
         };
         return [selected.map(item => table.column(item.index).header().textContent.trim()),
             ...records.map(record => selected.map(item => value(record, item.column)))];
     }
-    function moduleToolbar(table, url, {loadRows, exports} = {}) {
+    // Sl No. is added by the grid, so pages keep counting their own columns from zero.
+    const parameters = params => ({...params, date:listDate(), order:(params.order || []).map(item => ({...item, column:item.column - 1}))});
+    function dateFilter(table, host, field) {
+        const box = document.createElement("input"), settings = table.settings()[0];
+        const column = settings.aoColumns.findIndex(item => item.mData === field);
+        box.type = "date";
+        box.className = "module-date";
+        box.title = "Filter by " + table.column(column).header().textContent.trim().toLowerCase();
+        box.setAttribute("aria-label", box.title);
+        box.onchange = () => {
+            if (!settings.oFeatures.bServerSide) table.search.fixed("date", box.value ? (_, row) => dayOf(row[field]) === box.value : null);
+            table.draw();
+        };
+        let filters = host.querySelector(".module-filters");
+        if (!filters) { filters = document.createElement("div"); filters.className = "module-filters"; host.prepend(filters); }
+        filters.append(box);
+    }
+    function moduleToolbar(table, url, {loadRows, exports} = {}, date) {
         const host = document.querySelector("[data-module-toolbar]");
         if (!host) return;
+        if (date) dateFilter(table, host, date);
         toolbar(host, {exports, size:table.page.len(),
             rows:() => tableRows(table, url, loadRows),
             columns:table.columns().header().toArray().map(header => header.textContent.trim()),
@@ -258,23 +321,32 @@
             onSize:size => table.page.len(size).draw(),
             onSearch:term => table.search(term).draw()});
     }
-    function grid(selector, url, columns, {tools, ...options} = {}) {
+    function grid(selector, url, columns, {tools, date, ajax, ...options} = {}) {
         const node = typeof selector === "string" ? document.querySelector(selector) : selector;
+        const serial = document.createElement("th"), address = typeof url === "function" ? params => url(parameters(params)) : url;
+        serial.textContent = "Sl No.";
+        node.tHead.rows[0].prepend(serial);
         const table = new DataTable(node, {
             processing:true, pageLength:10, order:[], autoWidth:false,
             layout:{topStart:null,topEnd:null,bottomStart:"info",bottomEnd:{paging:{type:"simple_numbers"}}},
             language:{emptyTable:"No records found.",zeroRecords:"No matching records.",loadingRecords:"Loading records…",processing:"Loading records…",
                 info:"Showing _START_ to _END_ of _TOTAL_ entries",infoEmpty:"Showing 0 to 0 of 0 entries",paginate:{previous:"Previous",next:"Next"}},
             // DataTables treats a returned value as an XHR and aborts it on reload, so do not return the promise.
-            ajax:(params, done) => { (async () => {
-                try { const result = await request(typeof url==="function" ? url(params) : url); done(Array.isArray(result) ? {data:result} : result); }
+            ajax:ajax ? (params, done) => { ajax(parameters(params), done); } : (params, done) => { (async () => {
+                try { const result = await request(typeof address==="function" ? address(params) : address); done(Array.isArray(result) ? {data:result} : result); }
                 catch(error) {toast(error.message,true);done({draw:params.draw,recordsTotal:0,recordsFiltered:0,data:[]});}
             })(); },
-            columns:columns.map(column => ({render:DataTable.render.text(),defaultContent:"—",...column})),
-            drawCallback:() => decorate(node),
+            columns:[{data:null,orderable:false,searchable:false,className:"sl-no",render:() => ""},
+                ...columns.map(column => ({render:DataTable.render.text(),defaultContent:"—",...column}))],
+            drawCallback:function() {
+                const api = this.api(), first = api.page.info().start + 1;
+                api.rows({page:"current"}).indexes().toArray().forEach((row, index) => { api.cell(row, 0).node().textContent = first + index; });
+                decorate(node);
+                compact(node);
+            },
             ...options
         });
-        moduleToolbar(table, url, tools);
+        moduleToolbar(table, address, tools, date);
         return table;
     }
     function init() {
@@ -288,6 +360,6 @@
         const main = document.querySelector("#overview > main");
         if (main) observer.observe(main,{childList:true,subtree:true});
     }
-    window.HrUI = {can,icon,button,decorate,toast,confirm,request,showError,perform,formData,deleteButton,removal,toolbar,grid,reload};
+    window.HrUI = {can,icon,button,status,statusText,when,listDate,decorate,toast,confirm,request,showError,perform,formData,deleteButton,removal,toolbar,grid,reload};
     document.addEventListener("DOMContentLoaded",init);
 })();

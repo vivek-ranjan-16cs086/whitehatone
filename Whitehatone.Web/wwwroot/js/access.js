@@ -13,12 +13,14 @@
     const names = cfg.columns.map(key=>key[0].toLowerCase()+key.slice(1));
     const archived = () => get("access-archived").checked;
     const output = format => base+"/output/"+format+"?"+new URLSearchParams({
-        columns:names.filter((_,index)=>grid.column(index).visible()).join(","),search:grid.search(),archived:archived()});
+        columns:names.filter((_,index)=>grid.column(index+1).visible()).join(","),search:grid.search(),archived:archived(),date:HrUI.listDate()});
     // Export and Print stay on the server, which checks the separate Export and Print permissions.
     const exported = async() => HrExport.parseCsv(await request(output("csv")));
     const download = format => async() => {const link=document.createElement("a");link.href=output(format);link.download="";link.click();};
     const grid = editingPage ? null : HrUI.grid("#access-grid",null,
-        [...names.map(data=>data==="active" ? {data,render:value=>value?'<span class="ui-badge">Active</span>':'<span class="ui-badge ui-badge-pending">Inactive</span>'} : {data}),
+        [...names.map(data=>data==="active" ? {data,render:value=>value?"Active":"Inactive",createdCell:(cell,_,row)=>
+            cell.replaceChildren(HrUI.status(row.active,!row.archived && actions.Edit?.includes(row.id) ? ()=>change(row,"status").catch(e=>toast(e.message,true)) : null))} :
+            data==="createdAt" ? {data,render:HrUI.when} : {data}),
             {data:null,orderable:false,searchable:false,createdCell:(cell,_,row)=>{
                 cell.replaceChildren();
                 const add=(label,icon,run)=>{
@@ -42,15 +44,14 @@
                 }
                 if(actions.Edit?.includes(row.id)) {
                     link("Edit","/edit");
-                    add(row.active?"Deactivate":"Activate","power",()=>change(row,"status"));
                 }
                 if(actions.Delete?.includes(row.id)) add("Delete","trash",()=>change(row,"archive"));
             },defaultContent:"",render:()=>""}],{
-        serverSide:true,
+        serverSide:true,date:names.includes("createdAt") && "createdAt",
         ajax:async (params,done) => {
             const order = params.order[0];
             const query = new URLSearchParams({draw:params.draw,start:params.start,length:params.length,
-                search:params.search.value,sort:names[order?.column] || "name",descending:order?.dir === "desc",archived:archived()});
+                search:params.search.value,sort:names[order?.column] || "name",descending:order?.dir === "desc",archived:archived(),date:params.date});
             try { const result = await request(base+"/list?"+query); actions = result.actions; done(result); }
             catch(e) { toast(e.message,true); done({draw:params.draw,recordsTotal:0,recordsFiltered:0,data:[]}); }
         },
@@ -142,7 +143,7 @@
                 continue;
             }
             const nav=document.createElement("details"),heading=document.createElement("summary"),label=document.createElement("span");
-            nav.dataset.navGroup=group.title;nav.open=expanded.has(group.title);
+            nav.dataset.navGroup=group.title;nav.setAttribute("name","navigation");nav.open=expanded.has(group.title);
             label.className="nav-group-label";label.textContent=group.title;heading.append(HrUI.icon(group.icon),label);nav.append(heading);
             for(const item of group.links) {
                 const link=document.createElement("a"),text=document.createElement("span");link.href=item.url;link.title=item.title;

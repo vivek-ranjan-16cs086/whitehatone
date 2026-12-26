@@ -10,7 +10,7 @@
         </a>
         continue;
     }
-    <details data-nav-group="@group.Title" open="@active">
+    <details name="navigation" data-nav-group="@group.Title" open="@active">
         <summary title="@group.Title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#@group.Icon"/></svg><span class="nav-group-label">@group.Title</span></summary>
         @foreach (var link in group.Links)
         {

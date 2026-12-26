@@ -35,12 +35,13 @@
         },{title:"Change access role?",message:"This employee's admin access will follow the selected role.",label:"Yes, change it"});
     });
     if(kind) {
-        const fields=kind==="employees"?["name","jobRole","department","designation","office","shift","registered"]:["name","employees"];
+        const fields=kind==="employees"?["name","jobRole","department","designation","office","shift","registered","joined"]:["name","employees"];
         const text=DataTable.render.text();
         const columns=fields.map(data=>({data,render:text}));
         if(kind==="employees"){
             columns[0].render=(value,type,row)=>type==="display"?"<strong>"+text.display(value)+"</strong><br><small>"+text.display(row.email)+"</small>":value;
-            columns[6].render=(value,type)=>type==="display"?'<span class="ui-badge'+(value?'':' ui-badge-pending')+'">'+(value?"Registered":"Pending")+'</span>':value;
+            columns[6].render=(value,type)=>type==="display"?'<span class="ui-status'+(value?'':' ui-status-wait')+'">'+(value?"Registered":"Pending")+'</span>':value;
+            columns[7].render=ui.when;
         }
         columns.push({data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{
             const edit=document.createElement("a"); edit.href="/attendance/"+kind+"/"+row.id+"/edit";edit.className="ui-action";edit.textContent="Edit";if(ui.can("Edit"))cell.append(edit);
@@ -57,11 +58,10 @@
             }
         }});
         table=ui.grid("#staff-grid",kind!=="employees"?"/attendance/roles/data":params=>"/attendance/"+kind+"/data?"+new URLSearchParams({draw:params.draw,start:params.start,length:params.length,
-            search:params.search.value,sort:fields[params.order[0]?.column] || "name",descending:params.order[0]?.dir==="desc"}),columns,{serverSide:kind==="employees",
-            tools:kind!=="employees"?{}:{loadRows:async()=>{
-                const order=table.order()[0];
-                const result=await ui.request("/attendance/employees/data?"+new URLSearchParams({export:true,search:table.search(),
-                    sort:fields[order?.[0]] || "name",descending:order?.[1]==="desc"}));
+            search:params.search.value,date:params.date,sort:fields[params.order[0]?.column] || "name",descending:params.order[0]?.dir==="desc"}),columns,{serverSide:kind==="employees",date:kind==="employees" && "joined",
+            tools:kind!=="employees"?{}:{loadRows:async params=>{
+                const result=await ui.request("/attendance/employees/data?"+new URLSearchParams({export:true,search:table.search(),date:params.date,
+                    sort:fields[params.order[0]?.column] || "name",descending:params.order[0]?.dir==="desc"}));
                 return result.data;
             }}});
         table.on("xhr",(_,settings,result)=>{

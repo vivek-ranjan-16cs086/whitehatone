@@ -18,6 +18,37 @@ internal static class AccessChecks
         finally { if(port != null) await db.Database.EnsureDeletedAsync(); }
     }
 
+    // The date filter of the server-side lists uses Indian calendar days over UTC times.
+    private static async Task ListDates(Accounts db, AccessPolicy policy, AccessChanges changes)
+    {
+        db.ChangeTracker.Clear();
+        var context=new Microsoft.AspNetCore.Mvc.ControllerContext{HttpContext=new Microsoft.AspNetCore.Http.DefaultHttpContext{User=new(new System.Security.Claims.ClaimsIdentity(
+            [new("sub","root"),new(System.Security.Claims.ClaimTypes.NameIdentifier,"root"),new(System.Security.Claims.ClaimTypes.Role,"SuperAdmin")],"Test"))}};
+        static int Rows(Microsoft.AspNetCore.Mvc.IActionResult reply,string field="recordsFiltered")=>System.Text.Json.JsonSerializer.SerializeToElement(((Microsoft.AspNetCore.Mvc.JsonResult)reply).Value).GetProperty(field).GetInt32();
+        static void Require(int actual,int expected,string message) { if(actual!=expected) throw new Exception($"List dates: {message}: {actual}"); }
+        var day=new DateOnly(2026,3,10);
+        // 18:29 and 18:30 UTC are the last minute of 10 March and the first of 11 March in India.
+        foreach(var (name,at) in new[]{("Before",new DateTime(2026,3,9,18,29,0)),("Start",new DateTime(2026,3,9,18,30,0)),("End",new DateTime(2026,3,10,18,29,0)),("After",new DateTime(2026,3,10,18,30,0))})
+        {
+            db.Add(new AccessRecord{Page="grades",Name=name,Code="LD-"+name,Company="Dates",CreatedAt=at,UpdatedAt=at});
+            db.Add(new OrganizationCatalog{Kind="departments",Name=name,Code="LD-"+name,CreatedUtc=new(at,TimeSpan.Zero),UpdatedUtc=new(at,TimeSpan.Zero)});
+        }
+        db.Add(new Employee("dated@example.test","Dated employee","Dates","Staff",1,1){Id=890,UserId="dated"});
+        db.Add(new EmployeeDetails{EmployeeId=890,Joined=day});
+        await db.SaveChangesAsync();db.ChangeTracker.Clear();
+        var access=new Whitehatone.Web.Controllers.AccessController(db,policy,changes){ControllerContext=context};
+        Require(Rows(await access.List("grades",sort:"createdAt",date:day)),2,"access records");
+        var csv=System.Text.Encoding.UTF8.GetString(((Microsoft.AspNetCore.Mvc.FileContentResult)await access.Output("grades","csv",null,"name,createdAt",false,day)).FileContents);
+        if(!csv.Contains("10 Mar 2026, 23:59") || csv.Contains("After")) throw new Exception("List dates: export "+csv);
+        var organisation=new Whitehatone.Web.Controllers.OrganizationController(db,TimeProvider.System){ControllerContext=context};
+        Require(Rows(await organisation.Data("departments",sort:"createdUtc",date:day)),2,"organisation lists");
+        var staff=new Whitehatone.Web.Controllers.StaffController(null!,db,null!,policy){ControllerContext=context};
+        Require(Rows(await staff.EmployeeData(sort:"joined",descending:true,date:day)),1,"employees");
+        await db.Set<EmployeeDetails>().Where(d=>d.EmployeeId==890).ToListAsync().ContinueWith(t=>db.RemoveRange(t.Result));
+        db.Remove(await db.Set<Employee>().SingleAsync(e=>e.Id==890));
+        await db.SaveChangesAsync();
+    }
+
     // The module list decides which rows the permission screen offers and whether their ticks count.
     private static async Task ModuleList(Accounts db, AccessPolicy policy, AccessChanges changes)
     {
@@ -284,6 +315,7 @@ internal static class AccessChecks
         if(!teamIds.SequenceEqual(new[]{3}) || await policy.HasGrant("u2","salary-records","View"))
             throw new Exception("Team directory or payroll isolation failed.");
         await RoleScreen(db,policy,changes);
+        await ListDates(db,policy,changes);
         await ModuleList(db,policy,changes);
         await Dashboard(db,policy);
         Console.WriteLine("Permission scopes, revocation, Manage and live administrator membership passed.");

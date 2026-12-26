@@ -2,7 +2,7 @@
     "use strict";
     const panel = document.getElementById("activity");
     const find = selector => panel.querySelector(selector);
-    const body = find("tbody"), headers = [...panel.querySelectorAll("th")];
+    const body = find("tbody"), headers = [...panel.querySelectorAll("th:not(.sl-no)")];
     const keys = ["action", "browser", "platform", "address", "time"];
     const date = find("#activity-date");
     const search = find("input[type=search]"), size = find("#size");
@@ -27,7 +27,9 @@
     function render(rows) {
         const fragment = document.createDocumentFragment();
         for (const row of rows) {
-            const tr = document.createElement("tr");
+            const tr = document.createElement("tr"), serial = tr.insertCell();
+            serial.className = "sl-no";
+            serial.textContent = start + fragment.childElementCount + 1;
             keys.forEach((key, i) => {
                 const cell = tr.insertCell();
                 cell.hidden = headers[i].hidden;
@@ -118,7 +120,7 @@
         box.onchange = () => {
             if (!box.checked && headers.filter(h => !h.hidden).length === 1) box.checked = true;
             th.hidden = !box.checked;
-            for (const row of body.rows) row.cells[i].hidden = th.hidden;
+            for (const row of body.rows) row.cells[i + 1].hidden = th.hidden;
         };
         label.append(box, th.textContent);
         find("#columns").append(label);

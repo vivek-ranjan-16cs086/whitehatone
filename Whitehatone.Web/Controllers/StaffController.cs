@@ -21,7 +21,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     });
 
     [HttpGet("employees/data"), Permit("employees", "View")]
-    public async Task<IActionResult> EmployeeData(int draw=0,int start=0,int length=25,string? search=null,string? sort=null,bool descending=false,bool export=false)
+    public async Task<IActionResult> EmployeeData(int draw=0,int start=0,int length=25,string? search=null,string? sort=null,bool descending=false,bool export=false,DateOnly? date=null)
     {
         var query = from employee in accounts.Set<Employee>().AsNoTracking()
                     join office in accounts.Set<Office>() on employee.OfficeId equals office.Id
@@ -32,12 +32,14 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
                     select new {
                         employee.Id,employee.Name,employee.Email,employee.Department,employee.Designation,employee.Revision,
                         JobRole=role==null ? "Unassigned" : role.Name,Office=office.Name,Shift=shift.Name,
-                        Registered=accounts.Set<EmployeeDetails>().Any(d=>d.EmployeeId==employee.Id && d.ProtectedFace!=null)
+                        Registered=accounts.Set<EmployeeDetails>().Any(d=>d.EmployeeId==employee.Id && d.ProtectedFace!=null),
+                        Joined=accounts.Set<EmployeeDetails>().Where(d=>d.EmployeeId==employee.Id).Select(d=>d.Joined).FirstOrDefault()
                     };
         var total = await query.CountAsync();
         if(!string.IsNullOrWhiteSpace(search))
             query=query.Where(e=>e.Name.Contains(search) || e.Email.Contains(search) || e.Department.Contains(search) ||
                 e.Designation.Contains(search) || e.Office.Contains(search) || e.JobRole.Contains(search) || e.Shift.Contains(search));
+        if(date!=null) query=query.Where(e=>accounts.Set<EmployeeDetails>().Any(d=>d.EmployeeId==e.Id && d.Joined==date));
         var filtered = await query.CountAsync();
         var ordered=sort switch {
             "department"=>descending?query.OrderByDescending(e=>e.Department):query.OrderBy(e=>e.Department),
@@ -45,6 +47,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
             "office"=>descending?query.OrderByDescending(e=>e.Office):query.OrderBy(e=>e.Office),
             "shift"=>descending?query.OrderByDescending(e=>e.Shift):query.OrderBy(e=>e.Shift),
             "jobRole"=>descending?query.OrderByDescending(e=>e.JobRole):query.OrderBy(e=>e.JobRole),
+            "joined"=>descending?query.OrderByDescending(e=>e.Joined):query.OrderBy(e=>e.Joined),
             "registered"=>descending?query.OrderByDescending(e=>e.Registered):query.OrderBy(e=>e.Registered),
             _=>descending?query.OrderByDescending(e=>e.Name):query.OrderBy(e=>e.Name)
         };

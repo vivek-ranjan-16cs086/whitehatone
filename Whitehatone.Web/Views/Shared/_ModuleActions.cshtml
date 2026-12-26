@@ -1,0 +1,9 @@
+@* The actions this user may perform on the current module; the list scripts show only those buttons. *@
+@using Whitehatone.Endpoints
+@{ var selected = DashboardNavigation.Selected(await DashboardNavigation.For(Context), Context.Request.Path); }
+@if (selected?.Module is { } module)
+{
+    var allowed = new List<string>();
+    foreach (var action in PermissionCatalog.Columns) { if (await Context.Can(module, action)) { allowed.Add(action); } }
+    <div hidden data-module-can="@string.Join(" ", allowed)"></div>
+}

@@ -6,10 +6,10 @@ namespace Whitehatone.Web.Models;
 /// <summary>Module is set when the page's buttons depend on the ticks of a <see cref="PermissionCatalog"/> module.</summary>
 public sealed record NavigationLink(string Title, string Url, string Icon, string? Module = null);
 
-/// <summary>A sidebar entry. One link, or a tabbed section, is a direct link; only the rest open as a list.</summary>
-public sealed record NavigationGroup(string Title, string Icon, NavigationLink[] Links, bool Tabs = true)
+/// <summary>A sidebar entry. A single page is a direct link; several pages open as a list below it.</summary>
+public sealed record NavigationGroup(string Title, string Icon, NavigationLink[] Links)
 {
-    public bool Direct => Tabs || Links.Length == 1;
+    public bool Direct => Links.Length == 1;
 }
 
 public static class DashboardNavigation
@@ -46,10 +46,10 @@ public static class DashboardNavigation
         var user = context.User;
         var manager = user.IsInRole("SuperAdmin") || user.IsInRole("HR");
         var groups = new List<NavigationGroup>();
-        async Task<NavigationLink[]> Module(string module, string action, params (string Title, string Url)[] pages) =>
-            await context.Can(module, action) ? pages.Select(p => new NavigationLink(p.Title, p.Url, "", module)).ToArray() : [];
-        NavigationLink[] Records(params (string Page, string Title)[] pages) =>
-            pages.Where(p => visible.Contains(p.Page)).Select(p => new NavigationLink(p.Title, "/access/" + p.Page, "")).ToArray();
+        async Task<NavigationLink[]> Module(string module, string action, params (string Title, string Url, string Icon)[] pages) =>
+            await context.Can(module, action) ? pages.Select(p => new NavigationLink(p.Title, p.Url, p.Icon, module)).ToArray() : [];
+        NavigationLink[] Records(params (string Page, string Title, string Icon)[] pages) =>
+            pages.Where(p => visible.Contains(p.Page)).Select(p => new NavigationLink(p.Title, "/access/" + p.Page, p.Icon)).ToArray();
         void Add(string title, string icon, params NavigationLink[] links)
         {
             if (links.Length > 0) groups.Add(new(title, icon, links));
@@ -59,33 +59,33 @@ public static class DashboardNavigation
         NavigationLink[] access = [new("Modules", "/access/modules", "columns"), new("Roles", "/access/roles", "team"),
             new("Permissions", "/access/role-permissions", "check")];
         access = access.Where(link => visible.Contains(link.Url["/access/".Length..])).ToArray();
-        if (access.Length > 0) groups.Add(new("Access Management", "shield", access, Tabs: false));
+        if (access.Length > 0) groups.Add(new("Access Management", "shield", access));
         Add("Employees", "team",
         [
-            ..await Module("employees", "View", ("Employees", "/attendance/employees"), ("Job roles", "/attendance/roles")),
-            ..Records(("workforce", "Profiles"), ("hierarchy", "Hierarchy"), ("documents", "Documents"), ("contacts", "Contacts"),
-                ("transfers", "Transfers"), ("promotions", "Promotions"), ("employee-devices", "Devices"), ("asset-records", "Assets"), ("employee-roles", "Access roles"))
+            ..await Module("employees", "View", ("Employees", "/attendance/employees", "team"), ("Job roles", "/attendance/roles", "briefcase")),
+            ..Records(("workforce", "Profiles", "person"), ("hierarchy", "Hierarchy", "hierarchy"), ("documents", "Documents", "file"), ("contacts", "Contacts", "question"),
+                ("transfers", "Transfers", "arrow"), ("promotions", "Promotions", "chart"), ("employee-devices", "Devices", "shield"), ("asset-records", "Assets", "briefcase"), ("employee-roles", "Access roles", "shield"))
         ]);
         Add("Attendance", "clock",
         [
-            ..await Module("attendance", "View", ("Daily reports", "/attendance/reports"), ("Calendar", "/attendance/calendar"),
-                ("Requests", "/attendance/admin/management")),
-            ..await Module("attendance", "Create", ("Manual entry", "/attendance/manual")),
-            ..await Module("attendance-setup", "View", ("Shifts", "/attendance/shifts"), ("Offices", "/attendance/manage"))
+            ..await Module("attendance", "View", ("Daily reports", "/attendance/reports", "file"), ("Calendar", "/attendance/calendar", "calendar"),
+                ("Requests", "/attendance/admin/management", "question")),
+            ..await Module("attendance", "Create", ("Manual entry", "/attendance/manual", "edit")),
+            ..await Module("attendance-setup", "View", ("Shifts", "/attendance/shifts", "clock"), ("Offices", "/attendance/manage", "location"))
         ]);
         Add("Leave", "calendar",
-            [..await Module("leave", "View", ("Leave types", "/leave/types")), ..Records(("leave-records", "Leave records"))]);
+            [..await Module("leave", "View", ("Leave types", "/leave/types", "calendar")), ..Records(("leave-records", "Leave records", "file"))]);
         Add("Payroll", "wallet",
-            [..await Module("payroll", "View", ("Salary components", "/payroll")), ..Records(("salary-records", "Salary records"))]);
+            [..await Module("payroll", "View", ("Salary components", "/payroll", "wallet")), ..Records(("salary-records", "Salary records", "file"))]);
         Add("Performance", "chart",
-            [..await Module("performance", "View", ("KPIs", "/performance")), ..Records(("performance-records", "Performance records"))]);
-        Add("Tasks", "briefcase", await Module("tasks", "View", ("Tasks", "/work")));
-        Add("Recruitment", "person", await Module("recruitment", "View", ("Recruitment", "/enterprise/recruitment")));
-        Add("HR requests", "file", await Module("hr-requests", "View", ("HR requests", "/enterprise/hr")));
-        Add("Organisation lists", "building", await Module("organisation", "View", ("Organisation lists", "/organization/companies")));
-        Add("Company setup", "location", Records(("companies", "Companies"), ("branches", "Branches"), ("locations", "Locations"),
-            ("departments", "Departments"), ("designations", "Designations"), ("teams", "Teams"),
-            ("employment-types", "Employment types"), ("grades", "Grades")));
+            [..await Module("performance", "View", ("KPIs", "/performance", "chart")), ..Records(("performance-records", "Performance records", "file"))]);
+        Add("Tasks", "briefcase", await Module("tasks", "View", ("Tasks", "/work", "briefcase")));
+        Add("Recruitment", "person", await Module("recruitment", "View", ("Recruitment", "/enterprise/recruitment", "person")));
+        Add("HR requests", "file", await Module("hr-requests", "View", ("HR requests", "/enterprise/hr", "file")));
+        Add("Organisation lists", "building", await Module("organisation", "View", ("Organisation lists", "/organization/companies", "building")));
+        Add("Company setup", "location", Records(("companies", "Companies", "building"), ("branches", "Branches", "hierarchy"), ("locations", "Locations", "location"),
+            ("departments", "Departments", "team"), ("designations", "Designations", "person"), ("teams", "Teams", "team"),
+            ("employment-types", "Employment types", "file"), ("grades", "Grades", "chart")));
         if (user.IsInRole("SuperAdmin")) Add("Activity log", "history", new NavigationLink("Activity log", "/dashboard/activity", ""));
 
         NavigationLink[] own =
@@ -93,10 +93,10 @@ public static class DashboardNavigation
             new("Record attendance", "/attendance/punch", "camera"), new("Attendance history", "/attendance/history", "history"),
             new("My leave", "/leave", "calendar"), new("My shift", "/attendance/my-shift", "clock")
         ];
-        if (manager) groups.Add(new("My workspace", "person", own, Tabs: false));
+        if (manager) groups.Add(new("My workspace", "person", own));
         else foreach (var link in own) Add(link.Title, link.Icon, link);
-        Add("My account", "settings", new NavigationLink("Profile", "/account/profile", ""),
-            new NavigationLink("Photo", "/account/photo", ""), new NavigationLink("Password", "/account/password", ""));
+        Add("My account", "settings", new NavigationLink("Profile", "/account/profile", "person"),
+            new NavigationLink("Photo", "/account/photo", "camera"), new NavigationLink("Password", "/account/password", "shield"));
         return [..groups];
     }
 }

@@ -4,17 +4,17 @@
     <div class="module-toolbar">
         <label class="module-length">Show <select id="size" aria-label="Rows per page"><option value="5">5</option><option selected value="10">10</option>@foreach (var size in new[] { 25, 50, 100, 500, 1000, 1500 }) { <option value="@size">@size</option> }</select> entries</label>
         <div class="module-tools">
-            @foreach (var (id, label, icon) in new[] { ("copy", "Copy", "copy"), ("excel", "Excel", "download"), ("pdf", "PDF", "file"), ("print", "Print", "print"), ("export", "CSV", "download") })
+            @foreach (var (id, label) in new[] { ("copy", "Copy"), ("excel", "Excel"), ("pdf", "PDF"), ("print", "Print"), ("export", "CSV") })
             {
-                <button type="button" id="@id" class="ui-action"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#@icon"/></svg>@label</button>
+                <button type="button" id="@id" >@label</button>
             }
-            <details class="ui-column-menu"><summary><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#columns"/></svg>Column visibility</summary><div id="columns"></div></details>
+            <details class="ui-column-menu"><summary>Column visibility</summary><div id="columns"></div></details>
         </div>
         <div class="module-filters"><input type="date" id="activity-date" aria-label="Activity date"></div>
         <label class="module-search"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#search"/></svg><input type="search" maxlength="150" placeholder="Search activities..." aria-label="Search activities"></label>
     </div>
     <div class="scroll">
-    <table><thead><tr>
+    <table><thead><tr><th class="sl-no">Sl No.</th>
     @foreach (var title in new[] { "Activity", "Browser", "Platform", "IP Address", "Date-Time" }) {
         <th><button>@title</button></th>
     }

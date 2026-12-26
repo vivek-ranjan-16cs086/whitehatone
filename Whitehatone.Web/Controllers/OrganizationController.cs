@@ -62,7 +62,7 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
     [HttpGet("{kind}/data"), Permit("organisation", "View")]
     [IgnoreAntiforgeryToken]
     public async Task<IActionResult> Data(string kind, int draw=0, int start = 0, int length = 25, string? search = null,
-        string? sort=null, bool descending=false)
+        string? sort=null, bool descending=false, DateOnly? date=null)
     {
         if (!Modules.ContainsKey(kind)) return NotFound();
         var query = db.Set<OrganizationCatalog>().AsNoTracking().Where(x => x.Kind == kind);
@@ -71,16 +71,23 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
             var term = search.Trim();
             query = query.Where(x => x.Name.Contains(term) || (x.Code != null && x.Code.Contains(term)));
         }
+        if (date is { } day)
+        {
+            var range = ListDate.Utc(day);
+            DateTimeOffset from = range.From, to = range.To;
+            query = query.Where(x => x.CreatedUtc >= from && x.CreatedUtc < to);
+        }
         var recordsTotal = await db.Set<OrganizationCatalog>().CountAsync(x => x.Kind == kind);
         var recordsFiltered = await query.CountAsync();
         var ordered=sort switch {
             "code"=>descending?query.OrderByDescending(x=>x.Code):query.OrderBy(x=>x.Code),
             "description"=>descending?query.OrderByDescending(x=>x.Description):query.OrderBy(x=>x.Description),
+            "createdUtc"=>descending?query.OrderByDescending(x=>x.CreatedUtc):query.OrderBy(x=>x.CreatedUtc),
             "active"=>descending?query.OrderByDescending(x=>x.Active):query.OrderBy(x=>x.Active),
             _=>descending?query.OrderByDescending(x=>x.Name):query.OrderBy(x=>x.Name)
         };
         var rows = await ordered.ThenBy(x=>x.Id).Skip(Math.Max(0,start)).Take(Math.Clamp(length, 1, 100))
-            .Select(x => new { x.Id, x.Name, x.Code, x.Description, x.Active }).ToArrayAsync();
+            .Select(x => new { x.Id, x.Name, x.Code, x.Description, x.Active, x.CreatedUtc }).ToArrayAsync();
         return Json(new { draw, recordsTotal, recordsFiltered, data = rows });
     }
 

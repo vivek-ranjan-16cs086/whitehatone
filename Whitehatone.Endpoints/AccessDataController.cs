@@ -15,7 +15,7 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
 
     [HttpGet("{page}/list")]
     public async Task<IActionResult> List(string page, int draw = 0, int start = 0, int length = 25,
-        string? search = null, string? sort = null, bool descending = false, bool archived = false)
+        string? search = null, string? sort = null, bool descending = false, bool archived = false, DateOnly? date = null)
     {
         if (!AccessCatalog.Pages.ContainsKey(page)) return NotFound();
         if (!await policy.Administrator(Actor) && !await policy.HasGrant(Actor,page,"View")) return StatusCode(403);
@@ -23,6 +23,7 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
         var total = await query.CountAsync();
         if (!string.IsNullOrWhiteSpace(search))
             query = query.Where(r => r.Name.Contains(search) || (r.Code != null && r.Code.Contains(search)) || r.Company.Contains(search) || (page=="modules" && r.Category != null && r.Category.Contains(search)));
+        query = On(query, page, date);
         var filtered = await query.CountAsync();
         var ordered = sort switch {
             "email" when page=="workforce" => descending ? query.OrderByDescending(r=>r.Email) : query.OrderBy(r=>r.Email),
@@ -33,6 +34,7 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
             "company" => descending ? query.OrderByDescending(r=>r.Company) : query.OrderBy(r=>r.Company),
             "category" => descending ? query.OrderByDescending(r=>r.Category) : query.OrderBy(r=>r.Category),
             "description" => descending ? query.OrderByDescending(r=>r.Description) : query.OrderBy(r=>r.Description),
+            "createdAt" when page!="workforce" => descending ? query.OrderByDescending(r=>r.CreatedAt) : query.OrderBy(r=>r.CreatedAt),
             "active" => descending ? query.OrderByDescending(r=>r.Active) : query.OrderBy(r=>r.Active),
             "code" => descending ? query.OrderByDescending(r=>r.Code) : query.OrderBy(r=>r.Code),
             _ => descending ? query.OrderByDescending(r=>r.Name) : query.OrderBy(r=>r.Name)
@@ -44,6 +46,14 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
             foreach (var action in new[]{"Edit","Delete","Restore"})
                 actions[action] = await (await policy.Allowed(Actor,page,action)).Where(r=>ids.Contains(r.Id) && !r.IsSystem).Select(r=>r.Id).ToArrayAsync();
         return Json(new { draw, recordsTotal = total, recordsFiltered = filtered, data, actions });
+    }
+
+    // Employees have no creation time, so their directory is not filtered by it.
+    private static IQueryable<AccessRecord> On(IQueryable<AccessRecord> query, string page, DateOnly? date)
+    {
+        if (date is not { } day || page == "workforce") return query;
+        var (from, to) = ListDate.Utc(day);
+        return query.Where(r => r.CreatedAt >= from && r.CreatedAt < to);
     }
 
     [HttpGet("{page}/record/{id:int}")]
@@ -65,7 +75,7 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
     }
 
     [HttpGet("{page}/output/{format}")]
-    public async Task<IActionResult> Output(string page,string format,string? search,string? columns,bool archived=false)
+    public async Task<IActionResult> Output(string page,string format,string? search,string? columns,bool archived=false,DateOnly? date=null)
     {
         if (!AccessCatalog.Pages.ContainsKey(page) || format is not ("csv" or "xlsx" or "print")) return NotFound();
         var action = format=="print" ? "Print" : "Export";
@@ -75,6 +85,7 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
         var query = view.Where(r=>r.Archived==archived && permitted.Any(p=>p.Id==r.Id));
         if (!string.IsNullOrWhiteSpace(search))
             query=query.Where(r=>r.Name.Contains(search) || (r.Code!=null && r.Code.Contains(search)) || r.Company.Contains(search) || (page=="modules" && r.Category != null && r.Category.Contains(search)));
+        query = On(query, page, date);
         var selected = AccessExport.GridColumns(page).Where(c=>columns==null || columns.Split(',').Contains(c,StringComparer.OrdinalIgnoreCase)).ToArray();
         if (selected.Length==0) return BadRequest(new {message="Choose a column."});
         var bytes=await AccessExport.Render(query.AsNoTracking().OrderBy(r=>r.Name).ThenBy(r=>r.Id),format,selected);
