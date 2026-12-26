@@ -1,20 +1,11 @@
 (() => {
-    const ui=HrUI, form=document.querySelector("form.editor"), tableNode=document.getElementById("setup-grid");
-    const offices=!!document.getElementById("office-form"), kind=offices?"offices":"shifts";
-    const title=offices?"office":"shift";
-    const modal=document.createElement("div");
-    modal.className="modal fade";modal.id="setup-editor";modal.tabIndex=-1;
-    modal.setAttribute("aria-labelledby","setup-title");
-    modal.innerHTML='<div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header"><h2 id="setup-title"></h2><button class="btn-close" type="button" aria-label="Close" data-bs-dismiss="modal"></button></div><div class="modal-body"></div></div></div>';
-    modal.querySelector("h2").textContent="Add "+title;
-    modal.querySelector(".modal-body").append(form);
-    document.querySelector("#overview > main").append(modal);
-    const add=ui.button("Add "+title,"plus",()=>{ui.showError(form,"");bootstrap.Modal.getOrCreateInstance(modal).show();});
-    add.classList.add("primary");document.querySelector(".hr .heading").append(add);
+    const node=document.getElementById("setup-grid"); if(!node)return;
+    const kind=node.dataset.kind, offices=kind==="offices";
     const fields=offices?["name","latitude","longitude","radiusMeters"]:["name","start","graceMinutes","halfDayMinutes","fullDayMinutes","multiplePunches"];
     const columns=fields.map(data=>({data}));
     if(!offices)columns[5].render=value=>value?"Multiple":"Single";
-    const table=ui.grid(tableNode,"/attendance/setup-data/"+kind,columns);
-    ui.tableTools(table);
-    ui.bindForm(form,{url:form.action,saved:()=>ui.reload(table),updating:()=>false});
+    columns.push({data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{
+        const link=document.createElement("a");link.href="/attendance/"+kind+"/"+row.id+"/edit";link.className="ui-action";link.textContent="Edit";cell.append(link);
+    }});
+    HrUI.grid(node,"/attendance/setup-data/"+kind,columns,{pageLength:10});
 })();

@@ -18,7 +18,26 @@ public sealed class LeaveController(Accounts db, LeaveService leaveService, Time
     public IActionResult Index() => View();
 
     [HttpGet("types"), Authorize(Roles = Admin)]
-    public IActionResult Types() => View();
+    public IActionResult Types() => View("Types/List");
+
+    [HttpGet("types/add"), Authorize(Roles = Admin)]
+    public IActionResult AddType()
+    {
+        ViewData["Title"] = "Add leave type";
+        ViewBag.SaveUrl = "/leave/types";
+        return View("Types/Add");
+    }
+
+    [HttpGet("types/{id:int}/edit"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> EditType(int id)
+    {
+        var item = await db.Set<LeaveType>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
+        if (item == null) return NotFound();
+        ViewData["Title"] = "Edit leave type";
+        ViewBag.Record = item;
+        ViewBag.SaveUrl = "/leave/types";
+        return View("Types/Edit");
+    }
 
     [HttpGet("types/data"), Authorize(Roles = Admin)]
     public async Task<IActionResult> TypesData()

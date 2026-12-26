@@ -1,0 +1,11 @@
+@{ Layout = "_Dashboard"; ViewData["Title"] = "Tasks"; }
+<section class="hr admin-page">
+    <div class="heading"><h1>Tasks</h1>
+        @if (User.IsInRole("SuperAdmin") || User.IsInRole("HR")) { <a class="btn btn-primary" href="/work/add">Add New</a> }
+    </div>
+    @Html.AntiForgeryToken()
+    <div class="table-responsive"><table id="work-table" data-admin="@((User.IsInRole("SuperAdmin") || User.IsInRole("HR")).ToString().ToLowerInvariant())" class="table table-striped">
+        <thead><tr><th>Task</th><th>Priority</th><th>Due</th><th>Progress</th><th>Status</th><th>Actions</th></tr></thead>
+    </table></div>
+</section>
+<script src="~/js/module-pages.js" asp-append-version="true"></script>

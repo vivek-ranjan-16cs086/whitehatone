@@ -29,7 +29,30 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         ViewData["Title"] = title;
         ViewBag.Kind = kind;
         ViewBag.ModuleTitle = title;
-        return View();
+        return View($"~/Views/Organization/{kind}/List.cshtml");
+    }
+
+    [HttpGet("{kind}/add")]
+    public IActionResult Add(string kind)
+    {
+        if (!Modules.TryGetValue(kind, out var title)) return NotFound();
+        ViewData["Title"] = "Add · " + title;
+        ViewBag.Kind = kind;
+        ViewBag.SaveUrl = "/organization/" + kind;
+        return View($"~/Views/Organization/{kind}/Add.cshtml");
+    }
+
+    [HttpGet("{kind}/{id:int}/edit")]
+    public async Task<IActionResult> Edit(string kind, int id)
+    {
+        if (!Modules.TryGetValue(kind, out var title)) return NotFound();
+        var item = await db.Set<OrganizationCatalog>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.Kind == kind);
+        if (item == null) return NotFound();
+        ViewData["Title"] = "Edit · " + title;
+        ViewBag.Kind = kind;
+        ViewBag.Record = item;
+        ViewBag.SaveUrl = $"/organization/{kind}/{id}";
+        return View($"~/Views/Organization/{kind}/Edit.cshtml");
     }
 
     [HttpGet("{kind}/data")]

@@ -12,7 +12,42 @@ namespace Whitehatone.Web.Controllers;
 public sealed class AttendanceManagementController(Accounts db, TimeProvider clock) : Controller
 {
     [HttpGet("management")]
-    public IActionResult Management() => View();
+    public IActionResult Management() => View("Requests/List");
+
+    [HttpGet("management/add")]
+    public IActionResult AddRequest()
+    {
+        ViewData["Title"] = "Add attendance request";
+        ViewBag.SaveUrl = "/attendance/admin/requests";
+        return View("Requests/Add");
+    }
+
+    [HttpGet("management/{id:int}/edit")]
+    public async Task<IActionResult> EditRequest(int id)
+    {
+        var item = await db.Set<AttendanceRequest>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
+        if (item == null) return NotFound();
+        if (item.Status != "Pending") return Conflict("Reviewed requests cannot be edited.");
+        ViewData["Title"] = "Edit attendance request";
+        ViewBag.Record = item;
+        ViewBag.SaveUrl = $"/attendance/admin/requests/{id}/edit";
+        return View("Requests/Edit");
+    }
+
+    [HttpPost("requests/{id:int}/edit")]
+    public async Task<IActionResult> UpdateRequest(int id, [FromForm] AttendanceRequest input)
+    {
+        ModelState.Remove(nameof(AttendanceRequest.SubmittedBy));
+        if (!ModelState.IsValid || string.IsNullOrWhiteSpace(input.Reason) ||
+            !new[] { "MissedPunch", "Regularisation", "WorkFromHome" }.Contains(input.Type))
+            return BadRequest("Check request fields.");
+        var item = await db.Set<AttendanceRequest>().FindAsync(id);
+        if (item == null) return NotFound();
+        if (item.Status != "Pending") return Conflict("Reviewed requests cannot be edited.");
+        item.Type = input.Type; item.RequestDate = input.RequestDate; item.Reason = input.Reason;
+        await db.SaveChangesAsync();
+        return Ok(new { item.Id });
+    }
 
     [HttpGet("requests")]
     public async Task<IActionResult> Requests()

@@ -1,0 +1,7 @@
+@{ Layout = "_Dashboard"; ViewData["Title"] = "KPIs"; }
+<section class="hr admin-page">
+ <div class="heading"><h1>KPIs</h1><a class="btn btn-primary" href="/performance/add">Add New</a></div>
+ @Html.AntiForgeryToken()
+ <div class="table-responsive"><table id="performance-kpis" class="table table-striped"><thead><tr><th>Title</th><th>Department</th><th>Unit</th><th>Target</th><th>Weight</th><th>Frequency</th><th>Status</th></tr></thead></table></div>
+</section>
+<script src="~/js/module-pages.js" asp-append-version="true"></script>

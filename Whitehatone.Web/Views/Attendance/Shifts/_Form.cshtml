@@ -1,0 +1,21 @@
+@using System.Text.Json
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
+<section class="hr admin-page">
+ <div class="heading"><h1>@ViewData["Title"]</h1><a href="/attendance/shifts">Back to List</a></div>
+ <form  class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/attendance/shifts">
+ @Html.AntiForgeryToken()
+ <div class="admin-fields">
+        <label>Shift name<input name="Name" maxlength="100" required></label>
+        <label>Start (IST)<input name="Start" type="time" required></label>
+        <label>Grace (minutes)<input name="GraceMinutes" type="number" min="0" max="240" value="10" required></label>
+        <label>Half day (minutes)<input name="HalfDayMinutes" type="number" min="1" value="240" required></label>
+        <label>Full day (minutes)<input name="FullDayMinutes" type="number" min="2" max="1440" value="480" required></label>
+        <label>Multiple sessions<select name="MultiplePunches"><option value="true">Allowed</option><option value="false">Single session</option></select></label>
+        
+    </div>
+ <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="/attendance/shifts">Cancel</a></div>
+ </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>
+

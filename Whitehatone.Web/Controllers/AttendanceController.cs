@@ -71,7 +71,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
     }
 
     [HttpGet("manage"), Authorize(Roles = Admin)]
-    public async Task<IActionResult> Manage() => View(await service.Directory());
+    public async Task<IActionResult> Manage() => View("Offices/List", await service.Directory());
 
     [HttpGet("setup-data/{kind}"), Authorize(Roles = Admin)]
     public async Task<IActionResult> SetupData(string kind)
@@ -88,7 +88,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
     public async Task<IActionResult> Shifts()
     {
         ViewData["ShiftsOnly"] = true;
-        return View("Manage", await service.Directory());
+        return View("Shifts/List", await service.Directory());
     }
 
     [HttpGet("reports"), Authorize(Roles = Admin)]

@@ -14,8 +14,27 @@ public sealed class PerformanceController(Accounts db, TimeProvider clock) : Con
     private const string Admin = "SuperAdmin,HR";
     private string Actor => User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
-    [HttpGet("{view=dashboard}")]
-    public IActionResult Index(string view) => View("Index");
+    [HttpGet("{view=dashboard}"), Authorize(Roles = Admin)]
+    public IActionResult Index(string view) => View("Kpis/List");
+
+    [HttpGet("add"), Authorize(Roles = Admin)]
+    public IActionResult AddKpi()
+    {
+        ViewData["Title"] = "Add KPI";
+        ViewBag.SaveUrl = "/performance/kpis";
+        return View("Kpis/Add");
+    }
+
+    [HttpGet("{id:int}/edit"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> EditKpi(int id)
+    {
+        var item = await db.Set<PerformanceKpi>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
+        if (item == null) return NotFound();
+        ViewData["Title"] = "Edit KPI";
+        ViewBag.Record = item;
+        ViewBag.SaveUrl = "/performance/kpis";
+        return View("Kpis/Edit");
+    }
 
     [HttpGet("kpis"), Authorize(Roles = Admin)]
     public async Task<IActionResult> Kpis() =>
@@ -30,7 +49,10 @@ public sealed class PerformanceController(Accounts db, TimeProvider clock) : Con
         {
             var item = await db.Set<PerformanceKpi>().FindAsync(input.Id);
             if (item == null) return NotFound();
-            db.Entry(item).CurrentValues.SetValues(input);
+            item.Title = input.Title; item.Description = input.Description; item.Unit = input.Unit;
+            item.Target = input.Target; item.Weightage = input.Weightage; item.Frequency = input.Frequency;
+            item.CalculationMethod = input.CalculationMethod; item.MeasurementType = input.MeasurementType;
+            item.Department = input.Department;
         }
         await db.SaveChangesAsync();
         return Ok(new { input.Id });

@@ -112,3 +112,23 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #staff-grid[data-managed=employees] { min-width:1000px; }
 #overview main th:not(.dt-orderable-asc):not(.dt-orderable-desc) .dt-column-order { display:none; }
 #rail nav details { border-bottom:0; }
+
+/* Compact list pages and focused, full-page editors. */
+#overview main .admin-page, #access-manager { border-radius:5px; }
+#overview main .heading { display:flex; justify-content:space-between; align-items:center; }
+#overview main .heading h1 { font-size:20px; line-height:1.4; font-weight:600; margin:0; }
+.admin-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 18px; }
+.admin-toolbar > label { display:flex; align-items:center; gap:6px; margin:0; font-size:12px; }
+.admin-toolbar [data-output], .admin-toolbar summary { font-size:12px; padding:6px 9px; }
+#overview main .admin-form { padding:20px; max-width:1000px; }
+.admin-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 24px; }
+.admin-fields > label, .admin-fields .form-label { display:block; font-size:13px; color:#394762; }
+.admin-fields :is(input:not([type=checkbox]),select,textarea) { display:block; width:100%; box-sizing:border-box; padding:8px 10px; margin-top:5px; border:1px solid #dce2ed; border-radius:4px; font-size:13px; background:#fff; color:#232c4b; }
+.admin-fields textarea { min-height:95px; }
+.admin-fields input[type=checkbox] { width:auto; }
+.admin-fields :is(.office-actions,.office-location) { grid-column:1/-1; }
+.admin-form-actions { display:flex; gap:8px; border-top:1px solid #edf0f7; margin-top:22px; padding-top:16px; }
+.admin-secondary { margin:12px 18px; font-size:13px; }
+#rail { overflow-x:hidden; }
+#overview main .admin-page table th { font-size:12px; }
+@media(max-width:660px) { .admin-fields { grid-template-columns:1fr; } #overview main .admin-form { padding:16px; } }

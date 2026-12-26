@@ -6,8 +6,8 @@
 @foreach(var group in Model)
 {
     bool Selected(NavigationLink link) => current.Equals(link.Url,StringComparison.OrdinalIgnoreCase) ||
-        new[]{"/attendance/employees","/attendance/roles","/organization/companies"}.Contains(link.Url) &&
-        current.StartsWith(link.Url+"/",StringComparison.OrdinalIgnoreCase);
+        current.StartsWith(link.Url+"/",StringComparison.OrdinalIgnoreCase) ||
+        link.Url == "/attendance/manage" && current.StartsWith("/attendance/offices/",StringComparison.OrdinalIgnoreCase);
     <details data-nav-group="@group.Title" open="@group.Links.Any(Selected)">
         <summary title="@group.Title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#@group.Icon"/></svg><span class="nav-group-label">@group.Title</span></summary>
         @foreach(var link in group.Links)

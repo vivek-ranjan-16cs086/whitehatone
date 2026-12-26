@@ -1,0 +1,18 @@
+@using System.Text.Json
+@{
+    var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+}
+<section class="hr admin-page">
+ <div class="heading"><h1>@ViewData["Title"]</h1><a href="/attendance/admin/management">Back to List</a></div>
+ <form id="attendance-request-form" class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/attendance/admin/management">
+ @Html.AntiForgeryToken()
+ <input type="hidden" name="Id" value="0">
+ <div class="admin-fields">
+            <div class="mb-3"><label class="form-label">Type</label><select class="form-select" name="Type"><option>MissedPunch</option><option>Regularisation</option><option>WorkFromHome</option></select></div>
+            <div class="mb-3"><label class="form-label">Date</label><input class="form-control" type="date" name="RequestDate" required></div>
+            <div class="mb-3"><label class="form-label">Reason</label><textarea class="form-control" name="Reason" required></textarea></div>
+        </div>
+ <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a href="/attendance/admin/management" class="btn btn-secondary">Cancel</a></div>
+ </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>

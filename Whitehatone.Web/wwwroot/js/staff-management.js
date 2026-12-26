@@ -1,62 +1,27 @@
 (() => {
     "use strict";
     const ui=HrUI, node=document.getElementById("staff-grid"), kind=node?.dataset.managed;
-    let table, canRemove=false, editor;
+    let table, canRemove=false;
     function wireForms(container,url) {
         container.querySelectorAll("form[method=post]").forEach(form=>{
             if(form.dataset.ajaxBound)return;
             form.dataset.ajaxBound="true";
             const destination=form.getAttribute("action") || url || location.pathname;
             const reset=destination.endsWith("/reset-face"),updating=reset || destination.endsWith("/edit");
-            const back=form.querySelector('a[href="/attendance/employees"],a[href="/attendance/roles"]');
-            if(editor && container===editor.querySelector(".modal-body"))back?.addEventListener("click",event=>{event.preventDefault();bootstrap.Modal.getOrCreateInstance(editor).hide();});
             form.addEventListener("submit",event=>{
                 event.preventDefault();
                 if(!form.reportValidity())return;
                 ui.perform(form,async()=>{
                     const result=await ui.request(destination,{method:"POST",body:ui.formData(form)});
                     ui.toast(result.message || "Changes saved.");
-                    if(table){bootstrap.Modal.getOrCreateInstance(editor).hide();await ui.reload(table);}
-                    else if(updating){await refreshStandalone(url || location.pathname);}
-                    else {form.reset();}
+                    if(reset) location.reload();
+                    else location.assign(destination.includes("/roles/") ? "/attendance/roles" : "/attendance/employees");
                 },updating?{title:reset?"Reset face enrollment?":"Update this record?",message:reset?
                     "The employee will need to enroll their face again. The reset reason will be recorded.":"Review the changes before saving this record.",
                     label:reset?"Approve reset":"Save changes",danger:reset}:null);
             });
         });
     }
-    async function fragment(url) {
-        const response=await fetch(url,{headers:{"X-Requested-With":"XMLHttpRequest",Accept:"text/html"}});
-        if(!response.ok || response.redirected)throw Error(response.status===403?"You do not have access to this editor.":"The editor is unavailable. Check your session and retry.");
-        const parsed=new DOMParser().parseFromString(await response.text(),"text/html");
-        const content=parsed.querySelector("section.staff");
-        if(!content)throw Error("The editor could not be loaded.");
-        return content;
-    }
-    async function refreshStandalone(url) {
-        const content=await fragment(url);
-        document.querySelector("section.staff").replaceWith(content);
-        wireForms(content,url);ui.decorate(content);
-    }
-    async function open(url) {
-        if(!editor) {
-            editor=document.createElement("div");editor.className="modal fade";editor.id="staff-editor";editor.tabIndex=-1;
-            editor.setAttribute("aria-labelledby","staff-editor-title");
-            editor.innerHTML='<div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 id="staff-editor-title">Employee details</h2><button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"></div></div></div>';
-            document.querySelector("#overview > main").append(editor);
-        }
-        const body=editor.querySelector(".modal-body");
-        body.textContent="Loading…";bootstrap.Modal.getOrCreateInstance(editor).show();
-        try {
-            const content=await fragment(url);
-            editor.querySelector("h2").textContent=(url.endsWith("/add")?"Add ":"Edit ")+(url.includes("/roles/")?"job role":"employee");
-            content.querySelector(".heading")?.remove();
-            body.replaceChildren(content);wireForms(body,url);ui.decorate(body);
-        } catch(error) {body.textContent=error.message;}
-    }
-    document.querySelectorAll("[data-staff-editor]").forEach(link=>{
-        link.addEventListener("click",event=>{event.preventDefault();ui.perform(link,()=>open(link.href));});
-    });
     if(kind) {
         const fields=kind==="employees"?["name","jobRole","department","designation","office","shift","registered"]:["name","employees"];
         const text=DataTable.render.text();
@@ -66,7 +31,7 @@
             columns[6].render=(value,type)=>type==="display"?'<span class="ui-badge'+(value?'':' ui-badge-pending')+'">'+(value?"Registered":"Pending")+'</span>':value;
         }
         columns.push({data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{
-            cell.append(ui.button("Edit","edit",()=>open("/attendance/"+kind+"/"+row.id+"/edit")));
+            const edit=document.createElement("a"); edit.href="/attendance/"+kind+"/"+row.id+"/edit";edit.className="ui-action";edit.textContent="Edit";cell.append(edit);
             if(kind!=="employees")return;
             const manual=document.createElement("a");manual.href="/attendance/manual?employeeId="+row.id;
             manual.className="ui-action";manual.append(ui.icon("clock"),document.createTextNode("Attendance"));cell.append(manual);

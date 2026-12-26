@@ -29,6 +29,38 @@ public sealed class AccessController(Accounts db, AccessPolicy policy, AccessCha
         ViewBag.Import = page=="workforce" && (admin || await Policy.HasGrant(Actor,page,"Import") && await Policy.HasGrant(Actor,page,"Create"));
         ViewBag.CanAdd = admin || (await Policy.MayAdminister(Actor,page) &&
             await Policy.HasGrant(Actor,page, AccessCatalog.Assignment(page) ? "Assign" : "Create"));
-        return View(model:page);
+        return View($"~/Views/Access/{page}/List.cshtml", page);
+    }
+
+    [HttpGet("{page}/add")]
+    public async Task<IActionResult> Add(string page)
+    {
+        if (!AccessCatalog.Pages.TryGetValue(page, out var title)) return NotFound();
+        if (!await Policy.Administrator(Actor) &&
+            (!await Policy.HasGrant(Actor, page, "View") || !await Policy.MayAdminister(Actor, page) ||
+             !await Policy.HasGrant(Actor, page, AccessCatalog.Assignment(page) ? "Assign" : "Create")))
+            return StatusCode(403);
+        ViewData["Title"] = "Add · " + title;
+        return View($"~/Views/Access/{page}/Add.cshtml", page);
+    }
+
+    [HttpGet("{page}/{id:int}/edit")]
+    public async Task<IActionResult> Edit(string page, int id) => await Editor(page, id, false);
+
+    [HttpGet("{page}/{id:int}/view")]
+    public async Task<IActionResult> Record(string page, int id) => await Editor(page, id, true);
+
+    private async Task<IActionResult> Editor(string page, int id, bool readOnly)
+    {
+        if (!AccessCatalog.Pages.TryGetValue(page, out var title)) return NotFound();
+        var visible = await Policy.Allowed(Actor, page, "View");
+        if (!await visible.AnyAsync(r => r.Id == id)) return NotFound();
+        if (!readOnly && (page is "transfers" or "promotions" || !await Policy.MayAdminister(Actor, page) ||
+            !await (await Policy.Allowed(Actor, page, "Edit")).AnyAsync(r => r.Id == id && !r.Archived && !r.IsSystem)))
+            return StatusCode(403);
+        ViewData["Title"] = (readOnly ? "View · " : "Edit · ") + title;
+        ViewBag.RecordId = id;
+        ViewBag.ReadOnly = readOnly;
+        return View(readOnly ? "~/Views/Access/_Record.cshtml" : $"~/Views/Access/{page}/Edit.cshtml", page);
     }
 }

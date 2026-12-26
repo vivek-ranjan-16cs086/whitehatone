@@ -1,0 +1,28 @@
+@using System.Text.Json
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
+<section class="hr admin-page">
+ <div class="heading"><h1>@ViewData["Title"]</h1><a href="/attendance/manage">Back to List</a></div>
+ <form id="office-form" class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/attendance/manage">
+ @Html.AntiForgeryToken()
+ <div class="admin-fields">
+        <label>Office name<input name="Name" maxlength="100" required></label>
+        <label>Latitude<input name="Latitude" type="number" min="-90" max="90" step="any" required></label>
+        <label>Longitude<input name="Longitude" type="number" min="-180" max="180" step="any" required></label>
+        <label>Radius (metres)<input name="RadiusMeters" type="number" min="1" max="10000" value="100" required></label>
+        <div class="office-actions">
+            <button type="button" id="pick-office" data-key="@Configuration["GoogleMaps:BrowserKey"]" hidden>Choose on map</button>
+            <button type="button" id="locate-office" hidden>Use my location</button>
+            <a id="google-office" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a>
+        </div>
+        <div class="office-location" id="office-location" hidden>
+            <div id="office-map" aria-label="Choose office location" hidden></div>
+            <div id="location-message" role="status"></div>
+        </div>
+        
+    </div>
+ <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="/attendance/manage">Cancel</a></div>
+ </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>
+<script src="~/js/office-location.js" asp-append-version="true" defer></script>

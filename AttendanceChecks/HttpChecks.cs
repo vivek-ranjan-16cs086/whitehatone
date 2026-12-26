@@ -112,6 +112,11 @@ static class HttpChecks
         {
             var html = await http.GetStringAsync("/access/" + module);
             if (!html.Contains("id=\"access-grid\"")) throw new Exception("Missing management grid on " + module);
+            if (html.Contains("id=\"access-dialog\"") || !html.Contains($"href=\"/access/{module}/add\""))
+                throw new Exception("Management list must link to a separate Add page: " + module);
+            var add = await http.GetStringAsync("/access/" + module + "/add");
+            if (!add.Contains("id=\"access-form\"") || add.Contains("id=\"access-grid\""))
+                throw new Exception("Add page must contain only the editor: " + module);
         }
         var accessEditor = await http.GetStringAsync("/access/roles");
         var accessToken = Regex.Match(accessEditor, "name=\"__RequestVerificationToken\"[^>]+value=\"([^\"]+)\"").Groups[1].Value;
@@ -127,6 +132,9 @@ static class HttpChecks
         var created = await ChangeAccess("roles/save/0",model);
         created.EnsureSuccessStatusCode();
         var accessRole = await created.Content.ReadFromJsonAsync<AccessRecord>() ?? throw new Exception("Missing role.");
+        var roleEditor = await http.GetStringAsync($"/access/roles/{accessRole.Id}/edit");
+        if (!roleEditor.Contains("id=\"access-form\"") || roleEditor.Contains("id=\"access-grid\""))
+            throw new Exception("Dedicated role edit page is missing.");
         if ((await ChangeAccess($"roles/status/{accessRole.Id}",new { revision=0,active=false })).StatusCode != System.Net.HttpStatusCode.Conflict)
             throw new Exception("Expected stale revision conflict.");
         var accessList = await http.GetFromJsonAsync<JsonElement>("/access/roles/list?search=Operations");
@@ -191,6 +199,53 @@ static class HttpChecks
         await Post(directory + "/add", input);
         var editor = await http.GetStringAsync(directory + "/1/edit");
         if (!editor.Contains("Tester") || !editor.Contains("EMP-19") || !editor.Contains("2025-01-01")) throw new Exception("Edit form");
+        using (var scope = app.Services.CreateScope())
+        {
+            var data = scope.ServiceProvider.GetRequiredService<Accounts>();
+            data.Add(new OrganizationCatalog { Id=701, Kind="companies", Name="Page check company" });
+            data.Add(new LeaveType { Id=701, Company="WhitehatOne", Name="Page check leave", Code="PAGE" });
+            data.Add(new LeavePolicy { LeaveTypeId=701 });
+            data.Add(new PayrollComponent { Id=701, Name="Page check component", Code="PAGE" });
+            data.Add(new PerformanceKpi { Id=701, Title="Page check KPI", Unit="Count" });
+            data.Add(new Candidate { Id=701, Name="Page check candidate", Email="candidate@example.org" });
+            data.Add(new HrRequest { Id=701, EmployeeId=1, Category="Support", Subject="Page check request" });
+            data.Add(new AttendanceRequest { Id=701, EmployeeId=1, Type="MissedPunch", Reason="Page check", SubmittedBy="test" });
+            data.Add(new WorkTask { Id=701, AssignedEmployeeId=1, AssignedBy="test", Title="Page check task", RevisionToken="page-check" });
+            await data.SaveChangesAsync();
+        }
+        foreach(var route in new[]{"/organization/companies", "/leave/types", "/payroll", "/performance", "/enterprise/recruitment", "/enterprise/hr", "/attendance/admin/management", "/work"})
+        {
+            var listingHtml = await http.GetStringAsync(route);
+            if(!listingHtml.Contains($"href=\"{route}/add\"") || listingHtml.Contains("class=\"modal fade\""))
+                throw new Exception("Expected a separate Add link and no modal editor: " + route);
+            foreach(var suffix in new[]{"/add", "/701/edit"})
+            {
+                var pageHtml = await http.GetStringAsync(route + suffix);
+                if(!pageHtml.Contains("data-admin-form") || !pageHtml.Contains("Back to List"))
+                    throw new Exception("Missing standalone form: " + route + suffix);
+            }
+        }
+        foreach(var route in new[]{"/attendance/offices", "/attendance/shifts"})
+            foreach(var suffix in new[]{"/add", "/1/edit"})
+                (await http.GetAsync(route+suffix)).EnsureSuccessStatusCode();
+        async Task<HttpResponseMessage> AdminAction(string route, bool active, bool csrf=true)
+        {
+            var fields = new Dictionary<string,string> { ["originalActive"]=active.ToString() };
+            if(csrf)fields["__RequestVerificationToken"]=accessToken;
+            return await http.PostAsync(route, new FormUrlEncodedContent(fields));
+        }
+        if((await AdminAction("/admin-records/components/701/status",true,false)).StatusCode != System.Net.HttpStatusCode.BadRequest)
+            throw new Exception("Admin status requires antiforgery.");
+        (await AdminAction("/admin-records/components/701/status",true)).EnsureSuccessStatusCode();
+        if((await AdminAction("/admin-records/components/701/status",true)).StatusCode != System.Net.HttpStatusCode.Conflict)
+            throw new Exception("Stale status must be rejected.");
+        if((await AdminAction("/admin-records/leave-types/701/delete",true)).StatusCode != System.Net.HttpStatusCode.Conflict)
+            throw new Exception("Leave history must prevent deletion.");
+        (await AdminAction("/admin-records/components/701/delete",false)).EnsureSuccessStatusCode();
+        (await http.PostAsync("/work/save/701", new FormUrlEncodedContent(new Dictionary<string,string> {
+            ["__RequestVerificationToken"]=accessToken, ["Title"]="Edited task", ["AssignedEmployeeId"]="1",
+            ["Priority"]="High", ["RevisionToken"]="page-check"
+        }))).EnsureSuccessStatusCode();
         input["Name"] = "Updated employee";
         input["JobRoleId"] = "4";
         input["Revision"] = "0";
@@ -209,7 +264,7 @@ static class HttpChecks
         {
             editorRequest.Headers.Add("X-Requested-With","XMLHttpRequest");
             var partial=await (await http.SendAsync(editorRequest)).Content.ReadAsStringAsync();
-            if(partial.Contains("<html") || !partial.Contains("Updated employee"))throw new Exception("Modal editor must return a populated fragment.");
+            if(!partial.Contains("<html") || !partial.Contains("Updated employee"))throw new Exception("Employee editor must return a complete populated page.");
         }
         async Task<HttpResponseMessage> SaveEmployeeAjax(bool withToken)
         {

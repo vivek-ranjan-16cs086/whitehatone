@@ -1,0 +1,7 @@
+@{ ViewData["Title"] = "Shifts"; }
+<section class="hr admin-page" id="shifts">
+ @Html.AntiForgeryToken()
+ <div class="heading"><h1>Shifts</h1><a class="btn btn-primary" href="/attendance/shifts/add">Add New</a></div>
+ <div class="table-responsive"><table id="setup-grid" data-kind="shifts" class="table table-striped"><thead><tr><th>Shift</th><th>Start (IST)</th><th>Grace (min)</th><th>Half day (min)</th><th>Full day (min)</th><th>Sessions</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/setup-management.js" asp-append-version="true"></script>

@@ -1,0 +1,19 @@
+@using System.Text.Json
+@{
+    var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+}
+<section class="hr admin-page">
+ <div class="heading"><h1>@ViewData["Title"]</h1><a href="/leave/types">Back to List</a></div>
+ <form id="leave-type-form" class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/leave/types">
+ @Html.AntiForgeryToken()
+ <input type="hidden" name="Id" value="0">
+ <div class="admin-fields"><div class="mb-3"><label class="form-label">Company</label><input class="form-control" name="Company" required></div>
+        <div class="mb-3"><label class="form-label">Name</label><input class="form-control" name="Name" required></div>
+        <div class="mb-3"><label class="form-label">Code</label><input class="form-control" name="Code" required></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="Paid" value="true" checked><label class="form-check-label">Paid</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="Active" value="true" checked><label class="form-check-label">Active</label></div>
+    </div>
+ <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a href="/leave/types" class="btn btn-secondary">Cancel</a></div>
+ </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>

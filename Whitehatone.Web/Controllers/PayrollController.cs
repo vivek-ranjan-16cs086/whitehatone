@@ -15,7 +15,26 @@ public sealed class PayrollController(Accounts db, TimeProvider clock) : Control
     private string Actor => User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
     [HttpGet("{page=components}"), Authorize(Roles = Admin)]
-    public IActionResult Index(string page) => View("Index", page);
+    public IActionResult Index(string page) => View("Components/List");
+
+    [HttpGet("add"), Authorize(Roles = Admin)]
+    public IActionResult AddComponent()
+    {
+        ViewData["Title"] = "Add salary component";
+        ViewBag.SaveUrl = "/payroll/components";
+        return View("Components/Add");
+    }
+
+    [HttpGet("{id:int}/edit"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> EditComponent(int id)
+    {
+        var item = await db.Set<PayrollComponent>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
+        if (item == null) return NotFound();
+        ViewData["Title"] = "Edit salary component";
+        ViewBag.Record = item;
+        ViewBag.SaveUrl = "/payroll/components";
+        return View("Components/Edit");
+    }
 
     [HttpGet("components"), Authorize(Roles = Admin)]
     public async Task<IActionResult> Components() =>

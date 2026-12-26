@@ -15,7 +15,37 @@ public sealed class EnterpriseController(Accounts db, TimeProvider clock) : Cont
     private string Actor => User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
     [HttpGet("recruitment"), Authorize(Roles = Admin)]
-    public IActionResult Recruitment() => View();
+    public IActionResult Recruitment() => View("Candidates/List");
+
+    [HttpGet("recruitment/add"), Authorize(Roles = Admin)]
+    public IActionResult AddCandidate()
+    {
+        ViewData["Title"] = "Add candidate";
+        ViewBag.SaveUrl = "/enterprise/candidates";
+        return View("Candidates/Add");
+    }
+
+    [HttpGet("recruitment/{id:long}/edit"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> EditCandidate(long id)
+    {
+        var item = await db.Set<Candidate>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
+        if (item == null) return NotFound();
+        ViewData["Title"] = "Edit candidate";
+        ViewBag.Record = new { item.Id, item.Name, item.Email, item.Phone };
+        ViewBag.SaveUrl = $"/enterprise/candidates/{id}/edit";
+        return View("Candidates/Edit");
+    }
+
+    [HttpPost("candidates/{id:long}/edit"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> UpdateCandidate(long id, [FromForm] Candidate input)
+    {
+        if (!ModelState.IsValid) return BadRequest("Check candidate fields.");
+        var item = await db.Set<Candidate>().FindAsync(id);
+        if (item == null) return NotFound();
+        item.Name = input.Name.Trim(); item.Email = input.Email.Trim(); item.Phone = input.Phone?.Trim();
+        await db.SaveChangesAsync();
+        return Ok(new { item.Id });
+    }
 
     [HttpGet("candidates"), Authorize(Roles = Admin)]
     public async Task<IActionResult> Candidates() =>
@@ -45,7 +75,39 @@ public sealed class EnterpriseController(Accounts db, TimeProvider clock) : Cont
     }
 
     [HttpGet("hr"), Authorize(Roles = Admin)]
-    public IActionResult HrOperations() => View();
+    public IActionResult HrOperations() => View("Requests/List");
+
+    [HttpGet("hr/add"), Authorize(Roles = Admin)]
+    public IActionResult AddRequest()
+    {
+        ViewData["Title"] = "Add HR request";
+        ViewBag.SaveUrl = "/enterprise/requests";
+        return View("Requests/Add");
+    }
+
+    [HttpGet("hr/{id:long}/edit"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> EditRequest(long id)
+    {
+        var item = await db.Set<HrRequest>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
+        if (item == null) return NotFound();
+        if (item.Status != "Open") return Conflict("Only open requests can be edited.");
+        ViewData["Title"] = "Edit HR request";
+        ViewBag.Record = item;
+        ViewBag.SaveUrl = $"/enterprise/requests/{id}/edit";
+        return View("Requests/Edit");
+    }
+
+    [HttpPost("requests/{id:long}/edit"), Authorize(Roles = Admin)]
+    public async Task<IActionResult> UpdateRequest(long id, [FromForm] HrRequest input)
+    {
+        if (!ModelState.IsValid) return BadRequest("Check request fields.");
+        var item = await db.Set<HrRequest>().FindAsync(id);
+        if (item == null) return NotFound();
+        if (item.Status != "Open") return Conflict("Only open requests can be edited.");
+        item.Category = input.Category; item.Subject = input.Subject; item.Description = input.Description; item.Priority = input.Priority;
+        await db.SaveChangesAsync();
+        return Ok(new { item.Id });
+    }
 
     [HttpGet("requests")]
     public async Task<IActionResult> Requests()

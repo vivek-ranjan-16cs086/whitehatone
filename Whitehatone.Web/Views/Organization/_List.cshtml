@@ -1,0 +1,9 @@
+@{ ViewData["Title"] = ViewBag.ModuleTitle; }
+<section class="hr admin-page">
+ <div class="heading"><h1>@ViewBag.ModuleTitle</h1><a class="btn btn-primary" href="/organization/@ViewBag.Kind/add">Add New</a></div>
+ @Html.AntiForgeryToken()
+ <div class="table-responsive"><table id="organization-grid" data-kind="@ViewBag.Kind" class="table table-striped w-100">
+            <thead><tr><th>Name</th><th>Code</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead>
+        </table></div>
+</section>
+<script src="~/js/module-pages.js" asp-append-version="true"></script>

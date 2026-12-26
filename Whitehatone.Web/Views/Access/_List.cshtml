@@ -1,0 +1,39 @@
+@using Whitehatone.Endpoints
+@using System.Text.Json
+@model string
+@{
+    var columns=AccessExport.GridColumns(Model);
+    var config = new { page = Model, columns, fields = AccessChanges.Fields[Model], modules = AccessCatalog.Pages, actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies };
+}
+<section class="container-fluid py-3" id="access-manager" data-config="@JsonSerializer.Serialize(config)">
+    <div class="heading"><h1>@ViewData["Title"]</h1></div>
+    @Html.AntiForgeryToken()
+    <div class="admin-toolbar">
+        @if (ViewBag.CanAdd) { <a href="/access/@Model/add" id="access-add" class="btn btn-primary">Add New</a> }
+        <label><input type="checkbox" id="access-archived"> Archived</label>
+        @if (ViewBag.Import) {
+            <label>Import employees <input id="staff-import" type="file" accept=".csv,text/csv"></label>
+        }
+        <details class="ui-column-menu"><summary>Columns</summary>
+            @foreach (var col in columns)
+            {
+                <label><input type="checkbox" checked data-column="@JsonNamingPolicy.CamelCase.ConvertName(col)"> @col</label>
+            }
+        </details>
+        @if (ViewBag.Export) { <button data-output="csv">CSV</button><button data-output="xlsx">Excel</button> }
+        @if (ViewBag.Print) { <button data-output="print">Print</button> }
+    </div>
+    <div class="table-responsive"><table id="access-grid" class="table table-striped"><thead><tr>@foreach(var column in columns){<th>@column</th>}<th>Actions</th></tr></thead></table></div>
+    @if (ViewBag.Import) {
+        <details><summary>Employee CSV format</summary><code>Name,Email,Company,Department,Designation,OfficeId,ShiftId</code><p>Up to 500 employees per file. Valid rows are saved independently.</p></details>
+        <pre id="staff-import-result" role="status"></pre>
+    }
+    @if (Model == "role-permissions")
+    {
+        <details class="admin-secondary"><summary>Permission matrix</summary>
+        <label>Find role <input id="matrix-search" type="search"></label>
+        <label>Role <select id="matrix-role"><option value="">Select a role</option></select></label>
+        <div class="table-responsive"><table class="table" id="access-matrix"></table></div></details>
+    }
+</section>
+<script src="~/js/access.js" asp-append-version="true"></script>

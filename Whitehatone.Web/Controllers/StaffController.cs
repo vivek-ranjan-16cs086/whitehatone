@@ -68,7 +68,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
             .Select(d => d.EmployeeId).ToArrayAsync()).ToHashSet();
         if (roles == null)
             ViewBag.Error = "Employees are read-only until the database administrator runs attendance.sql to enable job roles.";
-        return View(staff);
+        return View("Employees/List", staff);
     }
 
     [HttpGet("employees/add")]
@@ -114,8 +114,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         ViewBag.FaceEnabled = service.FaceEnabled;
         var details = employee.Id > 0 ? await service.Details(employee.Id) : null;
         ViewBag.Details = details;
-        ViewBag.Modal = Ajax;
-        return View("EmployeeForm", employee);
+        return View(employee.Id > 0 ? "Employees/Edit" : "Employees/Add", employee);
     }
 
     [HttpPost("employees/add")]
@@ -185,14 +184,13 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     public async Task<IActionResult> Roles()
     {
         ViewBag.Counts = await service.ActiveEmployeeCountsByRole();
-        return View(await service.JobRoles());
+        return View("Roles/List", await service.JobRoles());
     }
 
     [HttpGet("roles/add")]
     public IActionResult AddRole()
     {
-        ViewBag.Modal=Ajax;
-        return View("RoleForm", new JobRole { Name = "" });
+        return View("Roles/Add", new JobRole { Name = "" });
     }
 
     [HttpGet("roles/{id:int}/edit")]
@@ -200,8 +198,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     {
         var role = await accounts.Set<JobRole>().AsNoTracking().SingleOrDefaultAsync(r => r.Id == id);
         ViewBag.OriginalName = role?.Name;
-        ViewBag.Modal=Ajax;
-        return role == null ? NotFound() : View("RoleForm", role);
+        return role == null ? NotFound() : View("Roles/Edit", role);
     }
 
     [HttpPost("roles/add")]
@@ -227,6 +224,6 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         }
         ViewBag.OriginalName = originalName;
         if(Ajax)return ValidationErrors();
-        return View("RoleForm", new JobRole { Id = id ?? 0, Name = name ?? "" });
+        return View(id.HasValue ? "Roles/Edit" : "Roles/Add", new JobRole { Id = id ?? 0, Name = name ?? "" });
     }
 }

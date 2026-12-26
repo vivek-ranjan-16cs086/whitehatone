@@ -5,14 +5,14 @@
     const base = "/access/" + cfg.page;
     const get = id => document.getElementById(id);
     const form = get("access-form");
-    const modal = bootstrap.Modal.getOrCreateInstance(get("access-dialog"));
+    const editingPage = cfg.mode === "form";
     const text = DataTable.render.text();
     const csrf = root.querySelector("[name=__RequestVerificationToken]").value;
     let actions = {}, current = {}, busy = false;
     const toast = HrUI.toast, request = HrUI.request;
     const names = cfg.columns.map(key=>key[0].toLowerCase()+key.slice(1));
-    const grid = new DataTable("#access-grid",{
-        processing:true, serverSide:true,
+    const grid = editingPage ? null : new DataTable("#access-grid",{
+        processing:true, serverSide:true, pageLength:10, autoWidth:false,
         ajax:async (params,done) => {
             const order = params.order[0];
             const query = new URLSearchParams({draw:params.draw,start:params.start,length:params.length,
@@ -20,27 +20,31 @@
             try { const result = await request(base+"/list?"+query); actions = result.actions; done(result); }
             catch(e) { toast(e.message); done({draw:params.draw,recordsTotal:0,recordsFiltered:0,data:[]}); }
         },
-        columns:[...names.map(data=>({data,render:data==="active" ? value=>value?"Yes":"No" : text})),
+        columns:[...names.map(data=>({data,render:data==="active" ? value=>value?'<span class="ui-badge">Active</span>':'<span class="ui-badge ui-badge-pending">Inactive</span>' : text})),
             {data:null,orderable:false,createdCell:(cell,_,row)=>{
                 cell.replaceChildren();
                 function button(label,fn) {
                     const b=document.createElement("button"); b.className="btn btn-sm btn-outline-secondary me-1";
                     b.textContent=label; b.onclick=()=>fn().catch(e=>toast(e.message)); cell.append(b);
                 }
-                button("View",()=>open(row.id,true));
+                function link(label, suffix) {
+                    const a=document.createElement("a"); a.className="ui-action"; a.textContent=label;
+                    a.href=base+"/"+row.id+suffix;cell.append(a);
+                }
+                if(!actions.Edit?.includes(row.id) || cfg.page==="workforce") link("View","/view");
                 if(cfg.page==="documents" && !row.archived)button("Download",async()=>{location.href=base+"/file/"+row.id;});
                 if (row.archived) {
                     if(actions.Restore?.includes(row.id)) button("Restore",()=>change(row,"restore"));
                     return;
                 }
                 if(actions.Edit?.includes(row.id)) {
-                    button("Edit",()=>open(row.id,false));
+                    link("Edit","/edit");
                     button(row.active?"Deactivate":"Activate",()=>change(row,"status"));
                 }
-                if(actions.Delete?.includes(row.id)) button("Archive",()=>change(row,"archive"));
+                if(actions.Delete?.includes(row.id)) button("Delete",()=>change(row,"archive"));
             },defaultContent:"",render:()=>""}]
     });
-    get("access-archived").onchange=()=>grid.ajax.reload();
+    if(grid) get("access-archived").onchange=()=>grid.ajax.reload();
     root.querySelectorAll("[data-column]").forEach(box=>{
         box.onchange=()=>{
             if(!root.querySelector("[data-column]:checked")) box.checked=true;
@@ -71,11 +75,11 @@
         current = id ? await request(base+"/record/"+id) : {company:"WhitehatOne",priority:0};
         const wrapper=get("access-fields"); wrapper.replaceChildren();
         form.querySelector("[role=alert]").textContent="";
-        get("access-dialog-title").textContent=(readOnly?"View":id?"Edit":"Add")+" record";
+
         if(cfg.page==="workforce" && readOnly) {
-            get("access-dialog-title").textContent=current.name;
+
             await showProfile(id,wrapper);
-            form.querySelector("[type=submit]").hidden=true;modal.show();return;
+            form.querySelector("[type=submit]").hidden=true;return;
         }
         const fields = readOnly ? [...cfg.fields,"Active","CreatedBy","CreatedAt","UpdatedBy","UpdatedAt","Revision"] : cfg.fields;
         for (const key of fields) {
@@ -107,7 +111,7 @@
             }
         }
         form.querySelector("[type=submit]").hidden=readOnly;
-        modal.show();
+        form.querySelector("[type=submit]").disabled=readOnly;
     }
     async function post(row,operation,body) {
         return request(base+"/"+operation+"/"+(row.id||0),{method:"POST",headers:{"Content-Type":"application/json",RequestVerificationToken:csrf},
@@ -142,16 +146,16 @@
         if(busy) return;
         busy=true;
         try {
-            const label=op==="status"?(row.active?"Deactivate":"Activate"):op==="archive"?"Archive":"Restore";
-            if(!await HrUI.confirm({title:label+" record?",message:label+' "'+row.name+'"? Your access and history rules will be applied.',label,danger:op==="archive" || op==="status" && row.active})) return;
+            const label=op==="status"?(row.active?"Deactivate":"Activate"):op==="archive"?"Delete":"Restore";
+            if(!await HrUI.confirm({title:label+" record?",message:label+' "'+row.name+'"?'+(op==="archive"?" The record will be archived and its history retained.":""),label,danger:op==="archive" || op==="status" && row.active})) return;
             await post(row,op,{active:!row.active});refreshed();
         } finally {busy=false;}
     }
-    form.onsubmit=async event=>{
+    if(form) form.onsubmit=async event=>{
         event.preventDefault(); if(busy)return;
         const submit=form.querySelector("[type=submit]");submit.disabled=busy=true;
         try {
-            if(current.id && !await HrUI.confirm())return;
+
             const body={};
             for(const key of cfg.fields) {
                 const input=form.elements.namedItem(key);
@@ -162,11 +166,14 @@
                 }
                 body[lower(key)]=input.type==="checkbox"?input.checked:input.type==="number"?(input.value===""?null:Number(input.value)):(input.value||null);
             }
-            await post(current,"save",body);modal.hide();refreshed();
+            await post(current,"save",body);location.assign(base);
         } catch(e){form.querySelector("[role=alert]").textContent=e.message;}
         finally{submit.disabled=busy=false;}
     };
-    get("access-add")?.addEventListener("click",()=>open(0,false).catch(e=>toast(e.message)));
+    if(editingPage) open(cfg.id, cfg.readOnly).catch(e=>{
+        form.querySelector("[role=alert]").textContent=e.message;
+        form.querySelector("[type=submit]").disabled=true;
+    });
     async function showProfile(id,wrapper){
         const tabs=document.createElement("div"),section=document.createElement("section");
         tabs.className="nav nav-pills gap-1 mb-3";wrapper.append(tabs,section);
@@ -207,7 +214,7 @@
                                 if(!await HrUI.confirm())return;
                                 const payload={revision};for(const [key,input] of Object.entries(inputs))payload[key]=input.value||null;
                                 await request(base+"/profile/"+id+"/personal",{method:"POST",headers:{"Content-Type":"application/json",RequestVerificationToken:csrf},body:JSON.stringify(payload)});
-                                toast("Personal information saved.");await tab.onclick();HrUI.reload(grid);
+                                toast("Personal information saved.");await tab.onclick();if(grid) HrUI.reload(grid);
                             }catch(e){form.querySelector("[role=alert]").textContent=e.message;}finally{save.disabled=false;}};
                         };
                     }
