@@ -64,7 +64,7 @@ Important configuration includes `Face__Enabled`, `Face__Provider`, `Face__Liven
 Use the provided WhitehatRealty list screenshot as the layout reference for every module. All modules must use the same shared spacing, sizing, controls, and interaction pattern; only the module title, fields, columns, and icons may change.
 
 - Use the shared admin shell: sidebar, top bar, page background, content width, and header spacing.
-- Use one consistent page header with the module title on the left and Dashboard → Module → List breadcrumb buttons on the right.
+- Use one consistent page header with the module title on the left and Dashboard → Module → List breadcrumb buttons on the right. Its padding is `12px` top and bottom and `14px` left and right on every List, Add, Edit, and View page. New modules must use the shared `_PageHeader` partial (`.page-header` in `management-ui.css`) and must not set their own header padding.
 - Use one consistent content card below the header with the same padding and vertical spacing.
 - Use the same compact toolbar order: rows-per-page selector, Copy, Excel, PDF, Print, CSV, Column visibility, optional date/filter controls, search, then Add New aligned to the right.
 - Use the same search control dimensions, icon treatment, placeholder style, and spacing. The placeholder should identify the current module, for example `Search videos...`.

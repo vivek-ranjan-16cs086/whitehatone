@@ -171,7 +171,7 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .role-access-records > summary { padding:10px 14px; color:#63708a; font-size:12px; cursor:pointer; }
 
 /* Compact density: more rows on screen without shrinking the text. */
-.page-header { min-height:44px; margin-bottom:10px; padding:6px 14px; }
+.page-header { min-height:56px; margin-bottom:10px; padding:12px 14px; }
 .page-breadcrumb :is(a,span) { min-height:26px; padding:3px 9px; }
 #overview main .module-toolbar { padding:10px 14px; }
 #overview main .admin-page .table-responsive { padding:0 14px 10px; }
@@ -189,6 +189,11 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
     .role-access-bar label { flex:1 1 100%; }
     .role-access-bar select { flex:1; min-width:0; }
 }
+
+/* Role and module forms: one full-width field per line, with equal space on both sides. */
+#overview main .admin-form-wide { padding:24px clamp(16px,8%,130px); }
+.admin-form-wide .admin-fields { grid-template-columns:minmax(0,1fr); }
+#overview .admin-form-wide textarea { min-height:0; resize:vertical; }
 
 /* List format shared by every module: arrow breadcrumb, joined export buttons, Sl No., status button, icon actions. */
 .page-breadcrumb ol { gap:0; }

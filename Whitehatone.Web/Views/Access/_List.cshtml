@@ -14,7 +14,7 @@
     <div class="module-toolbar" data-module-toolbar data-search="Search @(AccessCatalog.Pages[Model].ToLowerInvariant())...">
         @if (ViewBag.CanAdd) { <a href="/access/@Model/add" id="access-add" class="btn btn-primary module-add">Add New</a> }
     </div>
-    <div class="table-responsive"><table id="access-grid" class="table table-striped"><thead><tr>@foreach(var column in columns){<th>@(column switch { "Category" when Model == "modules" => "Group", "Active" => "Status", "CreatedAt" => "Created", _ => column })</th>}<th>Actions</th></tr></thead></table></div>
+    <div class="table-responsive"><table id="access-grid" class="table table-striped"><thead><tr>@foreach(var column in columns){<th>@(column switch { "Category" when Model == "modules" => "Group", "Code" when Model == "roles" => "Slug", "Active" => "Status", "CreatedAt" => "Created", _ => column })</th>}<th>Actions</th></tr></thead></table></div>
     @if (ticks) { @Html.Raw("</details>") }
     @if (ViewBag.Import) {
         <details class="admin-secondary"><summary>Import employees from CSV</summary>

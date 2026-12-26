@@ -69,8 +69,11 @@
         OfficeId:"offices",ShiftId:"shifts",Department:"departments",Designation:"designations"};
     if(cfg.page==="workforce"){references.Category="employment-types";labels.Category="Employment type";labels.EffectiveDate="Joining date";}
     const suggestions = ["offices","shifts","departments","designations","employment-types"];
+    const wide = form?.classList.contains("admin-form-wide");
+    if(cfg.page==="roles") labels.Code="Slug";
     if(cfg.page==="modules") {labels.Name="Module name";labels.Category="Group";labels.Description="Short description";}
     if(cfg.page==="contacts"){labels.Description="Phone";labels.Category="Relationship";}
+    const slugOf=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+/,"").slice(0,64).replace(/-+$/,"");
     async function open(id,readOnly) {
         current = id ? await request(base+"/record/"+id) : {company:"WhitehatOne",priority:0,active:true};
         const wrapper=get("access-fields"); wrapper.replaceChildren();
@@ -84,11 +87,11 @@
         const fields = readOnly ? [...cfg.fields.filter(key=>key!=="Active"),"Active","CreatedBy","CreatedAt","UpdatedBy","UpdatedAt","Revision"] : cfg.fields;
         for (const key of fields) {
             const value=current[lower(key)];
-            const own=readOnly?null:{Category:cfg.groups,Company:cfg.companies}[key];
+            const own=readOnly?null:{Category:cfg.groups}[key];
             const choices=own || {Active:readOnly?null:["true","false"],Frequency:cfg.frequencies,Module:Object.keys(cfg.modules),Action:cfg.page==="authorities"?["Approve","Reject"]:cfg.actions,Scope:cfg.scopes}[key];
             const label=document.createElement("label"); label.className="d-block mb-2";
             label.textContent=labels[key] || key.replace(/([a-z])([A-Z])/g,"$1 $2");
-            const input=document.createElement(choices?"select":"input"); input.name=key; input.disabled=readOnly;
+            const input=document.createElement(choices?"select":key==="Description" && wide?"textarea":"input"); input.name=key; input.disabled=readOnly;
             input.className=choices?"form-select":"form-control";
             if(choices) for(const c of choices) input.add(new Option(key==="Module"?cfg.modules[c]:key==="Active"?(c==="true"?"Active":"Inactive"):c,c));
             if(key==="IsSystem") {input.type="checkbox"; input.className="form-check-input ms-2";input.checked=!!value;}
@@ -101,16 +104,12 @@
             if(own) {
                 if(!value) {const none=new Option("Select "+(labels[key] || key).toLowerCase(),"",true,true);none.disabled=true;input.prepend(none);input.required=true;}
                 else if(!own.includes(value)) {input.add(new Option(value,value));input.value=value;}
-                // A role keeps its company after it was created.
-                if(key==="Company" && id) input.disabled=true;
-                else {
-                    input.add(new Option("+ Add new…",""));
-                    input.onchange=()=>{
-                        if(input.selectedIndex!==input.options.length-1)return;
-                        const typed=document.createElement("input");typed.name=key;typed.className="form-control";typed.maxLength=100;typed.required=true;
-                        typed.placeholder="New "+(labels[key] || key).toLowerCase();input.replaceWith(typed);typed.focus();
-                    };
-                }
+                input.add(new Option("+ Add new…",""));
+                input.onchange=()=>{
+                    if(input.selectedIndex!==input.options.length-1)return;
+                    const typed=document.createElement("input");typed.name=key;typed.className="form-control";typed.maxLength=100;typed.required=true;
+                    typed.placeholder="New "+(labels[key] || key).toLowerCase();input.replaceWith(typed);typed.focus();
+                };
             }
             if(references[key] && !readOnly) {
                 const list=document.createElement("datalist"); list.id="access-options-"+key; wrapper.append(list);input.setAttribute("list",list.id);
@@ -124,6 +123,15 @@
                 filter.onchange=()=>load().catch(e=>toast(e.message));
                 load().catch(()=>{filter.hidden=true;});
             }
+        }
+        for(const area of wrapper.querySelectorAll("textarea")) {area.rows=3;area.maxLength=500;}
+        if(cfg.page==="roles" && !readOnly) {
+            // The slug follows the name until somebody types a slug of their own.
+            const {Name:name,Code:slug}=Object.fromEntries(["Name","Code"].map(key=>[key,form.elements.namedItem(key)]));
+            let own=false;name.required=slug.required=true;name.maxLength=120;slug.maxLength=64;
+            name.addEventListener("input",()=>{if(!own)slug.value=slugOf(name.value);});
+            slug.addEventListener("input",()=>{own=slug.value!=="";});
+            slug.addEventListener("change",()=>{slug.value=slugOf(slug.value || name.value);});
         }
         form.querySelector("[type=submit]").hidden=readOnly;
         form.querySelector("[type=submit]").disabled=readOnly;

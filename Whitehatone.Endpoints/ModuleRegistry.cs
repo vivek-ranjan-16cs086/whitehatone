@@ -61,6 +61,12 @@ public sealed partial class AccessChanges
         await transaction.CommitAsync();
     }
 
+    private static string Slug(string name, int length = 64)
+    {
+        var slug = Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+        return slug.Length > length ? slug[..length].TrimEnd('-') : slug;
+    }
+
     private async Task PrepareModule(AccessRecord module)
     {
         module.Category = PermissionCatalog.Group(module.Category);
@@ -69,8 +75,7 @@ public sealed partial class AccessChanges
         // The key never changes afterwards: saved permissions refer to it.
         if (module.Id == 0)
         {
-            var key = Regex.Replace(module.Name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
-            if (key.Length > 32) key = key[..32].TrimEnd('-');
+            var key = Slug(module.Name, 32);
             if (key.Length == 0) throw new ValidationException("Use English letters or numbers in the module name.");
             // Adding a deleted module again restores it under its own key, together with the ticks saved for it.
             var deleted = await db.Set<AccessRecord>().AsNoTracking().Where(r => r.Page == "modules" && r.Archived && !PermissionCatalog.Retired.Contains(r.Code!) &&

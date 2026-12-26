@@ -89,11 +89,6 @@ public sealed partial class AccessPolicy(Accounts db)
         (from member in db.UserRoles join role in db.Roles on member.RoleId equals role.Id
          where member.UserId == actor && role.NormalizedName == "SUPERADMIN" select member).AnyAsync();
 
-    /// <summary>Companies that have a role or an employee, for the company dropdown.</summary>
-    public async Task<string[]> Companies() => (await Live.Where(r=>r.Page=="roles").Select(r=>r.Company).Distinct().ToListAsync())
-        .Concat(await db.Set<EmployeeCompany>().Select(c=>c.Company).Distinct().ToListAsync()).Append("WhitehatOne")
-        .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
-
     private sealed class Entitlement
     {
         public required string Module { get; init; }

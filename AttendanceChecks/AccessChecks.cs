@@ -121,6 +121,13 @@ internal static class AccessChecks
         var again=await changes.Apply("root","roles","save",0,new AccessRecord{Name="Spare again",Code="SPARE"});
         Require(again.Id==spare.Id && again is {Name:"Spare again",Description:null,Archived:false},"adding a deleted role restores it");
         if(db.Database.IsRelational()) await Reject<DbUpdateException>(()=>changes.Apply("root","roles","save",0,new AccessRecord{Name="Twin",Code="SPARE"}));
+        var named=await changes.Apply("root","roles","save",0,new AccessRecord{Name=" Front-Desk & Lead! ",Company="Elsewhere",Priority=4});
+        Require(named is {Code:"front-desk-lead",Company:"WhitehatOne",Priority:0},"a role gets its slug from the name");
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","roles","save",0,new AccessRecord{Name="!!!"}));
+        db.Add(new AccessRecord{Page="roles",Name="Other company",Code="OC",Company="Elsewhere",Priority=3,Revision=1});await db.SaveChangesAsync();db.ChangeTracker.Clear();
+        var foreign=await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Code=="OC");
+        foreign=await changes.Apply("root","roles","save",foreign.Id,new AccessRecord{Name="Renamed",Code="renamed",Revision=1});
+        Require(foreign is {Company:"Elsewhere",Priority:3,Code:"renamed"},"editing keeps the company and priority a role already had");
         var line=await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page=="hierarchy" && r.EmployeeId==3);
         await changes.Apply("root","hierarchy","archive",line.Id,line);db.ChangeTracker.Clear();
         Require((await changes.Apply("root","hierarchy","save",0,new AccessRecord{EmployeeId=3,ManagerId=1})) is {ManagerId:1} moved && moved.Id==line.Id,"a deleted reporting line can be added again");

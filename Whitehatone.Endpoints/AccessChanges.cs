@@ -13,7 +13,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
     public static readonly Dictionary<string,string[]> Fields = new()
     {
         ["modules"] = ["Name","Category","Description","Active"],
-        ["roles"] = ["Name","Code","Company","Description","Priority","Active","IsSystem"],
+        ["roles"] = ["Name","Code","Description","Active","IsSystem"],
         ["permissions"] = ["Module","Action","Company","Description"],
         ["role-permissions"] = ["RoleId","PermissionId","Scope"],
         ["responsibilities"] = ["Name","Code","Company","Description","Department","Designation","RoleId","Category","Priority","Frequency","Outcome","Kpi","ManagerId","EffectiveDate"],
@@ -69,6 +69,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
                 property.SetValue(record, value is string s ? s.Trim() : value);
             }
             if (page == "modules") await PrepareModule(record);
+            if (page == "roles" && string.IsNullOrEmpty(record.Code)) record.Code = Slug(record.Name);
             if (Workforce.Modules.Contains(page)) await Workforce.Prepare(db,policy,record,input,actor);
             else await Validate(record);
             record.FileContent=null;
@@ -121,7 +122,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
         static void Require(bool valid, string message) { if (!valid) throw new ValidationException(message); }
         var fields = Fields[r.Page];
         if (fields.Contains("Name"))
-            Require(!string.IsNullOrWhiteSpace(r.Name) && !string.IsNullOrWhiteSpace(r.Code), "Enter a name and code.");
+            Require(!string.IsNullOrWhiteSpace(r.Name) && !string.IsNullOrWhiteSpace(r.Code), r.Page == "roles" ? "Enter a name and a slug." : "Enter a name and code.");
         Require(r.Priority >= 0, "Priority must be zero or greater.");
         var companies = new List<string>();
         var names = new List<string>();
@@ -142,7 +143,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
             companies.Add(await db.Set<EmployeeCompany>().Where(c => c.EmployeeId == id).Select(c => c.Company).SingleOrDefaultAsync() ?? "WhitehatOne");
             names.Add(employee!.Name);
         }
-        if (fields.Contains("Company") || r.Page == "modules") companies.Add(r.Company);
+        if (fields.Contains("Company") || r.Page is "modules" or "roles") companies.Add(r.Company);
         Require(companies.Count > 0 && companies.All(c => !string.IsNullOrWhiteSpace(c) && c == companies[0]),"All selections must belong to one company.");
         r.Company = companies[0];
         if (fields.Contains("Module")) Require(r.Module != null && (await policy.ModuleTitles()).ContainsKey(r.Module),"Choose a module.");

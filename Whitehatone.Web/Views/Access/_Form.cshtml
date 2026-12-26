@@ -4,12 +4,12 @@
 @inject AccessPolicy Policy
 @{
     var config = new { page = Model, columns = AccessExport.GridColumns(Model), fields = AccessChanges.Fields[Model], modules = await Policy.ModuleTitles(), actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies, groups = Model == "modules" ? PermissionCatalog.Groups.Union((await Policy.Modules()).Select(m => m.Group).Order(), StringComparer.OrdinalIgnoreCase) : null,
-        companies = Model == "roles" ? (await Policy.Companies()) : null, mode = "form", id = (int?)ViewBag.RecordId ?? 0, readOnly = ViewBag.ReadOnly is true };
+        mode = "form", id = (int?)ViewBag.RecordId ?? 0, readOnly = ViewBag.ReadOnly is true };
 }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], AccessCatalog.Pages[Model], "/access/" + Model)' />
 <section class="hr admin-page" id="access-manager" data-config="@JsonSerializer.Serialize(config)">
     @Html.AntiForgeryToken()
-    <form id="access-form" class="admin-form">
+    <form id="access-form" class="admin-form @(Model is "modules" or "roles" ? "admin-form-wide" : null)">
         <p role="alert" class="text-danger"></p>
         <div id="access-fields" class="admin-fields"></div>
         <div class="admin-form-actions"><button class="btn btn-primary" type="submit" disabled>Save</button><a class="btn btn-secondary" href="/access/@Model">Back to List</a></div>
