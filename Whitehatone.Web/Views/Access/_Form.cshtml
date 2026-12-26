@@ -1,8 +1,9 @@
 @using Whitehatone.Endpoints
 @using System.Text.Json
 @model string
+@inject AccessPolicy Policy
 @{
-    var config = new { page = Model, columns = AccessExport.GridColumns(Model), fields = AccessChanges.Fields[Model], modules = PermissionCatalog.Titles, actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies, mode = "form", id = (int?)ViewBag.RecordId ?? 0, readOnly = ViewBag.ReadOnly is true };
+    var config = new { page = Model, columns = AccessExport.GridColumns(Model), fields = AccessChanges.Fields[Model], modules = await Policy.ModuleTitles(), actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies, groups = Model == "modules" ? (await Policy.Modules()).Select(m => m.Group).Distinct().Order() : null, mode = "form", id = (int?)ViewBag.RecordId ?? 0, readOnly = ViewBag.ReadOnly is true };
 }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], AccessCatalog.Pages[Model], "/access/" + Model)' />
 <section class="hr admin-page" id="access-manager" data-config="@JsonSerializer.Serialize(config)">

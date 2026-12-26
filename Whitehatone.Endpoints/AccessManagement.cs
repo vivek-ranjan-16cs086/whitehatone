@@ -7,8 +7,8 @@ public static class AccessCatalog
 {
     public static readonly Dictionary<string, string> Pages = new()
     {
-        ["roles"] = "Roles", ["permissions"] = "Permission Management",
-        ["role-permissions"] = "Role Permissions", ["responsibilities"] = "Responsibility Management",
+        ["modules"] = "Modules", ["roles"] = "Roles", ["permissions"] = "Permission Management",
+        ["role-permissions"] = "Permissions", ["responsibilities"] = "Responsibility Management",
         ["role-responsibilities"] = "Role Responsibility Mapping", ["employee-roles"] = "Employee Roles",
         ["employee-responsibilities"] = "Employee Responsibility Assignment", ["hierarchy"] = "Reporting Hierarchy",
         ["authorities"] = "Approval Authority Management",
@@ -102,7 +102,7 @@ public sealed class EmployeeCompany
     [MaxLength(100)] public required string Company { get; set; }
 }
 
-public sealed class AccessPolicy(Accounts db)
+public sealed partial class AccessPolicy(Accounts db)
 {
     public IQueryable<AccessRecord> Live => db.Set<AccessRecord>().Where(r => r.Active && !r.Archived);
     public Task<bool> Administrator(string actor) =>
@@ -139,7 +139,9 @@ public sealed class AccessPolicy(Accounts db)
                             authority.Company == (db.Set<EmployeeCompany>().Where(c=>c.EmployeeId==employee.Id)
                                 .Select(c=>c.Company).FirstOrDefault() ?? "WhitehatOne")
                         select new Entitlement { Module=authority.Module!, Action=authority.Action!, Scope=authority.Scope! };
-        return RoleGrants(actor).Concat(approvals);
+        // A module that is switched off or deleted in the module list grants nothing until it is back.
+        return RoleGrants(actor).Concat(approvals).Where(g=>!db.Set<AccessRecord>().Any(m=>
+            m.Page=="modules" && m.Code==g.Module && (m.Archived || !m.Active)));
     }
 
     public Task<bool> HasGrant(string actor,string module,string action) =>
@@ -187,6 +189,6 @@ public sealed class AccessPolicy(Accounts db)
     {
         var grants = await Grants(actor).Where(g=>g.Scope=="All Companies")
             .Select(g=>new {g.Module,g.Action}).Distinct().ToListAsync();
-        return grants.Where(g=>PermissionCatalog.Standalone.Contains(g.Module)).SelectMany(g=>g.Action=="Manage" ? AccessCatalog.Actions.Select(a=>g.Module+"/"+a) : [g.Module+"/"+g.Action]).ToHashSet();
+        return grants.Where(g=>!AccessCatalog.Pages.ContainsKey(g.Module)).SelectMany(g=>g.Action=="Manage" ? AccessCatalog.Actions.Select(a=>g.Module+"/"+a) : [g.Module+"/"+g.Action]).ToHashSet();
     }
 }

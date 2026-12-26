@@ -18,6 +18,56 @@ internal static class AccessChecks
         finally { if(port != null) await db.Database.EnsureDeletedAsync(); }
     }
 
+    // The module list decides which rows the permission screen offers and whether their ticks count.
+    private static async Task ModuleList(Accounts db, AccessPolicy policy, AccessChanges changes)
+    {
+        static void Require(bool valid,string message) { if(!valid) throw new Exception("Module list: "+message); }
+        async Task Reject<T>(Func<Task> change) where T:Exception
+        {
+            try { await change(); }
+            catch(T) { db.ChangeTracker.Clear(); return; }
+            throw new Exception("Module list: expected "+typeof(T).Name);
+        }
+        db.ChangeTracker.Clear();
+        await changes.RegisterModules("u3");
+        Require(!await db.Set<AccessRecord>().AnyAsync(r=>r.Page=="modules"),"only an administrator registers modules");
+        var role=await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page=="roles" && r.Code=="CLERK");
+        async Task<RoleAccess> Load() => await changes.RoleAccess("root",role.Id) ?? throw new Exception("Missing role.");
+        async Task Save(params string[] cells) => await changes.SaveRoleAccess("root",role.Id,new((await Load()).Version,cells));
+        await changes.SaveEmployeeRole("root",3,new(role.Id,[]));
+        await Save("payroll/View","salary-records/View");
+        await changes.RegisterModules("root");await changes.RegisterModules("root");
+        Require(await db.Set<AccessRecord>().CountAsync(r=>r.Page=="modules")==PermissionCatalog.Modules.Length,"registered once");
+        Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View"]),"registering changes nobody's access");
+        async Task<AccessRecord> Row(string key){db.ChangeTracker.Clear();return await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page=="modules" && r.Code==key);}
+        async Task Change(string operation,string key,Action<AccessRecord> edit){var row=await Row(key);edit(row);await changes.Apply("root","modules",operation,row.Id,row);db.ChangeTracker.Clear();}
+
+        await Change("save","payroll",r=>{r.Name="Pay desk";r.Code="roles";});
+        Require((await policy.Modules()).Single(m=>m.Key=="payroll").Title=="Pay desk","renaming keeps the key");
+        foreach(var (off,on) in new[]{("archive","restore"),("status","status")})
+        {
+            await Change(off,"payroll",r=>r.Active=off!="status");
+            Require((await policy.ModuleGrants("u3")).Count==0 && (await policy.Modules()).All(m=>m.Key!="payroll"),off+" stops the ticks");
+            await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Save("payroll/View"));
+            await Save("salary-records/View","salary-records/Edit");
+            await Change(on,"payroll",r=>r.Active=true);
+            Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View"]),on+" brings the ticks back");
+        }
+        await Change("archive","salary-records",_=>{});
+        Require(!await policy.HasGrant("u3","salary-records","View") && !(await policy.VisiblePages("u3")).Contains("salary-records"),"scoped modules stop too");
+
+        var added=await changes.Apply("root","modules","save",0,new AccessRecord{Name="Visitor Desk",Code="roles"});
+        Require(added is {Code:"visitor-desk",Category:"Other"},"key comes from the name");
+        await Save("payroll/View","visitor-desk/Create");
+        Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View","visitor-desk/View","visitor-desk/Create"]),"an added module can be ticked");
+        foreach(var name in new[]{"Roles","role permissions","Visitor desk","Payroll","---",""})
+            await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","modules","save",0,new AccessRecord{Name=name}));
+        await Reject<AccessDenied>(()=>changes.Apply("u3","modules","save",0,new AccessRecord{Name="Sneaky"}));
+        await Change("archive","visitor-desk",_=>{});
+        Require((await policy.ModuleGrants("u3")).SetEquals(["payroll/View"]),"deleting an added module");
+        await changes.SaveEmployeeRole("root",3,new(null,[role.Id]));
+    }
+
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }
 
     // Fixed figures on a fixed Friday: 11:00 in India, two hours into the 09:00 shift.
@@ -234,6 +284,7 @@ internal static class AccessChecks
         if(!teamIds.SequenceEqual(new[]{3}) || await policy.HasGrant("u2","salary-records","View"))
             throw new Exception("Team directory or payroll isolation failed.");
         await RoleScreen(db,policy,changes);
+        await ModuleList(db,policy,changes);
         await Dashboard(db,policy);
         Console.WriteLine("Permission scopes, revocation, Manage and live administrator membership passed.");
     }

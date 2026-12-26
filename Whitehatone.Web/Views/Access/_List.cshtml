@@ -1,9 +1,10 @@
 @using Whitehatone.Endpoints
 @using System.Text.Json
 @model string
+@inject AccessPolicy Policy
 @{
     var columns=AccessExport.GridColumns(Model);
-    var config = new { page = Model, columns, fields = AccessChanges.Fields[Model], modules = PermissionCatalog.Titles, actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies, canExport = ViewBag.Export is true, canPrint = ViewBag.Print is true };
+    var config = new { page = Model, columns, fields = AccessChanges.Fields[Model], modules = await Policy.ModuleTitles(), actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies, canExport = ViewBag.Export is true, canPrint = ViewBag.Print is true };
 }
 <partial name="_PageHeader" model='new PageHeader(AccessCatalog.Pages[Model], AccessCatalog.Pages[Model], "/access/" + Model)' />
 <section class="hr admin-page" id="access-manager" data-config="@JsonSerializer.Serialize(config)">
@@ -14,7 +15,7 @@
         <div class="module-filters"><label><input type="checkbox" id="access-archived"> Archived</label></div>
         @if (ViewBag.CanAdd) { <a href="/access/@Model/add" id="access-add" class="btn btn-primary module-add">Add New</a> }
     </div>
-    <div class="table-responsive"><table id="access-grid" class="table table-striped"><thead><tr>@foreach(var column in columns){<th>@column</th>}<th>Actions</th></tr></thead></table></div>
+    <div class="table-responsive"><table id="access-grid" class="table table-striped"><thead><tr>@foreach(var column in columns){<th>@(column switch { "Category" when Model == "modules" => "Group", "Active" => "Status", _ => column })</th>}<th>Actions</th></tr></thead></table></div>
     @if (ticks) { @Html.Raw("</details>") }
     @if (ViewBag.Import) {
         <details class="admin-secondary"><summary>Import employees from CSV</summary>

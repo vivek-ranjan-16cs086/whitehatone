@@ -56,11 +56,15 @@ public static class DashboardNavigation
         }
 
         if ((await context.Dashboard()).Any) Add("Dashboard", "dashboard", new NavigationLink("Dashboard", "/dashboard", ""));
+        NavigationLink[] access = [new("Modules", "/access/modules", "columns"), new("Roles", "/access/roles", "team"),
+            new("Permissions", "/access/role-permissions", "check")];
+        access = access.Where(link => visible.Contains(link.Url["/access/".Length..])).ToArray();
+        if (access.Length > 0) groups.Add(new("Access Management", "shield", access, Tabs: false));
         Add("Employees", "team",
         [
             ..await Module("employees", "View", ("Employees", "/attendance/employees"), ("Job roles", "/attendance/roles")),
             ..Records(("workforce", "Profiles"), ("hierarchy", "Hierarchy"), ("documents", "Documents"), ("contacts", "Contacts"),
-                ("transfers", "Transfers"), ("promotions", "Promotions"), ("employee-devices", "Devices"), ("asset-records", "Assets"))
+                ("transfers", "Transfers"), ("promotions", "Promotions"), ("employee-devices", "Devices"), ("asset-records", "Assets"), ("employee-roles", "Access roles"))
         ]);
         Add("Attendance", "clock",
         [
@@ -82,8 +86,6 @@ public static class DashboardNavigation
         Add("Company setup", "location", Records(("companies", "Companies"), ("branches", "Branches"), ("locations", "Locations"),
             ("departments", "Departments"), ("designations", "Designations"), ("teams", "Teams"),
             ("employment-types", "Employment types"), ("grades", "Grades")));
-        Add("Roles & permissions", "shield",
-            Records(("role-permissions", "Permissions"), ("roles", "Roles"), ("employee-roles", "Employee roles")));
         if (user.IsInRole("SuperAdmin")) Add("Activity log", "history", new NavigationLink("Activity log", "/dashboard/activity", ""));
 
         NavigationLink[] own =

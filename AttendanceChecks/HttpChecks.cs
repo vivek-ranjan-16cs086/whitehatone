@@ -167,6 +167,13 @@ static class HttpChecks
             if (!add.Contains("id=\"access-form\"") || add.Contains("id=\"access-grid\""))
                 throw new Exception("Add page must contain only the editor: " + module);
         }
+        var moduleList = await http.GetFromJsonAsync<JsonElement>("/access/modules/list?length=100");
+        if (moduleList.GetProperty("recordsTotal").GetInt32() != PermissionCatalog.Modules.Length ||
+            moduleList.GetProperty("actions").GetProperty("Delete").GetArrayLength() != PermissionCatalog.Modules.Length)
+            throw new Exception("The module list must offer every built-in module for editing and deleting.");
+        var rail = await http.GetStringAsync("/dashboard");
+        int[] order = [.. new[] { "title=\"Dashboard\"", "href=\"/access/modules\"", "href=\"/access/roles\"", "href=\"/access/role-permissions\"", "title=\"Employees\"" }.Select(text => rail.IndexOf(text, StringComparison.Ordinal))];
+        if (order[0] < 0 || !order.SequenceEqual(order.Order())) throw new Exception("Access Management must follow the dashboard.");
         var accessEditor = await http.GetStringAsync("/access/roles");
         var accessToken = Regex.Match(accessEditor, "name=\"__RequestVerificationToken\"[^>]+value=\"([^\"]+)\"").Groups[1].Value;
         async Task<HttpResponseMessage> ChangeAccess(string path, object payload, bool csrf = true)

@@ -1,4 +1,5 @@
 @using Whitehatone.Endpoints
+@inject AccessPolicy Policy
 @{ AccessRecord[] roles = ViewBag.Roles; var companies = roles.Select(r => r.Company).Distinct().Count() > 1; }
 <form id="role-access" class="role-access" autocomplete="off">
     <div class="role-access-bar">
@@ -23,7 +24,7 @@
                     <th scope="col"><label><input type="checkbox" data-all data-column="@column" aria-label="@column for every module"> @column</label></th>
                 }
             </tr></thead>
-            @foreach (var group in PermissionCatalog.Modules.GroupBy(m => m.Group))
+            @foreach (var group in (await Policy.Modules()).GroupBy(m => m.Group))
             {
                 <tbody>
                     @if (group.Count() > 1)

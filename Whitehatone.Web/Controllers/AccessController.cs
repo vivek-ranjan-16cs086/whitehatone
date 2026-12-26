@@ -29,6 +29,7 @@ public sealed class AccessController(Accounts db, AccessPolicy policy, AccessCha
         ViewBag.Import = page=="workforce" && (admin || await Policy.HasGrant(Actor,page,"Import") && await Policy.HasGrant(Actor,page,"Create"));
         ViewBag.CanAdd = admin || (await Policy.MayAdminister(Actor,page) &&
             await Policy.HasGrant(Actor,page, AccessCatalog.Assignment(page) ? "Assign" : "Create"));
+        if (page == "modules") await changes.RegisterModules(Actor);
         if (page == "role-permissions" && await Policy.MayAdminister(Actor, page))
             ViewBag.Roles = await Policy.Live.AsNoTracking().Where(r => r.Page == "roles").OrderBy(r => r.Name).ToArrayAsync();
         return View($"~/Views/Access/{page}/List.cshtml", page);

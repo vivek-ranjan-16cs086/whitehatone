@@ -1,0 +1,81 @@
+using System.ComponentModel.DataAnnotations;
+using System.Data;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+
+namespace Whitehatone.Endpoints;
+
+// Modules are stored as "modules" access records: Code is the fixed key used by permission checks, Category the group.
+public sealed partial class AccessPolicy
+{
+    /// <summary>The modules offered on the permission screen: the built-in ones as renamed by the administrator, then the added ones.</summary>
+    public async Task<PermissionModule[]> Modules()
+    {
+        var rows = await db.Set<AccessRecord>().AsNoTracking().Where(r => r.Page == "modules").OrderBy(r => r.Name).ThenBy(r => r.Id).ToListAsync();
+        var saved = rows.ToDictionary(r => r.Code!, StringComparer.OrdinalIgnoreCase);
+        static bool On(AccessRecord r) => r.Active && !r.Archived;
+        var builtIn = PermissionCatalog.Modules.Where(m => !saved.TryGetValue(m.Key, out var r) || On(r))
+            .Select(m => saved.TryGetValue(m.Key, out var r) ? m with { Title = r.Name, Group = r.Category ?? m.Group } : m);
+        var added = rows.Where(r => On(r) && !PermissionCatalog.BuiltIn(r.Code!))
+            .Select(r => new PermissionModule(r.Code!, r.Name, r.Category ?? "Other", PermissionCatalog.Lists, true));
+        return [..builtIn, ..added];
+    }
+
+    /// <summary>Every name a permission record may refer to, including pages without a row on the permission screen.</summary>
+    public async Task<Dictionary<string, string>> ModuleTitles()
+    {
+        var titles = new Dictionary<string, string>(PermissionCatalog.Titles);
+        foreach (var module in await Modules()) titles[module.Key] = module.Title;
+        return titles;
+    }
+}
+
+public sealed partial class AccessChanges
+{
+    /// <summary>Adds list rows for built-in modules that have none yet, so they can be renamed, switched off or deleted.</summary>
+    public async Task RegisterModules(string actor)
+    {
+        if (!await policy.MayAdminister(actor, "modules")) return;
+        var known = await db.Set<AccessRecord>().Where(r => r.Page == "modules").Select(r => r.Code).ToListAsync();
+        var now = DateTime.UtcNow;
+        var missing = PermissionCatalog.Modules.Where(m => !known.Contains(m.Key)).Select(m => new AccessRecord
+        {
+            Page = "modules", Code = m.Key, Name = m.Title, Category = m.Group, Revision = 1,
+            CreatedBy = actor, UpdatedBy = actor, CreatedAt = now, UpdatedAt = now
+        }).ToArray();
+        if (missing.Length == 0) return;
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        db.AddRange(missing);
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException e) when (e.InnerException is MySql.Data.MySqlClient.MySqlException { Number: 1062 or 1213 or 1205 })
+        {
+            // Another administrator opened the list at the same moment and registered them.
+            db.ChangeTracker.Clear();
+            return;
+        }
+        db.AddRange(missing.Select(r => new AccessAudit { RecordId = r.Id, Actor = actor, Operation = "save", At = now, AfterJson = JsonSerializer.Serialize(r) }));
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+    }
+
+    private async Task PrepareModule(AccessRecord module)
+    {
+        module.Category = string.IsNullOrWhiteSpace(module.Category) ? "Other" : module.Category;
+        if (string.IsNullOrWhiteSpace(module.Name)) throw new ValidationException("Enter a module name.");
+        // The key never changes afterwards: saved permissions refer to it.
+        if (module.Id == 0)
+        {
+            var key = Regex.Replace(module.Name.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+            if (key.Length > 32) key = key[..32].TrimEnd('-');
+            if (key.Length == 0) throw new ValidationException("Use English letters or numbers in the module name.");
+            // "roles", "permissions" and similar pages protect access itself and must never become a tickable module.
+            if (AccessCatalog.Pages.ContainsKey(key) || PermissionCatalog.BuiltIn(key)) throw new ValidationException("This name is reserved. Choose another module name.");
+            module.Code = key;
+        }
+        var twin = await db.Set<AccessRecord>().AsNoTracking().FirstOrDefaultAsync(r => r.Page == "modules" && r.Id != module.Id &&
+            (r.Name == module.Name || r.Code == module.Code));
+        if (twin != null) throw new ValidationException(twin.Archived
+            ? $"\"{twin.Name}\" was deleted earlier. Tick Archived in the list to restore it." : "A module with this name already exists.");
+    }
+}

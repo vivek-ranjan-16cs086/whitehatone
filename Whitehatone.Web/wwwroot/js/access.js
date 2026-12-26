@@ -73,6 +73,7 @@
     const references = {RoleId:"roles",ResponsibilityId:"responsibilities",PermissionId:"permissions",ManagerId:"employees",EmployeeId:"employees",
         OfficeId:"locations",BranchId:"branches",TeamId:"teams",GradeId:"grades",Department:"departments",Designation:"designations"};
     if(cfg.page==="workforce"){references.Category="employment-types";labels.Category="Employment type";labels.EffectiveDate="Joining date";}
+    if(cfg.page==="modules") {labels.Name="Module name";labels.Category="Group";labels.Description="Short description";}
     if(cfg.page==="companies") labels.Code="Employee code prefix";
     if(cfg.page==="contacts"){labels.Description="Phone";labels.Category="Relationship";}
     if(cfg.page==="salary-records") {labels.Amount="Amount (INR)";labels.Category="Pay component";}
@@ -102,6 +103,11 @@
             else if(["Latitude","Longitude","RadiusMeters","Amount"].includes(key)){input.type="number";input.step="any";}
             if(key!=="IsSystem" && value!=null) input.value=key==="EffectiveDate"?value.slice(0,10):value;
             label.append(input); wrapper.append(label);
+            if(cfg.page==="modules") input.required=key==="Name";
+            if(cfg.groups && key==="Category") {
+                const list=document.createElement("datalist");list.id="access-groups";list.append(...cfg.groups.map(name=>new Option(name,name)));
+                input.placeholder="Other";input.setAttribute("list",list.id);wrapper.append(list);
+            }
             if(references[key] && !readOnly) {
                 const list=document.createElement("datalist"); list.id="access-options-"+key; wrapper.append(list);input.setAttribute("list",list.id);
                 const filter=document.createElement("input"); filter.type="search";filter.placeholder="Find by name";filter.className="form-control form-control-sm";
@@ -157,7 +163,8 @@
         busy=true;
         try {
             const label=op==="status"?(row.active?"Deactivate":"Activate"):op==="archive"?"Delete":"Restore";
-            if(!await HrUI.confirm(op==="archive"?HrUI.removal:{title:label+"?",message:label+' "'+row.name+'"?',label:"Yes, "+label.toLowerCase()+" it!"})) return;
+            if(!await HrUI.confirm(cfg.page==="modules" && (op==="archive" || op==="status" && row.active)?{title:label+"?",
+                message:'Roles lose their access to "'+row.name+'" until you '+(op==="archive"?"restore":"activate")+" it again. Super Admin and HR keep theirs.",label:"Yes, "+label.toLowerCase()+" it!"}:op==="archive"?HrUI.removal:{title:label+"?",message:label+' "'+row.name+'"?',label:"Yes, "+label.toLowerCase()+" it!"})) return;
             await post(row,op,{active:!row.active});refreshed();toast("Changes saved.");
         } finally {busy=false;}
     }

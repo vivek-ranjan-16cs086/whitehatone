@@ -5,7 +5,7 @@ using Whitehatone.Endpoints;
 
 namespace Whitehatone.Web.Models;
 
-/// <summary>Super Admin and HR keep their built-in access; everyone else needs the ticks saved under Roles &amp; permissions.</summary>
+/// <summary>Super Admin and HR keep their built-in access; everyone else needs the ticks saved under Access Management.</summary>
 public static class ModuleAccess
 {
     private static readonly object Key = new();

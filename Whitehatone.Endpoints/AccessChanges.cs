@@ -12,6 +12,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
 {
     public static readonly Dictionary<string,string[]> Fields = new()
     {
+        ["modules"] = ["Name","Category","Description"],
         ["roles"] = ["Name","Code","Description","Company","Priority","IsSystem"],
         ["permissions"] = ["Module","Action","Company","Description"],
         ["role-permissions"] = ["RoleId","PermissionId","Scope"],
@@ -83,6 +84,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
                 var previousName=db.Entry(record).OriginalValues.GetValue<string>("Name");
                 if(previousName!=record.Name) await Workforce.CheckDependencies(db,new AccessRecord{Id=id,Name=previousName,Company=record.Company,Page=page});
             }
+            if (page == "modules") await PrepareModule(record);
             if (Workforce.Modules.Contains(page)) await Workforce.Prepare(db,policy,record,input,actor);
             else await Validate(record);
             record.FileContent=null;
@@ -143,10 +145,10 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
             companies.Add(await db.Set<EmployeeCompany>().Where(c => c.EmployeeId == id).Select(c => c.Company).SingleOrDefaultAsync() ?? "WhitehatOne");
             names.Add(employee!.Name);
         }
-        if (fields.Contains("Company")) companies.Add(r.Company);
+        if (fields.Contains("Company") || r.Page == "modules") companies.Add(r.Company);
         Require(companies.Count > 0 && companies.All(c => !string.IsNullOrWhiteSpace(c) && c == companies[0]),"All selections must belong to one company.");
         r.Company = companies[0];
-        if (fields.Contains("Module")) Require(r.Module != null && PermissionCatalog.Titles.ContainsKey(r.Module),"Choose a module.");
+        if (fields.Contains("Module")) Require(r.Module != null && (await policy.ModuleTitles()).ContainsKey(r.Module),"Choose a module.");
         if (fields.Contains("Action")) Require(AccessCatalog.Actions.Contains(r.Action),"Choose an action.");
         if (fields.Contains("Scope")) Require(AccessCatalog.Scopes.Contains(r.Scope),"Choose a scope.");
         if (r.Page == "responsibilities") Require(AccessCatalog.Frequencies.Contains(r.Frequency),"Choose a frequency.");

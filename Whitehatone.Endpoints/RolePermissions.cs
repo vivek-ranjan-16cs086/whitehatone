@@ -14,7 +14,7 @@ public static class PermissionCatalog
 {
     public static readonly string[] Columns = ["View", "Create", "Edit", "Delete", "Approve", "Export"];
     private static readonly string[] Records = ["View", "Create", "Edit", "Delete", "Export"];
-    private static readonly string[] Lists = ["View", "Create", "Edit", "Delete"];
+    public static readonly string[] Lists = ["View", "Create", "Edit", "Delete"];
     private static readonly string[] Reviewed = ["View", "Create", "Edit", "Delete", "Approve"];
     private static readonly string[] History = ["View", "Create", "Export"];
 
@@ -52,7 +52,7 @@ public static class PermissionCatalog
         new("grades", "Employee grades", "Organisation", Records),
     ];
 
-    public static readonly string[] Standalone = Modules.Where(m => m.Standalone).Select(m => m.Key).ToArray();
+    public static bool BuiltIn(string key) => Modules.Any(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Module names for the individual permission editor, including modules without an /access page.</summary>
     public static readonly Dictionary<string, string> Titles = AccessCatalog.Pages
@@ -88,13 +88,13 @@ public sealed partial class AccessChanges
         grants.Any(g => g.Module == module.Key && (!module.Standalone || g.Row.Scope == "All Companies") &&
             (g.Action == "Manage" || g.Action == PermissionCatalog.Actions(module, column)[0]));
 
-    private static RoleAccess Describe(AccessRecord role, List<Grant> grants)
+    private static RoleAccess Describe(AccessRecord role, List<Grant> grants, PermissionModule[] modules)
     {
         var locked = role.IsSystem;
         var all = locked && role.Code == "SUPERADMIN";
         var state = string.Join(",", grants.Select(g => $"{g.Row.Id}:{g.Row.Revision}:{g.PermissionRevision}"));
         return new(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(state)))[..16], locked,
-            (from module in PermissionCatalog.Modules
+            (from module in modules
              from column in module.Columns
              where all || Ticked(grants, module, column)
              select module.Key + "/" + column).ToArray());
@@ -104,7 +104,7 @@ public sealed partial class AccessChanges
     {
         if (!await policy.Administrator(actor) && !await policy.MayAdminister(actor, "role-permissions")) throw new AccessDenied();
         var role = await policy.Live.AsNoTracking().SingleOrDefaultAsync(r => r.Id == roleId && r.Page == "roles");
-        return role == null ? null : Describe(role, await RoleGrants(roleId));
+        return role == null ? null : Describe(role, await RoleGrants(roleId), await policy.Modules());
     }
 
     /// <summary>Replaces every tick of one role in a single transaction. Ticks that did not change keep their stored scope.</summary>
@@ -116,13 +116,14 @@ public sealed partial class AccessChanges
             ?? throw new ValidationException("Choose an active role.");
         if (role.IsSystem) throw new ValidationException("This system role is protected.");
         var grants = await RoleGrants(roleId);
-        if (Describe(role, grants).Version != input.Version)
+        var modules = await policy.Modules();
+        if (Describe(role, grants, modules).Version != input.Version)
             throw new AccessConflict("These permissions changed. Select the role again.");
         var wanted = input.Cells.ToHashSet(StringComparer.Ordinal);
-        var known = PermissionCatalog.Modules.SelectMany(m => m.Columns.Select(c => m.Key + "/" + c)).ToHashSet(StringComparer.Ordinal);
+        var known = modules.SelectMany(m => m.Columns.Select(c => m.Key + "/" + c)).ToHashSet(StringComparer.Ordinal);
         if (!wanted.IsSubsetOf(known)) throw new ValidationException("Unknown module or permission.");
 
-        foreach (var module in PermissionCatalog.Modules)
+        foreach (var module in modules)
         {
             var columns = module.Columns.Where(c => wanted.Contains(module.Key + "/" + c)).ToHashSet();
             // Every other action starts from the list, so it needs View.
@@ -148,24 +149,24 @@ public sealed partial class AccessChanges
                 foreach (var action in PermissionCatalog.Actions(module, column))
                     if (ticked)
                         foreach (var grant in held.Where(g => g.Action == action)) await Revoke(actor, grant.Row);
-                    else await AddGrant(actor, role, module.Key, action, scope);
+                    else await AddGrant(actor, role, module, action, scope);
             }
         }
-        var result = Describe(role, await RoleGrants(roleId));
+        var result = Describe(role, await RoleGrants(roleId), modules);
         await transaction.CommitAsync();
         return result;
     }
 
-    private async Task AddGrant(string actor, AccessRecord role, string module, string action, string scope)
+    private async Task AddGrant(string actor, AccessRecord role, PermissionModule module, string action, string scope)
     {
         var permission = await db.Set<AccessRecord>().Where(r => r.Page == "permissions" && r.Company == role.Company &&
-            r.Module == module && r.Action == action).OrderBy(r => r.Archived).FirstOrDefaultAsync();
+            r.Module == module.Key && r.Action == action).OrderBy(r => r.Archived).FirstOrDefaultAsync();
         // A deactivated permission may still be assigned to other roles, so it is never switched on from here.
         if (permission is { Archived: false, Active: false })
-            throw new AccessConflict($"{PermissionCatalog.Titles[module]}: {action} is deactivated. Activate it under Permission Management first.");
+            throw new AccessConflict($"{module.Title}: {action} is deactivated. Activate it under Permission Management first.");
         if (permission is not { Archived: false })
             permission = await Store(actor, permission ?? new AccessRecord { Page = "permissions" }, r =>
-                { r.Company = role.Company; r.Module = module; r.Action = action; });
+                { r.Company = role.Company; r.Module = module.Key; r.Action = action; });
         var grant = await db.Set<AccessRecord>().Where(r => r.Page == "role-permissions" && r.RoleId == role.Id &&
             r.PermissionId == permission.Id).OrderBy(r => r.Archived).FirstOrDefaultAsync();
         await Store(actor, grant ?? new AccessRecord { Page = "role-permissions" }, r =>
