@@ -16,7 +16,7 @@
         Add:"plus",New:"plus",Assign:"team",Apply:"calendar",Submit:"check",Download:"download",CSV:"download",
         Excel:"download",Print:"print",Copy:"copy",Column:"columns",Import:"upload",Cancel:"close"};
     function decorate(root = document) {
-        root.querySelectorAll("main table td a, main table td button, main .tools button, main .heading :is(a,button), main [data-output], main .modal-footer button, main #access-add").forEach(button => {
+        root.querySelectorAll("main table td a, main table td button, main .tools button, main .heading :is(a,button), main [data-output], main #access-add").forEach(button => {
             if (button.querySelector("svg") || button.matches(".btn-close")) return;
             const word = button.textContent.trim().replace(/^\+\s*/, "").split(/\s/)[0];
             if (!actionIcons[word]) return;
@@ -104,7 +104,7 @@
             panel.dataset.formError = "";
             panel.className = "ui-form-error";
             panel.setAttribute("role", "alert");
-            (form.querySelector(".modal-body") || form).prepend(panel);
+            form.prepend(panel);
         }
         panel.textContent = message || "";
         panel.hidden = !message;
@@ -137,20 +137,15 @@
         });
         return body;
     }
-    function bindForm(form, {url, saved, updating = () => !!form.elements.namedItem("Id")?.value}) {
-        form.addEventListener("submit", event => {
-            event.preventDefault();
-            if (!form.reportValidity()) return;
-            perform(form, async () => {
-                await request(typeof url === "function" ? url() : url, {method:"POST",body:formData(form)});
-                const modal = form.closest(".modal");
-                if (modal) bootstrap.Modal.getOrCreateInstance(modal).hide();
-                await saved?.();
-                form.reset();
-                if (form.elements.namedItem("Id")) form.elements.namedItem("Id").value = "";
-                toast("Changes saved.");
-            }, updating() ? {} : null);
-        });
+    // Shared list-row Delete: nothing is sent until the dialog is confirmed.
+    function deleteButton({url, name, reload, body = () => new FormData(), done = "Record deleted.",
+        message = "Records used by existing transactions or history cannot be deleted."}) {
+        const element = button("Delete", "trash", () => perform(element, async () => {
+            await request(url, {method:"POST",body:body()});
+            await reload();
+            toast(done);
+        }, {title:"Delete " + (name || "this record") + "?",message,label:"Delete",danger:true}), true);
+        return element;
     }
     async function reload(table) {
         await new Promise(resolve => table.ajax.reload(resolve, false));
@@ -207,10 +202,11 @@
         const table = new DataTable(node, {
             processing:true, pageLength:25, order:[], autoWidth:false,
             language:{emptyTable:"No records found.",search:"Search",lengthMenu:"Show _MENU_",processing:"Loading records…"},
-            ajax:async (params, done) => {
+            // DataTables treats a returned value as an XHR and aborts it on reload, so do not return the promise.
+            ajax:(params, done) => { (async () => {
                 try { const result = await request(typeof url==="function" ? url(params) : url); done(Array.isArray(result) ? {data:result} : result); }
                 catch(error) {toast(error.message,true);done({draw:params.draw,recordsTotal:0,recordsFiltered:0,data:[]});}
-            },
+            })(); },
             columns:columns.map(column => ({render:DataTable.render.text(),defaultContent:"—",...column})),
             drawCallback:() => decorate(node),
             ...options
@@ -227,13 +223,7 @@
         });
         const main = document.querySelector("#overview > main");
         if (main) observer.observe(main,{childList:true,subtree:true});
-        document.querySelectorAll(".modal").forEach(modal => {
-            modal.setAttribute("tabindex","-1");
-            const heading=modal.querySelector(".modal-header :is(h2,h5)");
-            if(heading){heading.id ||= modal.id+"-title";modal.setAttribute("aria-labelledby",heading.id);}
-            modal.querySelector(".btn-close")?.setAttribute("aria-label","Close");
-        });
     }
-    window.HrUI = {icon,button,decorate,toast,confirm,request,showError,perform,formData,bindForm,grid,reload,tableTools};
+    window.HrUI = {icon,button,decorate,toast,confirm,request,showError,perform,formData,deleteButton,grid,reload,tableTools};
     document.addEventListener("DOMContentLoaded",init);
 })();

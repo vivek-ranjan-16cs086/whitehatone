@@ -5,11 +5,10 @@
     var columns=AccessExport.GridColumns(Model);
     var config = new { page = Model, columns, fields = AccessChanges.Fields[Model], modules = AccessCatalog.Pages, actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies };
 }
-<section class="container-fluid py-3" id="access-manager" data-config="@JsonSerializer.Serialize(config)">
-    <div class="heading"><h1>@ViewData["Title"]</h1></div>
+<section class="hr admin-page" id="access-manager" data-config="@JsonSerializer.Serialize(config)">
+    <div class="heading"><h1>@ViewData["Title"]</h1>@if (ViewBag.CanAdd) { <a href="/access/@Model/add" id="access-add" class="btn btn-primary">Add New</a> }</div>
     @Html.AntiForgeryToken()
     <div class="admin-toolbar">
-        @if (ViewBag.CanAdd) { <a href="/access/@Model/add" id="access-add" class="btn btn-primary">Add New</a> }
         <label><input type="checkbox" id="access-archived"> Archived</label>
         @if (ViewBag.Import) {
             <label>Import employees <input id="staff-import" type="file" accept=".csv,text/csv"></label>
@@ -20,8 +19,8 @@
                 <label><input type="checkbox" checked data-column="@JsonNamingPolicy.CamelCase.ConvertName(col)"> @col</label>
             }
         </details>
-        @if (ViewBag.Export) { <button data-output="csv">CSV</button><button data-output="xlsx">Excel</button> }
-        @if (ViewBag.Print) { <button data-output="print">Print</button> }
+        @if (ViewBag.Export) { <button type="button" data-output="csv">CSV</button><button type="button" data-output="xlsx">Excel</button> }
+        @if (ViewBag.Print) { <button type="button" data-output="print">Print</button> }
     </div>
     <div class="table-responsive"><table id="access-grid" class="table table-striped"><thead><tr>@foreach(var column in columns){<th>@column</th>}<th>Actions</th></tr></thead></table></div>
     @if (ViewBag.Import) {

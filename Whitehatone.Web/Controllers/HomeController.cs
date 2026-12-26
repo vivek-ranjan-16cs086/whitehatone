@@ -68,7 +68,7 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
     [HttpGet("/dashboard"), Authorize(AuthenticationSchemes = "Web")]
     public IActionResult Dashboard()
     {
-        if (!User.IsInRole("SuperAdmin")) return RedirectToAction("Index", "Attendance");
+        if (!User.IsInRole("SuperAdmin") && !User.IsInRole("HR")) return RedirectToAction("Index", "Attendance");
         return View(history.For(User.FindFirstValue(ClaimTypes.NameIdentifier)!));
     }
 

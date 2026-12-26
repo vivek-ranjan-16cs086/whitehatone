@@ -90,11 +90,12 @@ static class HttpChecks
                 await db.SaveChangesAsync();
             }
         }
-        app.Urls.Add(preview ? "http://127.0.0.1:5120" : "http://127.0.0.1:0");
+        var previewUrl = "http://127.0.0.1:" + (Environment.GetEnvironmentVariable("PREVIEW_PORT") ?? "5120");
+        app.Urls.Add(preview ? previewUrl : "http://127.0.0.1:0");
         await app.StartAsync();
         if (preview)
         {
-            Console.WriteLine("Local attendance preview: http://localhost:5120/ (admin: test@example.org; employee: employee@example.org; password: ExampleOnly!230; temporary sample data)");
+            Console.WriteLine($"Local attendance preview: {previewUrl}/ (admin: test@example.org; employee: employee@example.org; password: ExampleOnly!230; temporary sample data)");
             await app.WaitForShutdownAsync();
             return;
         }
@@ -246,6 +247,50 @@ static class HttpChecks
             ["__RequestVerificationToken"]=accessToken, ["Title"]="Edited task", ["AssignedEmployeeId"]="1",
             ["Priority"]="High", ["RevisionToken"]="page-check"
         }))).EnsureSuccessStatusCode();
+        async Task ExpectDelete(string route, System.Net.HttpStatusCode expected, bool csrf = true)
+        {
+            var result = await AdminAction("/admin-records/" + route + "/delete", true, csrf);
+            if (result.StatusCode != expected) throw new Exception($"Delete {route}: expected {expected}, got {result.StatusCode}.");
+        }
+        const System.Net.HttpStatusCode ok = System.Net.HttpStatusCode.OK, conflict = System.Net.HttpStatusCode.Conflict;
+        using (var scope = app.Services.CreateScope())
+        {
+            var data = scope.ServiceProvider.GetRequiredService<Accounts>();
+            data.Add(new Office("Unused office", 1, 1, 10) { Id=801 });
+            data.Add(new Shift("Unused shift", new TimeOnly(9, 0), 0, 1, 2, true) { Id=801 });
+            data.Add(new JobRole { Id=801, Name="Unused role" });
+            data.Add(new Candidate { Id=801, Name="Applied candidate", Email="applied@example.org" });
+            data.Add(new CandidateApplication { CandidateId=801, OpeningId=1 });
+            data.Add(new HrRequest { Id=801, EmployeeId=1, Category="Support", Subject="Closed", Status="Closed" });
+            data.Add(new AttendanceRequest { Id=801, EmployeeId=1, Type="MissedPunch", Reason="Reviewed", SubmittedBy="test", Status="Approved" });
+            data.Add(new WorkTask { Id=801, AssignedEmployeeId=1, AssignedBy="test", Title="Discussed task", RevisionToken="x" });
+            data.Add(new WorkTaskComment { TaskId=801, Actor="test", Comment="History" });
+            await data.SaveChangesAsync();
+        }
+        await ExpectDelete("candidates/701", System.Net.HttpStatusCode.BadRequest, false);
+        foreach (var used in new[] { "offices/1", "shifts/1", "job-roles/3", "candidates/801", "hr-requests/801", "attendance-requests/801", "tasks/801" })
+            await ExpectDelete(used, conflict);
+        foreach (var unused in new[] { "offices/801", "shifts/801", "job-roles/801", "candidates/701", "hr-requests/701", "attendance-requests/701", "tasks/701" })
+        {
+            await ExpectDelete(unused, ok);
+            await ExpectDelete(unused, System.Net.HttpStatusCode.NotFound);
+        }
+        using (var scope = app.Services.CreateScope())
+        {
+            var data = scope.ServiceProvider.GetRequiredService<Accounts>();
+            if (await data.Set<WorkTaskHistory>().CountAsync(x => x.TaskId == 701) != 2 ||
+                !await data.Set<SecurityAuditRecord>().AnyAsync(x => x.EntityType == "Office" && x.EntityId == "801" && x.Action == "Deleted"))
+                throw new Exception("Deletes must retain task history and be audited.");
+        }
+        var catalog = await http.GetStringAsync("/organization/teams");
+        if (!catalog.Contains("id=\"organization-kind\"") || !catalog.Contains("value=\"employee-grades\""))
+            throw new Exception("Every organisation catalog must be reachable from its list.");
+        foreach (var path in new[] { directory, rolesPath, directory + "/add", rolesPath + "/add" })
+        {
+            var html = await http.GetStringAsync(path);
+            if (!html.Contains("admin-page") || !html.Contains(path.EndsWith("/add") ? "Back to List" : "Add New"))
+                throw new Exception("Staff page does not follow the module layout: " + path);
+        }
         input["Name"] = "Updated employee";
         input["JobRoleId"] = "4";
         input["Revision"] = "0";
@@ -313,6 +358,10 @@ static class HttpChecks
         var timecard = await http.GetStringAsync(timecardPath);
         if (!timecard.Contains("Checked in") || !timecard.Contains("Punch log") || !timecard.Contains("Updated employee"))
             throw new Exception("Admin employee timecard unavailable.");
+        using var other = new HttpClient { BaseAddress = http.BaseAddress };
+        await other.PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string,string> {
+            ["Email"]=email, ["Password"]=password, ["__RequestVerificationToken"]=await Token(other,"/")
+        }));
         using (var member = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = http.BaseAddress })
         {
             var signedIn = await member.PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string,string> {
@@ -360,6 +409,29 @@ static class HttpChecks
             if (redirected.Headers.Location?.OriginalString != "/attendance" || activityRedirect.Headers.Location?.OriginalString != "/attendance" ||
                 (await member.GetAsync("/dashboard/activity/list")).IsSuccessStatusCode)
                 throw new Exception("Employee activity access was not restricted.");
+            var leavePage = await member.GetStringAsync("/leave");
+            if (!leavePage.Contains("href=\"/leave/add\"") || leavePage.Contains("modal")) throw new Exception("Leave list must link to a separate Add page.");
+            var leaveToken = await Token(member, "/leave/add");
+            async Task<HttpResponseMessage> Leave(HttpClient client, string path, string token, string days = "1") => await client.PostAsync("/leave/applications" + path,
+                new FormUrlEncodedContent(new Dictionary<string,string> { ["LeaveTypeId"]="701", ["StartDate"]="2027-01-04", ["EndDate"]="2027-01-05",
+                    ["RequestedDays"]=days, ["HalfDay"]="false", ["Reason"]="Family", ["__RequestVerificationToken"]=token }));
+            if ((int)(await Leave(member, "", leaveToken, "0")).StatusCode != 400) throw new Exception("Leave days must be positive.");
+            var applied = await Leave(member, "", leaveToken);
+            applied.EnsureSuccessStatusCode();
+            var leaveId = (await applied.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+            if (!(await member.GetStringAsync($"/leave/{leaveId}/edit")).Contains("Back to List")) throw new Exception("Leave edit page.");
+            (await Leave(member, $"/{leaveId}/edit", leaveToken, "2")).EnsureSuccessStatusCode();
+            // The administrator is a different employee, so this personal application must stay hidden.
+            if ((int)(await other.GetAsync($"/leave/{leaveId}/edit")).StatusCode != 404 ||
+                (int)(await Leave(other, $"/{leaveId}/edit", await Token(other, "/leave/add"))).StatusCode != 404)
+                throw new Exception("Leave applications must be isolated by employee.");
+            (await Leave(member, $"/{leaveId}/cancel", leaveToken)).EnsureSuccessStatusCode();
+            var leaveRows = await member.GetFromJsonAsync<JsonElement>("/leave/applications");
+            if (leaveRows.GetArrayLength() != 1 || leaveRows[0].GetProperty("status").GetString() != "Cancelled" || leaveRows[0].GetProperty("requestedDays").GetDecimal() != 2)
+                throw new Exception("Cancelled leave must remain in history.");
+            if ((int)(await Leave(member, $"/{leaveId}/edit", leaveToken)).StatusCode != 409) throw new Exception("Cancelled leave cannot be edited.");
+            if ((await member.PostAsync("/admin-records/offices/1/delete", new FormUrlEncodedContent(new Dictionary<string,string> { ["__RequestVerificationToken"]=leaveToken }))).IsSuccessStatusCode)
+                throw new Exception("Employee accessed admin deletes.");
             if ((await member.GetAsync("/attendance/manual")).IsSuccessStatusCode)
                 throw new Exception("Employee accessed manual attendance.");
             if ((await member.GetAsync(calendarPath)).IsSuccessStatusCode || (await member.GetAsync(timecardPath)).IsSuccessStatusCode)
@@ -371,6 +443,9 @@ static class HttpChecks
                 ["Email"]="hr@example.org", ["Password"]=password, ["__RequestVerificationToken"]=await Token(hr,"/")
             }));
             hrLogin.EnsureSuccessStatusCode();
+            var hrDashboard = await hr.GetStringAsync("/dashboard");
+            if (!hrDashboard.Contains("id=\"dashboard-modules\"") || !hrDashboard.Contains("href=\"/leave/types\"") || hrDashboard.Contains("/dashboard/activity"))
+                throw new Exception("HR dashboard must list only permitted modules.");
             const string manualPage = "/attendance/manual?employeeId=1";
             var manual = await hr.GetStringAsync(manualPage);
             if (!manual.Contains("Record clock-out") || !manual.Contains("href=\"/attendance/manual\""))
@@ -407,10 +482,6 @@ static class HttpChecks
         if (!(await saved.Content.ReadAsStringAsync()).Contains("data:image/png;base64,")) throw new Exception("Photo");
         await Post("/account/photo", new() { ["remove"]="true" });
         if ((await http.GetStringAsync("/dashboard")).Contains("data:image/png;base64,")) throw new Exception("Remove photo");
-        using var other = new HttpClient { BaseAddress = http.BaseAddress };
-        await other.PostAsync("/login", new FormUrlEncodedContent(new Dictionary<string,string> {
-            ["Email"]=email, ["Password"]=password, ["__RequestVerificationToken"]=await Token(other,"/")
-        }));
         if (!(await other.GetStringAsync("/dashboard")).Contains("Example User")) throw new Exception("Other session");
         const string next = "OnlyForTesting!123";
         foreach(var (module,title,code) in new[]{("companies","WhitehatOne","WHO"),("departments","Service","SERVICE"),("designations","Coordinator","COORD")})

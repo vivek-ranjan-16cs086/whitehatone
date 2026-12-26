@@ -9,20 +9,19 @@
     Shift[] shifts = ViewBag.Shifts;
     JobRole[] roles = ViewBag.JobRoles;
 }
-<partial name="~/Views/Attendance/_Title.cshtml" />
-<section class="staff">
-    <div class="heading"><h2>Employee details</h2><a asp-action="Employees">All employees</a></div>
+<partial name="~/Views/Attendance/_Notices.cshtml" />
+<section class="hr admin-page">
+    <div class="heading"><h1>@ViewData["Title"]</h1><a asp-action="Employees">Back to List</a></div>
     @if (offices.Length == 0 || shifts.Length == 0)
     {
-        <div class="heading">Before adding employees, set up
-            <a href="/attendance/manage">Offices</a> and <a href="/attendance/shifts">Shifts</a>.
-        </div>
+        <p class="admin-summary">Before adding employees, set up <a href="/attendance/manage">Offices</a> and <a href="/attendance/shifts">Shifts</a>.</p>
     }
     else
     {
-        <form class="editor employee-form" enctype="multipart/form-data" method="post" asp-antiforgery="true">
+        <form class="admin-form" enctype="multipart/form-data" method="post" asp-antiforgery="true">
             <div asp-validation-summary="All" role="alert"></div>
             <input type="hidden" asp-for="Revision">
+            <div class="admin-fields">
             <h2>Personal details</h2>
             <label>Employee code<input name="Code" value="@(submitted == null ? details.Code : submitted.Code)" maxlength="40"></label>
             <label>Full name<input asp-for="Name" maxlength="100" required></label>
@@ -55,17 +54,19 @@
                 <option value="">Select shift</option>
             </select></label>
             <h2>Face verification</h2>
-            <p>@(details.ProtectedFace == null ? "Pending" : "Registered")</p>            <div class="staff-actions">
-                <button class="primary">@(editing ? "Save changes" : "Add employee")</button>
-                <a asp-action="Employees">Cancel</a>
+            <p>@(details.ProtectedFace == null ? "Pending" : "Registered")</p>
+            </div>
+            <div class="admin-form-actions">
+                <button class="btn btn-primary" type="submit">Save</button>
+                <a class="btn btn-secondary" asp-action="Employees">Cancel</a>
             </div>
         </form>
         @if (editing && details.ProtectedFace != null)
         {
-            <form asp-action="ResetFace" asp-route-id="@Model.Id" method="post">
+            <form class="admin-form" asp-action="ResetFace" asp-route-id="@Model.Id" method="post">
                 <input type="hidden" name="revision" value="@Model.Revision">
-                <label>Reason for enrollment reset<input name="reason" required maxlength="300"></label>
-                <button>Approve face enrollment reset</button>
+                <div class="admin-fields"><label>Reason for face enrollment reset<input name="reason" required maxlength="300"></label></div>
+                <div class="admin-form-actions"><button class="btn btn-secondary" type="submit">Reset face enrollment</button></div>
             </form>
         }
     }

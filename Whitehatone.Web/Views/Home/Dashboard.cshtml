@@ -1,7 +1,12 @@
 @model WebActivity[]
+@using System.Security.Claims
+@inject Whitehatone.Endpoints.AccessPolicy DashboardPolicy
 @{
     Layout = "_Dashboard";
     var activityOnly = ViewData["ActivityOnly"] is true;
+    ViewData["Title"] = activityOnly ? "Activity log" : "Dashboard";
+    var modules = activityOnly ? Array.Empty<NavigationGroup>() : DashboardNavigation.Build(User,
+        await DashboardPolicy.VisiblePages(User.FindFirstValue(ClaimTypes.NameIdentifier)!));
     var stats = new[] {
         ("Sign-ins", Model.Count(x=>x.Action=="Signed in"), "enter"),
         ("Sign-outs", Model.Count(x=>x.Action=="Signed out"), "exit"),
@@ -22,7 +27,7 @@
         <div class="hero dashboard-bar">
             <h1>Dashboard</h1>
             <div class="dashboard-actions">
-                <a href="/dashboard/activity">Activity log</a>
+                @if (User.IsInRole("SuperAdmin")) { <a href="/dashboard/activity">Activity log</a> }
                 <a href="/attendance/calendar">Employee calendar</a>
                 <a class="primary" href="/attendance/punch">+ Record attendance</a>
             </div>
@@ -63,9 +68,46 @@
     }
     else
     {
+    <div class="dashboard-overview">
+        @foreach (var (groupTitle, label, color) in new[] {
+            ("Employee management", "Employees", "blue"), ("Attendance management", "Attendance", "green"),
+            ("Leave management", "Leave management", "amber"), ("Access management", "Access & permissions", "purple") })
+        {
+            var group = modules.FirstOrDefault(g => g.Title == groupTitle);
+            if (group == null) { continue; }
+            <a class="dashboard-tile dashboard-tile-@color" href="#module-@Array.IndexOf(modules, group)">
+                <div><strong>@group.Links.Length</strong><span>@label</span><small>Available options</small></div>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/icons/hr.svg#@group.Icon" /></svg>
+                <span class="dashboard-tile-footer">View options <span aria-hidden="true">→</span></span>
+            </a>
+        }
+    </div>
+    <div class="dashboard-modules-heading">
+        <div><h2>All modules</h2><p>Manage your organisation from one place.</p></div>
+        <label class="dashboard-module-search"><span class="visually-hidden">Find a module</span><input type="search" id="dashboard-module-search" placeholder="Find a module…" autocomplete="off"></label>
+    </div>
+    <div class="dashboard-modules" id="dashboard-modules">
+        @for (var i = 0; i < modules.Length; i++)
+        {
+            var group = modules[i];
+            var links = group.Links.Where(link => link.Url != "/dashboard").ToArray();
+            if (links.Length == 0) { continue; }
+            <section class="dashboard-module" id="module-@i" aria-labelledby="module-title-@i" data-module-group="@group.Title">
+                <div class="dashboard-module-title"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="/icons/hr.svg#@group.Icon" /></svg><h3 id="module-title-@i">@group.Title</h3><span>@links.Length</span></div>
+                <div class="dashboard-module-links">
+                    @foreach (var link in links)
+                    {
+                        <a href="@link.Url"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="/icons/hr.svg#@link.Icon" /></svg><span>@link.Title</span><span class="dashboard-link-arrow" aria-hidden="true">›</span></a>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+    <p id="dashboard-modules-empty" class="dashboard-modules-empty" role="status" hidden>No modules match your search.</p>
     <div class="stats">
         @foreach(var (title,count,icon) in stats){
             <article><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#@icon"/></svg></span><div>@title<strong>@count</strong></div></article>
         }
     </div>
+    <script src="~/js/dashboard-home.js" asp-append-version="true" defer></script>
     }

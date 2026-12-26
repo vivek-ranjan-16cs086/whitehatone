@@ -68,15 +68,6 @@
 .dt-processing { padding:12px; color:var(--blue); background:#f3f6ff; border-radius:6px; }
 .ui-badge { display:inline-flex; padding:4px 8px; border-radius:20px; font-size:11px; font-weight:600; background:#eef6f2; color:#247453; }
 .ui-badge-pending { background:#fff6e8; color:#986719; }
-#overview main .modal-content { border-radius:10px; border:0; box-shadow:0 18px 80px #101e4b30; }
-#overview main .modal-header { background:#fafbff; border-bottom:1px solid #e7ebf4; padding:17px 20px; }
-#overview main .modal-header :is(h2,h5) { margin:0; font-size:17px; }
-#overview main .modal-body { padding:20px; }
-#overview main .modal-footer { background:#fafbff; gap:8px; border-top:1px solid #e7ebf4; padding:12px 20px; }
-#overview main .modal :is(.form-control,.form-select) { border-radius:6px; font-size:13px; min-height:37px; }
-#overview main .modal .form-label { font-size:12px; font-weight:500; color:#52617e; }
-#overview main .modal p { padding:0; margin:0 0 10px; }
-#overview main .modal .editor { padding:0; max-width:none; }
 #overview main .btn { border-radius:5px; font-size:12px; }
 .ui-form-error { border:1px solid #f2c9c9; background:#fff6f5; color:#a73636; padding:10px 12px; border-radius:6px; margin-bottom:12px; white-space:pre-line; }
 [aria-busy=true] { cursor:progress; }
@@ -123,12 +114,18 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #overview main .admin-form { padding:20px; max-width:1000px; }
 .admin-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 24px; }
 .admin-fields > label, .admin-fields .form-label { display:block; font-size:13px; color:#394762; }
-.admin-fields :is(input:not([type=checkbox]),select,textarea) { display:block; width:100%; box-sizing:border-box; padding:8px 10px; margin-top:5px; border:1px solid #dce2ed; border-radius:4px; font-size:13px; background:#fff; color:#232c4b; }
-.admin-fields textarea { min-height:95px; }
-.admin-fields input[type=checkbox] { width:auto; }
+.admin-fields :is(input:not([type=checkbox]),select,textarea) { display:block; width:100%; height:auto; min-height:36px; line-height:1.4; box-sizing:border-box; padding:8px 10px; margin-top:5px; border:1px solid #dce2ed; border-radius:4px; font-size:13px; background:#fff; color:#232c4b; }
+#overview .admin-fields textarea { min-height:95px; }
+.admin-fields input[type=checkbox] { width:16px; height:16px; min-height:0; padding:0; flex:none; appearance:auto; }
+.admin-fields .form-check { display:flex; align-items:center; gap:8px; padding-left:0; }
+.admin-fields .form-check input { float:none; margin:0; }
 .admin-fields :is(.office-actions,.office-location) { grid-column:1/-1; }
 .admin-form-actions { display:flex; gap:8px; border-top:1px solid #edf0f7; margin-top:22px; padding-top:16px; }
 .admin-secondary { margin:12px 18px; font-size:13px; }
 #rail { overflow-x:hidden; }
 #overview main .admin-page table th { font-size:12px; }
 @media(max-width:660px) { .admin-fields { grid-template-columns:1fr; } #overview main .admin-form { padding:16px; } }
+.admin-summary { margin:0; padding:12px 18px 0; font-size:13px; color:#63708a; }
+#overview main .admin-fields > h2 { grid-column:1/-1; margin:0; padding-bottom:8px; border-bottom:1px solid #edf0f7; font-size:15px; font-weight:600; }
+.admin-fields > p { margin:0; font-size:13px; }
+.admin-form + .admin-form { border-top:1px solid #edf0f7; }

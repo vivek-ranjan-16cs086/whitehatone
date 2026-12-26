@@ -1,0 +1,5 @@
+@if ((ViewBag.Error ?? TempData["Error"]) is string error) {
+    <p class="notice error" role="alert">@error</p>
+} else if (TempData["Saved"] is string message) {
+    <p class="notice" role="status">@message</p>
+}

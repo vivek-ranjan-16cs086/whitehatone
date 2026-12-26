@@ -33,9 +33,6 @@ main footer,#activity footer { padding:var(--space); justify-content:space-betwe
     min-width:26px; height:27px; padding:5px 8px; justify-content:center; font:inherit; color:var(--blue); }
 .pages button[aria-current=page] { background:var(--blue); color:white; }
 .pages button:disabled { opacity:.55; cursor:default; }
-.staff .editor.employee-form { max-width:1050px; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); }
-.employee-form h2,.employee-form .face-field { grid-column:1/-1; }
-.employee-form h2 { padding-bottom:8px; border-bottom:1px solid var(--line); }
 .face-field { display:grid; gap:10px; }
 .staff .face-field label { display:flex; align-items:center; flex-wrap:wrap; }
 .staff .face-field input[type=checkbox] { width:16px; height:16px; }

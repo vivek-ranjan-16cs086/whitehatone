@@ -1,19 +1,16 @@
 @model JobRole
 @{ ViewData["Title"] = Model.Id > 0 ? "Edit job role" : "Add job role"; }
-<partial name="~/Views/Attendance/_Title.cshtml" />
-<section class="staff">
-    <form class="editor" method="post" asp-antiforgery="true">
+<partial name="~/Views/Attendance/_Notices.cshtml" />
+<section class="hr admin-page">
+    <div class="heading"><h1>@ViewData["Title"]</h1><a asp-action="Roles">Back to List</a></div>
+    <form class="admin-form" method="post" asp-antiforgery="true">
         <div asp-validation-summary="All" role="alert"></div>
         @if (Model.Id > 0)
         {
             <input type="hidden" name="originalName" value="@ViewBag.OriginalName" />
         }
-        <label>Role name<input asp-for="Name" required maxlength="100" placeholder="e.g. Developer"></label>
-        <div class="staff-actions">
-            <button class="primary">@(Model.Id > 0 ? "Save changes" : "Add role")</button>
-            <a asp-action="Roles">Cancel</a>
-        </div>
+        <div class="admin-fields"><label>Role name<input asp-for="Name" required maxlength="100"></label></div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" asp-action="Roles">Cancel</a></div>
     </form>
 </section>
-
 <script src="~/js/staff-management.js" asp-append-version="true"></script>

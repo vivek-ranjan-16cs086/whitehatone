@@ -248,7 +248,6 @@ summary span:nth-child(2){max-width:18vw;white-space:nowrap;overflow:hidden;text
 #preview .avatar,#preview canvas{width:116px;height:116px;border-radius:50%;background:#ebf2ff}
 .staff .heading { justify-content: space-between; }
 .staff a:not(.primary) { color: var(--blue); font-weight: 600; }
-.staff a:not(.primary):hover { text-decoration: underline; }
 .staff p { margin: 16px 18px; color: var(--muted); }
 .staff small { font-size: 12px; color: var(--muted); }
 .staff .editor { max-width: 800px; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }

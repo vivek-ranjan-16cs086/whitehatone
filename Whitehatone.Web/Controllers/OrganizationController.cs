@@ -29,6 +29,7 @@ public sealed class OrganizationController(Accounts db, TimeProvider clock) : Co
         ViewData["Title"] = title;
         ViewBag.Kind = kind;
         ViewBag.ModuleTitle = title;
+        ViewBag.Modules = Modules;
         return View($"~/Views/Organization/{kind}/List.cshtml");
     }
 

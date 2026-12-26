@@ -15,7 +15,71 @@ public sealed class LeaveController(Accounts db, LeaveService leaveService, Time
     private string Actor => User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
     [HttpGet]
-    public IActionResult Index() => View();
+    public IActionResult Index() => View("Applications/List");
+
+    [HttpGet("add")]
+    public async Task<IActionResult> AddApplication()
+    {
+        ViewData["Title"] = "Apply for leave";
+        ViewBag.SaveUrl = "/leave/applications";
+        ViewBag.LeaveTypes = await ActiveTypes();
+        return View("Applications/Add");
+    }
+
+    [HttpGet("{id:long}/edit")]
+    public async Task<IActionResult> EditApplication(long id)
+    {
+        var item = await OwnApplication(id);
+        if (item == null) return NotFound();
+        if (item.Status != "Pending") return Conflict("Only pending leave applications can be edited.");
+        ViewData["Title"] = "Edit leave application";
+        ViewBag.Record = item;
+        ViewBag.SaveUrl = $"/leave/applications/{id}/edit";
+        ViewBag.LeaveTypes = await ActiveTypes();
+        return View("Applications/Edit");
+    }
+
+    private Task<LeaveType[]> ActiveTypes() =>
+        db.Set<LeaveType>().AsNoTracking().Where(x => x.Active).OrderBy(x => x.Name).ToArrayAsync();
+
+    private async Task<LeaveApplication?> OwnApplication(long id) =>
+        await (from application in db.Set<LeaveApplication>()
+               join employee in db.Set<Employee>() on application.EmployeeId equals employee.Id
+               where application.Id == id && employee.UserId == Actor
+               select application).SingleOrDefaultAsync();
+
+    private async Task<string?> ApplicationError(LeaveApplication input) =>
+        input.EndDate < input.StartDate ? "End date cannot precede start date." :
+        input.RequestedDays <= 0 ? "Requested days must be greater than zero." :
+        input.Reason?.Length > 1000 ? "Reason must be 1000 characters or fewer." :
+        !await db.Set<LeaveType>().AnyAsync(x => x.Id == input.LeaveTypeId && x.Active) ? "Leave type is unavailable." : null;
+
+    [HttpGet("applications")]
+    public async Task<IActionResult> Applications() =>
+        Ok(await (from application in db.Set<LeaveApplication>()
+                  join employee in db.Set<Employee>() on application.EmployeeId equals employee.Id
+                  join type in db.Set<LeaveType>() on application.LeaveTypeId equals type.Id
+                  where employee.UserId == Actor
+                  orderby application.StartDate descending, application.Id descending
+                  select new { application.Id, LeaveType = type.Name, application.StartDate, application.EndDate,
+                      application.RequestedDays, application.Reason, application.Status }).Take(500).ToArrayAsync());
+
+    [HttpPost("applications/{id:long}/edit")]
+    public async Task<IActionResult> UpdateApplication(long id, [FromForm] LeaveApplication input)
+    {
+        if (!ModelState.IsValid) return BadRequest("Check the leave application fields.");
+        var item = await OwnApplication(id);
+        if (item == null) return NotFound();
+        if (item.Status != "Pending") return Conflict("Only pending leave applications can be edited.");
+        // Changing an application part-way through approval would alter what was already approved.
+        if (await db.Set<LeaveApproval>().AnyAsync(x => x.ApplicationId == id && x.Status != "Pending"))
+            return Conflict("Approval has started. Cancel this application and submit a new one.");
+        if (await ApplicationError(input) is { } error) return BadRequest(error);
+        item.LeaveTypeId = input.LeaveTypeId; item.StartDate = input.StartDate; item.EndDate = input.EndDate;
+        item.RequestedDays = input.RequestedDays; item.HalfDay = input.HalfDay; item.Reason = input.Reason?.Trim();
+        await db.SaveChangesAsync();
+        return Ok(new { item.Id });
+    }
 
     [HttpGet("types"), Authorize(Roles = Admin)]
     public IActionResult Types() => View("Types/List");
@@ -94,9 +158,9 @@ public sealed class LeaveController(Accounts db, LeaveService leaveService, Time
     {
         var employee = await db.Set<Employee>().AsNoTracking().SingleOrDefaultAsync(e => e.UserId == Actor);
         if (employee == null) return BadRequest("No employee record is linked to this account.");
-        if (input.EndDate < input.StartDate) return BadRequest("End date cannot precede start date.");
-        if (!await db.Set<LeaveType>().AnyAsync(x => x.Id == input.LeaveTypeId && x.Active))
-            return BadRequest("Leave type is unavailable.");
+        if (!ModelState.IsValid) return BadRequest("Check the leave application fields.");
+        if (await ApplicationError(input) is { } error) return BadRequest(error);
+        input.Id = 0;
         input.EmployeeId = employee.Id;
         input.Status = "Pending";
         input.SubmittedUtc = clock.GetUtcNow();

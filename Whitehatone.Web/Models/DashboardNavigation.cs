@@ -53,11 +53,8 @@ public static class DashboardNavigation
         var links = GroupOrder.ToDictionary(name => name, _ => new List<NavigationLink>());
         void Add(string group, string title, string url, string icon) =>
             links[group].Add(new(title,url,icon));
-        if(user.IsInRole("SuperAdmin"))
-        {
-            Add("General","Dashboard","/dashboard","dashboard");
-            Add("General","Activity log","/dashboard/activity","history");
-        }
+        if(user.IsInRole("SuperAdmin") || user.IsInRole("HR")) Add("General","Dashboard","/dashboard","dashboard");
+        if(user.IsInRole("SuperAdmin")) Add("General","Activity log","/dashboard/activity","history");
         if(user.IsInRole("SuperAdmin") || user.IsInRole("HR"))
         {
             Add("Employee management","Employee directory","/attendance/employees","team");

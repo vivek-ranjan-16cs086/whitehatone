@@ -77,7 +77,6 @@ button:hover{background:var(--blue-hover)}
 .login details { margin-top: 40px; font-size: 13px; }
 .login summary { cursor: pointer; color: #576580; list-style: none; }
 .login summary::-webkit-details-marker { display: none; }
-.login summary:hover, .login-page a:hover { text-decoration: underline; }
 .login-page footer { margin-top: 14px; color: #40516b; font-size: 12px; }
 .login-page a { color: #626c7e; font-weight: 600; text-decoration: none; }
 .login-page footer div { margin-top: 10px; }

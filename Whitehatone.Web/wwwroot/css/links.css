@@ -1,0 +1,5 @@
+/* Site-wide preference: links never use underlines, including hover and focus. */
+a:any-link, a:any-link:hover, a:any-link:focus, a:any-link:active {
+    text-decoration: none !important;
+}
+a:focus-visible { outline: 2px solid #5275cc; outline-offset: 3px; }

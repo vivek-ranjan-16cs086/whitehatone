@@ -2,6 +2,9 @@
 
 These are the owner's standing preferences for future admin work in this project.
 
+- The main dashboard should be an AdminLTE-style overview with clear, grouped shortcuts to all modules permitted for the signed-in user. Keep individual module pages focused on their list or form.
+- Do not underline anchor links anywhere on the website, including hover and focus states. Keep visible keyboard focus outlines.
+
 - Keep all admin modules simple, compact, and uncluttered, following the owner's WhitehatRealty Laravel admin examples. Apply this consistently across HR and other admin modules.
 - Give each CRUD module three separate page/view files: `Add.cshtml`, `Edit.cshtml`, and `List.cshtml`, corresponding to Laravel's `add.blade.php`, `edit.blade.php`, and `list.blade.php`. Use separate page routes/actions for Add, Edit, and List. Do not combine these into a crowded single page, modal editor, or side panel editor.
 - Make List the module's main page: a clear title, a compact toolbar, an Add New link, a readable table, search, and pagination. Keep filters, exports, and column controls compact and include them only where useful.
