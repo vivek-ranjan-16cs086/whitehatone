@@ -3,7 +3,7 @@
 @model string
 @inject AccessPolicy Policy
 @{
-    var config = new { page = Model, columns = AccessExport.GridColumns(Model), fields = AccessChanges.Fields[Model], modules = await Policy.ModuleTitles(), actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies, groups = Model == "modules" ? (await Policy.Modules()).Select(m => m.Group).Append("Other").Distinct().Order() : null,
+    var config = new { page = Model, columns = AccessExport.GridColumns(Model), fields = AccessChanges.Fields[Model], modules = await Policy.ModuleTitles(), actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies, groups = Model == "modules" ? PermissionCatalog.Groups.Union((await Policy.Modules()).Select(m => m.Group).Order(), StringComparer.OrdinalIgnoreCase) : null,
         companies = Model == "roles" ? (await Policy.Companies()) : null, mode = "form", id = (int?)ViewBag.RecordId ?? 0, readOnly = ViewBag.ReadOnly is true };
 }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], AccessCatalog.Pages[Model], "/access/" + Model)' />

@@ -1,0 +1,7 @@
+@model Whitehatone.Endpoints.PermissionModule
+@{ Layout = "_Dashboard"; ViewData["Title"] = Model.Title; }
+<partial name="_PageHeader" model='new PageHeader(Model.Title, Model.Title, "/modules/" + Model.Key)' />
+<section class="hr admin-page">
+    <p class="admin-summary">@(string.IsNullOrWhiteSpace(ViewBag.Description) ? Model.Title : ViewBag.Description)</p>
+    <p class="admin-summary" style="padding-bottom:14px">This module does not have any screens yet.</p>
+</section>

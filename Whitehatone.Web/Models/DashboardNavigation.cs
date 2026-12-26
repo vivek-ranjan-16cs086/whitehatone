@@ -20,10 +20,16 @@ public static class DashboardNavigation
     {
         if (context.Items[Key] is NavigationGroup[] known) return known;
         string[] visible = [];
+        PermissionModule[] modules = [];
         if (context.User.FindFirstValue(ClaimTypes.NameIdentifier) is { } actor)
-            try { visible = await context.RequestServices.GetRequiredService<AccessPolicy>().VisiblePages(actor); }
+            try
+            {
+                var policy = context.RequestServices.GetRequiredService<AccessPolicy>();
+                visible = await policy.VisiblePages(actor);
+                modules = await policy.Modules();
+            }
             catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { }
-        var groups = await Build(context, visible.ToHashSet(StringComparer.Ordinal));
+        var groups = await Build(context, visible.ToHashSet(StringComparer.Ordinal), modules);
         context.Items[Key] = groups;
         return groups;
     }
@@ -40,47 +46,63 @@ public static class DashboardNavigation
             link.Url == "/attendance/calendar" && Under("/attendance/timecard")).MaxBy(link => link.Url.Length);
     }
 
-    private static async Task<NavigationGroup[]> Build(HttpContext context, HashSet<string> visible)
+    // Modules appear in the group stored for them under Access Management > Modules.
+    private static async Task<NavigationGroup[]> Build(HttpContext context, HashSet<string> visible, PermissionModule[] modules)
     {
         var user = context.User;
         var manager = user.IsInRole("SuperAdmin") || user.IsInRole("HR");
-        var groups = new List<NavigationGroup>();
-        async Task<NavigationLink[]> Module(string module, string action, params (string Title, string Url, string Icon)[] pages) =>
-            await context.Can(module, action) ? pages.Select(p => new NavigationLink(p.Title, p.Url, p.Icon, module)).ToArray() : [];
-        NavigationLink[] Records(params (string Page, string Title, string Icon)[] pages) =>
-            pages.Where(p => visible.Contains(p.Page)).Select(p => new NavigationLink(p.Title, "/access/" + p.Page, p.Icon)).ToArray();
-        void Add(string title, string icon, params NavigationLink[] links)
+        var links = new List<(string Group, NavigationLink Link)>();
+        string GroupOf(string key) => (modules.FirstOrDefault(m => m.Key == key) ?? PermissionCatalog.Modules.First(m => m.Key == key)).Group;
+        async Task Module(string module, string action, params (string Title, string Url, string Icon)[] pages)
         {
-            if (links.Length > 0) groups.Add(new(title, icon, links));
+            if (await context.Can(module, action)) links.AddRange(pages.Select(p => (GroupOf(module), new NavigationLink(p.Title, p.Url, p.Icon, module))));
+        }
+        void Records(params (string Page, string Title, string Icon)[] pages)
+        {
+            foreach (var (page, title, icon) in pages.Where(p => visible.Contains(p.Page)))
+            {
+                var name = modules.FirstOrDefault(m => m.Key == page)?.Title;
+                var renamed = name != null && name != PermissionCatalog.Modules.First(m => m.Key == page).Title;
+                links.Add((GroupOf(page), new(renamed ? name! : title, "/access/" + page, icon)));
+            }
         }
 
-        if ((await context.Dashboard()).Any) Add("Dashboard", "dashboard", new NavigationLink("Dashboard", "/dashboard", ""));
-        NavigationLink[] access = [new("Modules", "/access/modules", "columns"), new("Roles", "/access/roles", "team"),
-            new("Permissions", "/access/role-permissions", "check")];
-        access = access.Where(link => visible.Contains(link.Url["/access/".Length..])).ToArray();
-        if (access.Length > 0) groups.Add(new("Access Management", "shield", access));
-        Add("Employees", "team",
-        [
-            ..await Module("employees", "View", ("Employees", "/attendance/employees", "team"), ("Job roles", "/attendance/roles", "briefcase")),
-            ..Records(("workforce", "Profiles", "person"), ("hierarchy", "Hierarchy", "hierarchy"), ("documents", "Documents", "file"), ("contacts", "Contacts", "question"),
-                ("transfers", "Transfers", "arrow"), ("promotions", "Promotions", "chart"), ("employee-devices", "Devices", "shield"), ("asset-records", "Assets", "briefcase"), ("employee-roles", "Access roles", "shield"))
-        ]);
+        foreach (var (page, title, icon) in new[] { ("modules", "Modules", "columns"), ("roles", "Roles", "team"), ("role-permissions", "Permissions", "check") })
+            if (visible.Contains(page)) links.Add(("Access Management", new(title, "/access/" + page, icon)));
+        await Module("employees", "View", ("Employees", "/attendance/employees", "team"), ("Job roles", "/attendance/roles", "briefcase"));
+        Records(("workforce", "Profiles", "person"), ("hierarchy", "Hierarchy", "hierarchy"), ("documents", "Documents", "file"), ("contacts", "Contacts", "question"),
+            ("transfers", "Transfers", "arrow"), ("promotions", "Promotions", "chart"), ("employee-devices", "Devices", "shield"), ("asset-records", "Assets", "briefcase"));
+        if (visible.Contains("employee-roles")) links.Add(("Employees", new("Access roles", "/access/employee-roles", "shield")));
+        await Module("attendance", "View", ("Daily reports", "/attendance/reports", "file"), ("Calendar", "/attendance/calendar", "calendar"),
+            ("Requests", "/attendance/admin/management", "question"));
+        await Module("attendance", "Create", ("Manual entry", "/attendance/manual", "edit"));
+        await Module("attendance-setup", "View", ("Shifts", "/attendance/shifts", "clock"), ("Offices", "/attendance/manage", "location"));
         NavigationLink[] own =
         [
             new("Record attendance", "/attendance/punch", "camera"), new("Attendance history", "/attendance/history", "history"),
             new("My shift", "/attendance/my-shift", "clock")
         ];
-        Add("Attendance", "clock",
-        [
-            ..await Module("attendance", "View", ("Daily reports", "/attendance/reports", "file"), ("Calendar", "/attendance/calendar", "calendar"),
-                ("Requests", "/attendance/admin/management", "question")),
-            ..await Module("attendance", "Create", ("Manual entry", "/attendance/manual", "edit")),
-            ..await Module("attendance-setup", "View", ("Shifts", "/attendance/shifts", "clock"), ("Offices", "/attendance/manage", "location")),
-            ..manager ? own : []
-        ]);
-        if (!manager) foreach (var link in own) Add(link.Title, link.Icon, link);
-        Add("My account", "settings", new NavigationLink("Profile", "/account/profile", "person"),
-            new NavigationLink("Photo", "/account/photo", "camera"), new NavigationLink("Password", "/account/password", "shield"));
+        if (manager) links.AddRange(own.Select(link => ("Attendance", link)));
+        links.AddRange([("My account", new("Profile", "/account/profile", "person")), ("My account", new("Photo", "/account/photo", "camera")),
+            ("My account", new("Password", "/account/password", "shield"))]);
+        foreach (var module in modules.Where(m => m.Added)) await Module(module.Key, "View", (module.Title, "/modules/" + module.Key, "file"));
+
+        var groups = new List<NavigationGroup>();
+        if ((await context.Dashboard()).Any) groups.Add(new("Dashboard", "dashboard", [new("Dashboard", "/dashboard", "")]));
+        void Add(string title, string icon)
+        {
+            NavigationLink[] items = [..links.Where(item => item.Group.Equals(title, StringComparison.OrdinalIgnoreCase)).Select(item => item.Link)];
+            // A single page is a direct link, so an added module shows its own name there instead of the group's.
+            if (items is [{ Url: var url } only] && url.StartsWith("/modules/")) groups.Add(new(only.Title, icon, items));
+            else if (items.Length > 0) groups.Add(new(title, icon, items));
+        }
+        Add("Access Management", "shield");
+        Add("Employees", "team");
+        Add("Attendance", "clock");
+        foreach (var group in links.Select(item => item.Group).Except(PermissionCatalog.Groups).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
+            Add(group, "columns");
+        if (!manager) groups.AddRange(own.Select(link => new NavigationGroup(link.Title, link.Icon, [link])));
+        Add("My account", "settings");
         return [..groups];
     }
 }

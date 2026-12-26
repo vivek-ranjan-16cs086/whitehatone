@@ -16,9 +16,9 @@ public sealed partial class AccessPolicy
         var saved = rows.ToDictionary(r => r.Code!, StringComparer.OrdinalIgnoreCase);
         static bool On(AccessRecord r) => r.Active && !r.Archived;
         var builtIn = PermissionCatalog.Modules.Where(m => !saved.TryGetValue(m.Key, out var r) || On(r))
-            .Select(m => saved.TryGetValue(m.Key, out var r) ? m with { Title = r.Name, Group = r.Category ?? m.Group } : m);
+            .Select(m => saved.TryGetValue(m.Key, out var r) ? m with { Title = r.Name, Group = PermissionCatalog.Group(r.Category ?? m.Group) } : m);
         var added = rows.Where(r => On(r) && !PermissionCatalog.BuiltIn(r.Code!) && !PermissionCatalog.Retired.Contains(r.Code!))
-            .Select(r => new PermissionModule(r.Code!, r.Name, r.Category ?? "Other", PermissionCatalog.Lists, true));
+            .Select(r => new PermissionModule(r.Code!, r.Name, PermissionCatalog.Group(r.Category), PermissionCatalog.Lists, true, true));
         return [..builtIn, ..added];
     }
 
@@ -37,6 +37,8 @@ public sealed partial class AccessChanges
     public async Task RegisterModules(string actor)
     {
         if (!await policy.MayAdminister(actor, "modules")) return;
+        foreach (var row in await db.Set<AccessRecord>().Where(r => r.Page == "modules" && r.Category == "People").ToListAsync()) row.Category = "Employees";
+        await db.SaveChangesAsync();
         var known = await db.Set<AccessRecord>().Where(r => r.Page == "modules").Select(r => r.Code).ToListAsync();
         var now = DateTime.UtcNow;
         var missing = PermissionCatalog.Modules.Where(m => !known.Contains(m.Key)).Select(m => new AccessRecord
@@ -61,7 +63,8 @@ public sealed partial class AccessChanges
 
     private async Task PrepareModule(AccessRecord module)
     {
-        module.Category = string.IsNullOrWhiteSpace(module.Category) ? "Other" : module.Category;
+        module.Category = PermissionCatalog.Group(module.Category);
+        if (module.Category.Equals("Dashboard", StringComparison.OrdinalIgnoreCase)) throw new ValidationException("Dashboard is a single page. Choose another group.");
         if (string.IsNullOrWhiteSpace(module.Name)) throw new ValidationException("Enter a module name.");
         // The key never changes afterwards: saved permissions refer to it.
         if (module.Id == 0)

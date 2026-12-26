@@ -8,10 +8,21 @@ using Microsoft.EntityFrameworkCore;
 namespace Whitehatone.Endpoints;
 
 /// <summary>One row of the role permission screen. Standalone modules are not limited by company or team.</summary>
-public sealed record PermissionModule(string Key, string Title, string Group, string[] Columns, bool Standalone = false);
+public sealed record PermissionModule(string Key, string Title, string Group, string[] Columns, bool Standalone = false, bool Added = false);
 
 public static class PermissionCatalog
 {
+    /// <summary>The sidebar groups a module can be placed in. Groups typed by an administrator are added to the sidebar as well.</summary>
+    public static readonly string[] Groups = ["Access Management", "Employees", "Attendance", "My account"];
+
+    /// <summary>The group as the sidebar spells it. "People" is the former name of Employees.</summary>
+    public static string Group(string? name)
+    {
+        name = string.IsNullOrWhiteSpace(name) ? "Other" : name.Trim();
+        if (name.Equals("People", StringComparison.OrdinalIgnoreCase)) return "Employees";
+        return Groups.FirstOrDefault(g => g.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? name;
+    }
+
     public static readonly string[] Columns = ["View", "Create", "Edit", "Delete", "Approve", "Export"];
     private static readonly string[] Records = ["View", "Create", "Edit", "Delete", "Export"];
     public static readonly string[] Lists = ["View", "Create", "Edit", "Delete"];
@@ -21,15 +32,15 @@ public static class PermissionCatalog
     // Roles, permissions and approval authority are deliberately absent: they stay with Super Admin.
     public static readonly PermissionModule[] Modules =
     [
-        new("employees", "Employees & job roles", "People", Lists, true),
-        new("workforce", "Employee profiles", "People", Records),
-        new("hierarchy", "Reporting hierarchy", "People", Records),
-        new("documents", "Documents", "People", Records),
-        new("contacts", "Emergency contacts", "People", Records),
-        new("transfers", "Transfers", "People", History),
-        new("promotions", "Promotions", "People", History),
-        new("employee-devices", "Devices", "People", Records),
-        new("asset-records", "Assets", "People", Records),
+        new("employees", "Employees & job roles", "Employees", Lists, true),
+        new("workforce", "Employee profiles", "Employees", Records),
+        new("hierarchy", "Reporting hierarchy", "Employees", Records),
+        new("documents", "Documents", "Employees", Records),
+        new("contacts", "Emergency contacts", "Employees", Records),
+        new("transfers", "Transfers", "Employees", History),
+        new("promotions", "Promotions", "Employees", History),
+        new("employee-devices", "Devices", "Employees", Records),
+        new("asset-records", "Assets", "Employees", Records),
         new("attendance", "Attendance", "Attendance", Reviewed, true),
         new("attendance-setup", "Shifts & offices", "Attendance", Lists, true),
     ];

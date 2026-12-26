@@ -72,7 +72,7 @@
     if(cfg.page==="modules") {labels.Name="Module name";labels.Category="Group";labels.Description="Short description";}
     if(cfg.page==="contacts"){labels.Description="Phone";labels.Category="Relationship";}
     async function open(id,readOnly) {
-        current = id ? await request(base+"/record/"+id) : {company:"WhitehatOne",priority:0,active:true,category:cfg.groups ? "Other" : null};
+        current = id ? await request(base+"/record/"+id) : {company:"WhitehatOne",priority:0,active:true};
         const wrapper=get("access-fields"); wrapper.replaceChildren();
         form.querySelector("[role=alert]").textContent="";
 
@@ -99,13 +99,14 @@
             label.append(input); wrapper.append(label);
             if(cfg.page==="modules") input.required=key==="Name";
             if(own) {
-                if(value && !own.includes(value)) {input.add(new Option(value,value));input.value=value;}
+                if(!value) {const none=new Option("Select "+(labels[key] || key).toLowerCase(),"",true,true);none.disabled=true;input.prepend(none);input.required=true;}
+                else if(!own.includes(value)) {input.add(new Option(value,value));input.value=value;}
                 // A role keeps its company after it was created.
                 if(key==="Company" && id) input.disabled=true;
                 else {
                     input.add(new Option("+ Add new…",""));
                     input.onchange=()=>{
-                        if(input.value)return;
+                        if(input.selectedIndex!==input.options.length-1)return;
                         const typed=document.createElement("input");typed.name=key;typed.className="form-control";typed.maxLength=100;typed.required=true;
                         typed.placeholder="New "+(labels[key] || key).toLowerCase();input.replaceWith(typed);typed.focus();
                     };

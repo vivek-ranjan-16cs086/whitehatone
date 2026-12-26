@@ -73,7 +73,11 @@ internal static class AccessChecks
         async Task Save(params string[] cells) => await changes.SaveRoleAccess("root",role.Id,new((await Load()).Version,cells));
         await changes.SaveEmployeeRole("root",3,new(role.Id,[]));
         await Save("attendance/View","asset-records/View");
-        await changes.RegisterModules("root");await changes.RegisterModules("root");
+        await changes.RegisterModules("root");
+        (await db.Set<AccessRecord>().SingleAsync(r=>r.Page=="modules" && r.Code=="documents")).Category="People";await db.SaveChangesAsync();
+        Require((await policy.Modules()).Single(m=>m.Key=="documents").Group=="Employees","the former group name is understood");
+        await changes.RegisterModules("root");
+        Require(!await db.Set<AccessRecord>().AnyAsync(r=>r.Page=="modules" && r.Category=="People"),"the former group name is replaced");
         Require(await db.Set<AccessRecord>().CountAsync(r=>r.Page=="modules")==PermissionCatalog.Modules.Length,"registered once");
         Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View"]),"registering changes nobody's access");
         async Task<AccessRecord> Row(string key){db.ChangeTracker.Clear();return await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page=="modules" && r.Code==key);}
@@ -104,6 +108,7 @@ internal static class AccessChecks
         Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View"]),"deleting an added module");
         // Deleted records are not listed any more, so adding them again must bring them back.
         added=await changes.Apply("root","modules","save",0,new AccessRecord{Name="Visitor Desk",Category="Front office"});
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","modules","save",0,new AccessRecord{Name="Extra",Category="dashboard"}));
         Require(added is {Code:"visitor-desk",Category:"Front office",Archived:false} && (await policy.ModuleGrants("u3")).Contains("visitor-desk/Create"),"adding a deleted module restores it");
         Require((await policy.Modules()).Any(m=>m.Key=="visitor-desk" && m.Group=="Front office"),"restored module is offered");
         var builtIn=await Row("attendance");await Change("archive","attendance",_=>{});

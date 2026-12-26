@@ -405,6 +405,24 @@ static class HttpChecks
             var clerkPage = await member.GetStringAsync("/attendance/admin/management");
             if (!clerkPage.Contains("data-module-can=\"View Create\"") || clerkPage.Contains("href=\"/attendance/shifts\""))
                 throw new Exception("The page must show only the ticked actions and modules.");
+            // An added module appears in its sidebar group, only for people whose role may view it.
+            async Task<AccessRecord> SaveModule(int id, object body)
+            { var reply = await ChangeAccess("modules/save/" + id, body); reply.EnsureSuccessStatusCode(); return (await reply.Content.ReadFromJsonAsync<AccessRecord>())!; }
+            static string Menu(string html, string group) => Regex.Match(html, "<details[^>]*data-nav-group=\"" + group + "\".*?</details>", RegexOptions.Singleline).Value;
+            const string visitorLink = "href=\"/modules/visitor-desk\"";
+            var visitor = await SaveModule(0, new { name="Visitor desk", category="attendance", description="Front desk visitors", active=true });
+            if (visitor.Category != "Attendance" || !Menu(await http.GetStringAsync("/dashboard"), "Attendance").Contains(visitorLink)) throw new Exception("Added module missing from its sidebar group.");
+            if ((await member.GetStringAsync("/attendance")).Contains(visitorLink)) throw new Exception("Added module shown without permission.");
+            await Expect("/modules/visitor-desk", denied);
+            await Tick("attendance/View", "visitor-desk/View");
+            await Expect("/modules/visitor-desk", allowed);
+            if (!Menu(await member.GetStringAsync("/modules/visitor-desk"), "Attendance").Contains(visitorLink)) throw new Exception("Permitted module missing from the sidebar group.");
+            visitor = await SaveModule(visitor.Id, new { name="Visitor desk", category="Front office", active=true, revision=visitor.Revision });
+            if (Menu(await member.GetStringAsync("/attendance"), "Attendance").Contains(visitorLink) || !(await member.GetStringAsync("/attendance")).Contains(visitorLink)) throw new Exception("Moving a module must move its sidebar link.");
+            visitor = await SaveModule(visitor.Id, new { name="Visitor desk", category="Front office", active=false, revision=visitor.Revision });
+            if ((await member.GetStringAsync("/attendance")).Contains(visitorLink) || (await http.GetStringAsync("/dashboard")).Contains(visitorLink)) throw new Exception("Inactive module still in the sidebar.");
+            await Expect("/modules/visitor-desk", System.Net.HttpStatusCode.NotFound);
+            await Expect("/modules/payroll", System.Net.HttpStatusCode.NotFound);
             await Tick();
             await Expect("/attendance/reports", denied);
             (await ChangeAccess("employee-role/1", new { roleId=(int?)null, current=new[]{clerk} })).EnsureSuccessStatusCode();
