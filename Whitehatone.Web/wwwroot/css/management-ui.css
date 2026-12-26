@@ -136,6 +136,18 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .ui-confirm-no, .ui-confirm-no:hover { background:#c9303b; color:white; }
 .ui-confirm-actions button:hover { filter:brightness(.9); }
 .ui-confirm-actions button:focus-visible { outline:3px solid #7199db; outline-offset:3px; }
+.permission-panel { margin:0 18px 18px; padding:18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); }
+.permission-panel h2 { margin:0 0 5px; font-size:16px; font-weight:600; }
+.permission-help { margin:0 0 14px; color:var(--muted); font-size:12px; }
+.permission-role-picker { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+.permission-role-picker label { font-size:12px; font-weight:600; color:var(--ink); }
+.permission-role-picker :is(select,input) { height:34px; min-height:34px; padding:5px 10px; border:1px solid var(--line); border-radius:var(--radius); background:white; font-size:12px; }
+.permission-role-picker select { min-width:220px; }
+.permission-role-picker input { width:190px; }
+.permission-panel table { margin:0; }
+.permission-panel th { background:var(--surface-strong); }
+.permission-panel table :is(th:not(:first-child),td:not(:first-child)) { width:110px; text-align:center; }
+.permission-check { width:18px; height:18px; accent-color:var(--blue); }
 @media(max-width:660px) {
     #overview main .module-toolbar { padding:12px 10px; }
     .module-toolbar .module-search { flex:1 1 100%; max-width:none; order:1; }
