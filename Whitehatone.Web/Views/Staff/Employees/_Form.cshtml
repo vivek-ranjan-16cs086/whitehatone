@@ -59,6 +59,7 @@
             <div class="admin-form-actions">
                 <button class="btn btn-primary" type="submit">Save</button>
                 <a class="btn btn-secondary" asp-action="Employees">Back to List</a>
+                @if (ViewBag.Import is true) { <a class="btn btn-secondary" href="/access/workforce">Import from CSV</a> }
             </div>
         </form>
         @if (editing && details.ProtectedFace != null)

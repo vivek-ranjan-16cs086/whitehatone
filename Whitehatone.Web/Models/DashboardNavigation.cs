@@ -15,6 +15,8 @@ public sealed record NavigationGroup(string Title, string Icon, NavigationLink[]
 public static class DashboardNavigation
 {
     private static readonly object Key = new();
+    // Opened from the page of an employee, so they are not separate sidebar entries.
+    private static readonly string[] EmployeePages = [..EmployeeSection.Pages, "workforce", "employee-roles"];
 
     public static async Task<NavigationGroup[]> For(HttpContext context)
     {
@@ -43,6 +45,7 @@ public static class DashboardNavigation
             current.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase);
         return groups.SelectMany(group => group.Links).Where(link => Under(link.Url) ||
             link.Url == "/attendance/manage" && Under("/attendance/offices") ||
+            link.Url == "/attendance/employees" && EmployeePages.Any(page => Under("/access/" + page)) ||
             link.Url == "/attendance/calendar" && Under("/attendance/timecard")).MaxBy(link => link.Url.Length);
     }
 
@@ -57,9 +60,12 @@ public static class DashboardNavigation
         {
             if (await context.Can(module, action)) links.AddRange(pages.Select(p => (GroupOf(module), new NavigationLink(p.Title, p.Url, p.Icon, module))));
         }
+        // People who may not open the Employees list still need a way to the records they may see.
+        var directory = await context.Can("employees", "View");
+        bool OnEmployee(string page) => directory && EmployeePages.Contains(page) && (page == "employee-roles" || GroupOf(page) == "Employees");
         void Records(params (string Page, string Title, string Icon)[] pages)
         {
-            foreach (var (page, title, icon) in pages.Where(p => visible.Contains(p.Page)))
+            foreach (var (page, title, icon) in pages.Where(p => visible.Contains(p.Page) && !OnEmployee(p.Page)))
             {
                 var name = modules.FirstOrDefault(m => m.Key == page)?.Title;
                 var renamed = name != null && name != PermissionCatalog.Modules.First(m => m.Key == page).Title;
@@ -72,7 +78,7 @@ public static class DashboardNavigation
         await Module("employees", "View", ("Employees", "/attendance/employees", "team"), ("Job roles", "/attendance/roles", "briefcase"));
         Records(("workforce", "Profiles", "person"), ("hierarchy", "Hierarchy", "hierarchy"), ("documents", "Documents", "file"), ("contacts", "Contacts", "question"),
             ("transfers", "Transfers", "arrow"), ("promotions", "Promotions", "chart"), ("employee-devices", "Devices", "shield"), ("asset-records", "Assets", "briefcase"));
-        if (visible.Contains("employee-roles")) links.Add(("Employees", new("Access roles", "/access/employee-roles", "shield")));
+        if (visible.Contains("employee-roles") && !OnEmployee("employee-roles")) links.Add(("Employees", new("Access roles", "/access/employee-roles", "shield")));
         await Module("attendance", "View", ("Daily reports", "/attendance/reports", "file"), ("Calendar", "/attendance/calendar", "calendar"),
             ("Requests", "/attendance/admin/management", "question"));
         await Module("attendance", "Create", ("Manual entry", "/attendance/manual", "edit"));

@@ -65,12 +65,14 @@ Use the provided WhitehatRealty list screenshot as the layout reference for ever
 
 - Use the shared admin shell: sidebar, top bar, page background, content width, and header spacing.
 - Use one consistent page header with the module title on the left and Dashboard → Module → List breadcrumb buttons on the right. Its padding is `12px` top and bottom and `14px` left and right on every List, Add, Edit, and View page. New modules must use the shared `_PageHeader` partial (`.page-header` in `management-ui.css`) and must not set their own header padding.
+- Inputs, selects, and textareas have no box shadow and no outline, also when focused; the focused field only changes to a blue border.
+- Simple Add/Edit forms use the shared `admin-form admin-form-wide` classes: one field per line, centered at 70% width (full width on small screens), with a 3-line description.
 - Use one consistent content card below the header with the same padding and vertical spacing.
 - Use the same compact toolbar order: rows-per-page selector, Copy, Excel, PDF, Print, CSV, Column visibility, optional date/filter controls, search, then Add New aligned to the right.
 - Use the same search control dimensions, icon treatment, placeholder style, and spacing. The placeholder should identify the current module, for example `Search videos...`.
 - Use the same Add New button style, icon, height, padding, color, and position in every List page.
 - Use the same table style: responsive bordered table, consistent header height, cell padding, column alignment, sort indicators, row height, and action-column width.
-- Use consistent row actions: compact Edit button and red Delete button. Status and secondary labels use the same compact button/badge sizing throughout the application.
+- Use consistent row actions: small `24px` icon buttons with a `12px` icon, blue for View/Edit and red for Delete, with no text buttons beside them except decisions such as Approve and Reject. Role permissions are opened from the Permissions page, not from the Roles list. Status and secondary labels use the same compact button/badge sizing throughout the application.
 - Use the same hover, focus, disabled, loading, empty, pagination, and confirmation behavior in every module.
 - Keep all cards, controls, table elements, buttons, inputs, dropdowns, badges, and modals at exactly `5px` border radius.
 - Do not create module-specific spacing, button variants, search styles, radius values, or table layouts unless an accessibility or data-format requirement makes it necessary.
@@ -108,6 +110,7 @@ The HR area should follow the inspected WhitehatRealty `Backend` reference at `C
 - Keep only modules that support a real day-to-day HR workflow. Consolidate overlapping modules and remove or hide unused, duplicate, experimental, or confusing features from navigation.
 - Follow the reference’s simple pattern: Dashboard, business modules, and authorization. Use plain business names and only these navigation groups: **Dashboard**, **Access Management**, **Employees**, **Attendance**, and **My account**. Do not scatter related functions across many menus.
 - Make the dashboard and navigation role-aware: users see only the modules and actions permitted by their role.
+- Keep the Employees menu to **Employees** and **Job roles** (at most 3–4 entries). Everything else about a person (reporting manager, documents, contacts, transfers, promotions, devices, assets, recent attendance) is a section of the employee page opened with the eye button. Row actions there are View, Edit, and Delete only, and the list shows only the few columns needed to find a person.
 - Keep each module focused on one job: list records, add/edit a record, and perform the few relevant actions. Avoid dense dashboards, unnecessary statistics, long explanatory text, multi-purpose screens, and competing controls.
 - Prefer sensible defaults and short forms. Hide advanced fields and actions unless they are needed by the current role or workflow.
 - Use the same List/Add/Edit layout, toolbar, search, spacing, buttons, table, 5px radius, and delete confirmation popup defined in this document for every HR module.

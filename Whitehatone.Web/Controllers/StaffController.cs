@@ -28,9 +28,11 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
                     join shift in accounts.Set<Shift>() on employee.ShiftId equals shift.Id
                     join role in accounts.Set<JobRole>() on employee.JobRoleId equals (int?)role.Id into roles
                     from role in roles.DefaultIfEmpty()
-                    where !accounts.UserClaims.Any(c=>c.UserId==employee.UserId && c.ClaimType=="whitehatone:removed-employee")
+                    let off=accounts.UserClaims.Any(c=>c.UserId==employee.UserId && c.ClaimType=="whitehatone:removed-employee")
+                    // Inactive employees stay in the list; removed ones do not.
+                    where !off || accounts.UserClaims.Any(c=>c.UserId==employee.UserId && c.ClaimType=="whitehatone:inactive-employee")
                     select new {
-                        employee.Id,employee.Name,employee.Email,employee.Department,employee.Designation,employee.Revision,
+                        employee.Id,employee.Name,employee.Email,employee.Department,employee.Designation,employee.Revision,Active=!off,
                         JobRole=role==null ? "Unassigned" : role.Name,Office=office.Name,Shift=shift.Name,
                         Registered=accounts.Set<EmployeeDetails>().Any(d=>d.EmployeeId==employee.Id && d.ProtectedFace!=null),
                         Joined=accounts.Set<EmployeeDetails>().Where(d=>d.EmployeeId==employee.Id).Select(d=>d.Joined).FirstOrDefault()
@@ -47,6 +49,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
             "office"=>descending?query.OrderByDescending(e=>e.Office):query.OrderBy(e=>e.Office),
             "shift"=>descending?query.OrderByDescending(e=>e.Shift):query.OrderBy(e=>e.Shift),
             "jobRole"=>descending?query.OrderByDescending(e=>e.JobRole):query.OrderBy(e=>e.JobRole),
+            "active"=>descending?query.OrderByDescending(e=>e.Active):query.OrderBy(e=>e.Active),
             "joined"=>descending?query.OrderByDescending(e=>e.Joined):query.OrderBy(e=>e.Joined),
             "registered"=>descending?query.OrderByDescending(e=>e.Registered):query.OrderBy(e=>e.Registered),
             _=>descending?query.OrderByDescending(e=>e.Name):query.OrderBy(e=>e.Name)
@@ -54,7 +57,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         var page=export ? ordered.ThenBy(e=>e.Id) : ordered.ThenBy(e=>e.Id).Skip(Math.Max(0,start)).Take(Math.Clamp(length,1,100));
         return Json(new {draw,recordsTotal=total,recordsFiltered=filtered,
             data=await page.ToArrayAsync(),
-            canRemove=await HttpContext.Can("employees","Delete"),canRecord=await HttpContext.Can("attendance","Create")});
+            canRemove=await HttpContext.Can("employees","Delete")});
     }
 
     [HttpGet("roles/data"), Permit("employees", "View")]
@@ -116,6 +119,8 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         ViewBag.Shifts = roster.Shifts;
         ViewBag.JobRoles = await service.JobRoles();
         ViewBag.FaceEnabled = service.FaceEnabled;
+        ViewBag.Import = employee.Id == 0 && (await policy.Administrator(users.GetUserId(User)!) ||
+            await policy.HasGrant(users.GetUserId(User)!, "workforce", "Import") && await policy.HasGrant(users.GetUserId(User)!, "workforce", "Create"));
         var details = employee.Id > 0 ? await service.Details(employee.Id) : null;
         ViewBag.Details = details;
         if (employee.Id > 0 && await policy.MayAdminister(users.GetUserId(User)!, "employee-roles"))

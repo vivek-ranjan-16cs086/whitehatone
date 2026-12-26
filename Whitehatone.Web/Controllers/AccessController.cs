@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Whitehatone.Endpoints;
+using Whitehatone.Web.Models;
 
 namespace Whitehatone.Web.Controllers;
 
@@ -43,7 +44,7 @@ public sealed class AccessController(Accounts db, AccessPolicy policy, AccessCha
             (!await Policy.HasGrant(Actor, page, "View") || !await Policy.MayAdminister(Actor, page) ||
              !await Policy.HasGrant(Actor, page, AccessCatalog.Assignment(page) ? "Assign" : "Create")))
             return StatusCode(403);
-        ViewData["Title"] = "Add · " + title;
+        ViewData["Title"] = "Add · " + title + await EmployeeName();
         return View($"~/Views/Access/{page}/Add.cshtml", page);
     }
 
@@ -53,6 +54,10 @@ public sealed class AccessController(Accounts db, AccessPolicy policy, AccessCha
     [HttpGet("{page}/{id:int}/view")]
     public async Task<IActionResult> Record(string page, int id) => await Editor(page, id, true);
 
+    // Forms opened from the page of an employee name that employee.
+    private async Task<string> EmployeeName() => int.TryParse(Request.Query["employee"], out var id) && await HttpContext.Can("employees", "View") &&
+        await db.Set<Employee>().Where(e => e.Id == id).Select(e => e.Name).SingleOrDefaultAsync() is { } name ? " · " + name : "";
+
     private async Task<IActionResult> Editor(string page, int id, bool readOnly)
     {
         if (!AccessCatalog.Pages.TryGetValue(page, out var title)) return NotFound();
@@ -61,7 +66,7 @@ public sealed class AccessController(Accounts db, AccessPolicy policy, AccessCha
         if (!readOnly && (page is "transfers" or "promotions" || !await Policy.MayAdminister(Actor, page) ||
             !await (await Policy.Allowed(Actor, page, "Edit")).AnyAsync(r => r.Id == id && !r.Archived && !r.IsSystem)))
             return StatusCode(403);
-        ViewData["Title"] = (readOnly ? "View · " : "Edit · ") + title;
+        ViewData["Title"] = (readOnly ? "View · " : "Edit · ") + title + await EmployeeName();
         ViewBag.RecordId = id;
         ViewBag.ReadOnly = readOnly;
         return View(readOnly ? "~/Views/Access/_Record.cshtml" : $"~/Views/Access/{page}/Edit.cshtml", page);

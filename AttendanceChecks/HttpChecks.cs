@@ -214,6 +214,9 @@ static class HttpChecks
         var defaults = await http.GetStringAsync(rolesPath);
         if (!defaults.Contains("Developer") || !defaults.Contains("Sales") || !defaults.Contains("HR"))
             throw new Exception("Initial roles");
+        // The Employees menu stays short; the other records are sections of the employee page.
+        var employeesMenu = Regex.Match(rail, "data-nav-group=\"Employees\".*?</details>", RegexOptions.Singleline).Value;
+        if (!Regex.Matches(employeesMenu, "<a href=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual([directory, rolesPath])) throw new Exception("Employees menu: " + employeesMenu);
         await http.GetStringAsync(rolesPath + "/add");
         await Post(rolesPath + "/add", new() { ["Name"] = "Operations" });
         await http.GetStringAsync(rolesPath + "/4/edit");
@@ -405,6 +408,18 @@ static class HttpChecks
             var clerkPage = await member.GetStringAsync("/attendance/admin/management");
             if (!clerkPage.Contains("data-module-can=\"View Create\"") || clerkPage.Contains("href=\"/attendance/shifts\""))
                 throw new Exception("The page must show only the ticked actions and modules.");
+            // The employee page shows a section only to people who may see those records.
+            await Tick("employees/View");
+            var limited = await member.GetStringAsync("/attendance/employees/2/view");
+            if (limited.Contains("Mobile number") || limited.Contains("/access/") && limited.Contains("?employee=") || limited.Contains("Recent attendance") || limited.Contains("Edit employee") || limited.Contains("data-switch"))
+                throw new Exception("Employee page shows more than the role allows.");
+            await Tick("employees/View", "documents/View");
+            limited = await member.GetStringAsync("/attendance/employees/2/view");
+            if (!limited.Contains("<h2>Documents</h2>") || limited.Contains("<h2>Assets</h2>") || limited.Contains("href=\"/access/documents\"")) throw new Exception("Employee page sections.");
+            // Without the Employees list there is no employee page, so the records keep their own link.
+            await Tick("documents/View");
+            await Expect("/attendance/employees/2/view", denied);
+            if (!(await member.GetStringAsync("/attendance")).Contains("href=\"/access/documents\"")) throw new Exception("Documents link missing for a documents-only role.");
             // An added module appears in its sidebar group, only for people whose role may view it.
             async Task<AccessRecord> SaveModule(int id, object body)
             { var reply = await ChangeAccess("modules/save/" + id, body); reply.EnsureSuccessStatusCode(); return (await reply.Content.ReadFromJsonAsync<AccessRecord>())!; }
@@ -560,6 +575,23 @@ static class HttpChecks
         if (hired.GetProperty("code").GetString() != "WHO-" + hiredId.ToString("D6")) throw new Exception("Employee code.");
         foreach(var tab in new[]{"overview","employment","attendance","documents","responsibilities","assets","activity-history"})
             (await http.GetAsync($"/access/workforce/profile/{hiredId}/{tab}")).EnsureSuccessStatusCode();
+        var personPage=await http.GetStringAsync($"/attendance/employees/{hiredId}/view");
+        foreach(var text in new[]{"Staff Import","Coordinator","import@example.org","/access/documents/add?employee="+hiredId,"/access/contacts/add?employee="+hiredId,"Recent attendance"})
+            if(!personPage.Contains(text)) throw new Exception("Employee page misses "+text);
+        if((await http.GetAsync("/attendance/employees/999999/view")).StatusCode!=System.Net.HttpStatusCode.NotFound) throw new Exception("Unknown employee page.");
+        (await ChangeAccess("contacts/save/0",new{name="Asha Contact",employeeId=hiredId,category="Sister",description="9000000001"})).EnsureSuccessStatusCode();
+        if(!(await http.GetStringAsync($"/attendance/employees/{hiredId}/view")).Contains("Asha Contact")) throw new Exception("Contact missing on the employee page.");
+        // An inactive employee stays in the list, so the status can be switched back.
+        async Task Switch(bool active){var row=await http.GetFromJsonAsync<JsonElement>("/access/workforce/record/"+hiredId);
+            (await ChangeAccess("workforce/status/"+hiredId,new{active,revision=row.GetProperty("revision").GetInt32()})).EnsureSuccessStatusCode();}
+        foreach(var state in new[]{false,true})
+        {
+            await Switch(state);
+            var listed=(await http.GetFromJsonAsync<JsonElement>("/attendance/employees/data?search=Staff%20Import")).GetProperty("data");
+            if(listed.GetArrayLength()!=1 || listed[0].GetProperty("active").GetBoolean()!=state) throw new Exception("Employee status in the list.");
+            if((await http.GetStringAsync($"/attendance/employees/{hiredId}/view")).Contains("/edit\"")!=state) throw new Exception("Edit offered for an inactive employee.");
+        }
+        hired=await http.GetFromJsonAsync<JsonElement>("/access/workforce/record/"+hiredId);
         (await ChangeAccess($"workforce/profile/{hiredId}/personal",new{revision=hired.GetProperty("revision").GetInt32(),mobile="9876543210"})).EnsureSuccessStatusCode();
         async Task<string> Change(string current)
         {

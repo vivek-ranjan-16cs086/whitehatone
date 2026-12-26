@@ -57,7 +57,7 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 }
 @media print { .ui-action,.page-breadcrumb,.module-toolbar,.dt-layout-row:not(.dt-layout-table),#management-toasts,dialog { display:none!important; } }
 
-#staff-grid[data-managed=employees] { min-width:1000px; }
+#staff-grid[data-managed=employees] { min-width:640px; }
 #overview main th:not(.dt-orderable-asc):not(.dt-orderable-desc) .dt-column-order { display:none; }
 
 /* Compact list pages and focused, full-page editors. */
@@ -193,7 +193,27 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 /* Role and module forms: one full-width field per line, with equal space on both sides. */
 #overview main .admin-form-wide { padding:24px clamp(16px,8%,130px); }
 .admin-form-wide .admin-fields { grid-template-columns:minmax(0,1fr); }
+@media(min-width:900px) { .admin-form-wide > * { width:70%; margin-inline:auto; } }
+/* Inputs never get a shadow or an outline; the focused one has a blue border. */
+#overview main :is(input:not([type=checkbox],[type=radio]),select,textarea) { box-shadow:none!important; outline:0!important; }
+#overview main :is(input:not([type=checkbox],[type=radio]),select,textarea):focus { border-color:var(--blue)!important; }
 #overview .admin-form-wide textarea { min-height:0; resize:vertical; }
+
+/* Everything about one employee on one page. */
+#overview main .employee-view { padding:14px 18px 18px; }
+.employee-view-bar, .employee-view-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.employee-view-actions { display:flex; flex-wrap:wrap; gap:8px; }
+#overview main .employee-view h2 { margin:20px 0 8px; font-size:15px; font-weight:600; }
+.employee-view-head a { margin-top:12px; font-size:13px; font-weight:600; color:var(--blue); }
+.employee-view dl { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px 20px; margin:0; padding:14px; border:1px solid var(--line); border-radius:var(--radius); }
+.employee-view dt { color:#63708a; font-size:12px; font-weight:500; }
+.employee-view dd { margin:2px 0 0; font-size:13px; overflow-wrap:anywhere; }
+#overview main .employee-view .btn-primary { background:var(--blue); border-color:var(--blue); }
+#overview main .employee-view p { margin:0; padding:0; color:#63708a; font-size:13px; }
+#overview main .employee-view .table-responsive { padding:0; }
+#overview main .employee-view table { width:100%; margin:0; border-collapse:collapse; }
+#overview main .employee-view :is(th,td) { height:36px; padding:5px 10px; border:1px solid var(--line); text-align:left; font-size:12px; }
+#overview main .employee-view :is(th,td):last-child:has(.ui-action) { width:1%; white-space:nowrap; }
 
 /* List format shared by every module: arrow breadcrumb, joined export buttons, Sl No., status button, icon actions. */
 .page-breadcrumb ol { gap:0; }
@@ -227,7 +247,8 @@ button.ui-status:hover { background:var(--blue-hover); color:white; }
 .ui-status-off, button.ui-status-off:hover { background:#69718a; }
 .ui-status-wait { background:#9a5b00; }
 button.ui-status:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
-#overview main table td .ui-action-icon { position:relative; justify-content:center; width:30px; height:30px; padding:0; }
+#overview main table td .ui-action-icon { position:relative; justify-content:center; width:24px; height:24px; min-height:24px; padding:0; }
+#overview main table td .ui-action-icon .ui-icon { width:12px; height:12px; flex:0 0 12px; margin:0; }
 #overview main table td .ui-action-icon:not(.ui-action-delete) { background:var(--blue); border-color:var(--blue); color:white; }
 #overview main table td .ui-action-icon:not(.ui-action-delete):hover { background:var(--blue-hover); color:white; }
 #overview main table.dataTable tbody td:last-child:has(.ui-action) { padding-right:6px; }

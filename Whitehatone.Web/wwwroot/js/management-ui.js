@@ -211,7 +211,7 @@
         const marker = document.querySelector("[data-module-can]");
         return !marker || marker.dataset.moduleCan.split(" ").includes(action);
     }
-    function toolbar(host, {rows, columns, toggle, onSize, onSearch, size = 10, exports = {}}) {
+    function toolbar(host, {rows, columns, shown = () => true, toggle, onSize, onSearch, size = 10, exports = {}}) {
         if (!can("Create")) host.querySelector(".module-add")?.remove();
         const title = document.querySelector("main h1")?.textContent.trim() || document.title;
         const length = document.createElement("label"), select = document.createElement("select");
@@ -242,7 +242,7 @@
         summary.append("Column visibility");
         columns.forEach((name, index) => {
             const label = document.createElement("label"), box = document.createElement("input");
-            box.type = "checkbox"; box.checked = true;
+            box.type = "checkbox"; box.checked = shown(index);
             box.onchange = () => {
                 if (!choices.querySelector("input:checked")) box.checked = true;
                 toggle(index, box.checked);
@@ -317,6 +317,7 @@
         toolbar(host, {exports, size:table.page.len(),
             rows:() => tableRows(table, url, loadRows),
             columns:table.columns().header().toArray().map(header => header.textContent.trim()),
+            shown:index => table.column(index).visible(),
             toggle:(index, visible) => table.column(index).visible(visible),
             onSize:size => table.page.len(size).draw(),
             onSearch:term => table.search(term).draw()});

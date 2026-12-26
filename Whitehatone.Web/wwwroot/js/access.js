@@ -6,6 +6,10 @@
     const get = id => document.getElementById(id);
     const form = get("access-form");
     const editingPage = cfg.mode === "form";
+    // Opened from the page of an employee: the employee is known, and saving returns there.
+    const employee = editingPage && cfg.fields.includes("EmployeeId") ? Number(new URLSearchParams(location.search).get("employee")) || null : null;
+    const back = employee ? "/attendance/employees/"+employee+"/view" : base;
+    if(employee) {const link=form.querySelector("a.btn-secondary");link.href=back;link.textContent="Back to employee";}
     const text = DataTable.render.text();
     const csrf = root.querySelector("[name=__RequestVerificationToken]").value;
     let actions = {}, current = {}, busy = false;
@@ -33,10 +37,6 @@
                 }
                 if(!actions.Edit?.includes(row.id) || cfg.page==="workforce") link("View","/view");
                 if(cfg.page==="documents")add("Download","download",async()=>{location.href=base+"/file/"+row.id;});
-                if(cfg.page==="roles" && row.active && !row.isSystem) {
-                    const a=document.createElement("a");a.className="ui-action";a.append(HrUI.icon("shield"),"Permissions");
-                    a.href="/access/role-permissions?role="+row.id;cell.append(a);
-                }
                 if(actions.Edit?.includes(row.id)) {
                     link("Edit","/edit");
                 }
@@ -75,7 +75,7 @@
     if(cfg.page==="contacts"){labels.Description="Phone";labels.Category="Relationship";}
     const slugOf=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+/,"").slice(0,64).replace(/-+$/,"");
     async function open(id,readOnly) {
-        current = id ? await request(base+"/record/"+id) : {company:"WhitehatOne",priority:0,active:true};
+        current = id ? await request(base+"/record/"+id) : {company:"WhitehatOne",priority:0,active:true,employeeId:employee};
         const wrapper=get("access-fields"); wrapper.replaceChildren();
         form.querySelector("[role=alert]").textContent="";
 
@@ -111,6 +111,7 @@
                     typed.placeholder="New "+(labels[key] || key).toLowerCase();input.replaceWith(typed);typed.focus();
                 };
             }
+            if(employee && key==="EmployeeId") {label.hidden=true;label.className="";continue;}
             if(references[key] && !readOnly) {
                 const list=document.createElement("datalist"); list.id="access-options-"+key; wrapper.append(list);input.setAttribute("list",list.id);
                 const filter=document.createElement("input"); filter.type="search";filter.placeholder="Find by name";filter.className="form-control form-control-sm";
@@ -201,7 +202,7 @@
                 if(current.id && current.active && !body.active && !await HrUI.confirm({title:"Deactivate?",label:"Yes, deactivate it!",
                     message:cfg.page==="modules"?turnedOff(current.name,"activate"):"Employees with this role lose the access it gives until you activate it again."})) return;
             }
-            await post(current,"save",body);location.assign(base);
+            await post(current,"save",body);location.assign(back);
         } catch(e){form.querySelector("[role=alert]").textContent=e.message;}
         finally{submit.disabled=busy=false;}
     };

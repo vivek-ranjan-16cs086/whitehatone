@@ -1,7 +1,7 @@
 (() => {
     "use strict";
     const ui=HrUI, node=document.getElementById("staff-grid"), kind=node?.dataset.managed;
-    let table, canRemove=false, canRecord=false;
+    let table, canRemove=false;
     function wireForms(container,url) {
         container.querySelectorAll("form[method=post]").forEach(form=>{
             if(form.dataset.ajaxBound)return;
@@ -35,22 +35,25 @@
         },{title:"Change access role?",message:"This employee's admin access will follow the selected role.",label:"Yes, change it"});
     });
     if(kind) {
-        const fields=kind==="employees"?["name","jobRole","department","designation","office","shift","registered","joined"]:["name","employees"];
+        const fields=kind==="employees"?["name","jobRole","department","designation","office","shift","registered","joined","active"]:["name","employees"];
         const text=DataTable.render.text();
         const columns=fields.map(data=>({data,render:text}));
         if(kind==="employees"){
             columns[0].render=(value,type,row)=>type==="display"?"<strong>"+text.display(value)+"</strong><br><small>"+text.display(row.email)+"</small>":value;
             columns[6].render=(value,type)=>type==="display"?'<span class="ui-status'+(value?'':' ui-status-wait')+'">'+(value?"Registered":"Pending")+'</span>':value;
             columns[7].render=ui.when;
+            columns[8]={data:"active",render:value=>value?"Active":"Inactive",createdCell:(cell,_,row)=>cell.replaceChildren(ui.status(row.active))};
+            // The rest is on the page of the employee; Column visibility can still switch these on.
+            for(const index of [3,4,5,6,7])columns[index].visible=false;
         }
         columns.push({data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{
+            if(kind==="employees"){const view=document.createElement("a");view.href="/attendance/employees/"+row.id+"/view";view.className="ui-action";view.textContent="View";cell.append(view);}
+            if(row.active===false)return;
             const edit=document.createElement("a"); edit.href="/attendance/"+kind+"/"+row.id+"/edit";edit.className="ui-action";edit.textContent="Edit";if(ui.can("Edit"))cell.append(edit);
             if(kind!=="employees") {
                 if(ui.can("Delete"))cell.append(ui.deleteButton({url:"/admin-records/job-roles/"+row.id+"/delete",reload:()=>ui.reload(table)}));
                 return;
             }
-            const manual=document.createElement("a");manual.href="/attendance/manual?employeeId="+row.id;
-            manual.className="ui-action";manual.append(ui.icon("clock"),document.createTextNode("Attendance"));if(canRecord)cell.append(manual);
             if(canRemove) {
                 cell.append(ui.deleteButton({url:"/attendance/employees/"+row.id+"/remove",reload:()=>ui.reload(table),
                     body:()=>{const body=new FormData();body.set("revision",row.revision);return body;},
@@ -65,7 +68,7 @@
                 return result.data;
             }}});
         table.on("xhr",(_,settings,result)=>{
-            canRemove=result.canRemove===true;canRecord=result.canRecord===true;
+            canRemove=result.canRemove===true;
         });
     } else if(!node)wireForms(document.querySelector("main"),location.pathname);
 })();

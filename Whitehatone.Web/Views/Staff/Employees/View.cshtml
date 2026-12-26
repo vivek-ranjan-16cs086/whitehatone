@@ -1,0 +1,80 @@
+@model EmployeeView
+@{
+    var person = Model.Person;
+    var details = Model.Details;
+    var self = "/attendance/employees/" + person.Id;
+    ViewData["Title"] = person.Name;
+    string Day(DateOnly? value) => value?.ToString("dd MMM yyyy") ?? "";
+    var work = new List<(string, string?)>
+    {
+        ("Employee code", details.Code), ("Job role", Model.JobRole ?? "Unassigned"), ("Department", person.Department), ("Designation", person.Designation),
+        ("Employment type", details.EmploymentType), ("Joined", Day(details.Joined)),
+        ("Reporting manager", Model.Managers.Values.FirstOrDefault() ?? details.Manager), ("Company", person.Company),
+        ("Office", Model.Offices.GetValueOrDefault(person.OfficeId ?? 0)), ("Shift", Model.Shift), ("Face enrollment", details.ProtectedFace == null ? "Pending" : "Registered")
+    };
+    if (Model.AccessRoles.Length > 0) { work.Add(("Access role", string.Join(", ", Model.AccessRoles))); }
+    var personal = new List<(string, string?)> { ("Login email", person.Email) };
+    if (Model.ShowPersonal)
+    {
+        personal.AddRange([("Mobile number", details.Mobile), ("Birth date", Day(details.BirthDate)), ("Address", details.Address),
+            ("Emergency contact", details.EmergencyContact), ("Emergency phone", details.EmergencyPhone)]);
+    }
+}
+<partial name="_PageHeader" model='new PageHeader(person.Name, "Employees", "/attendance/employees", "View")' />
+<section class="hr admin-page employee-view" id="employee-view" data-employee="@person.Id" data-revision="@person.Revision" data-active="@(person.Active ? "true" : "false")" data-name="@person.Name">
+    @Html.AntiForgeryToken()
+    <div class="employee-view-bar">
+        <span class="ui-status @(person.Active ? null : "ui-status-off")">@(person.Active ? "Active" : "Inactive")</span>
+        <span class="employee-view-actions">
+            @if (Model.CanSwitch) { <button type="button" class="btn btn-secondary" data-switch>@(person.Active ? "Set inactive" : "Set active")</button> }
+            @if (Model.CanEdit) { <a class="btn btn-primary" href="@self/edit">Edit employee</a> }
+            <a class="btn btn-secondary" href="/attendance/employees">Back to List</a>
+        </span>
+    </div>
+    @foreach (var (title, items) in new[] { ("Employment", work), ("Personal details", personal) })
+    {
+        <h2>@title</h2>
+        <dl>@foreach (var (label, value) in items) { <div><dt>@label</dt><dd>@(string.IsNullOrWhiteSpace(value) ? "—" : value)</dd></div> }</dl>
+    }
+    @foreach (var kind in Model.Sections)
+    {
+        <div class="employee-view-head"><h2>@kind.Title</h2>
+            @if (kind.CanAdd) { <a href="/access/@kind.Page/add?employee=@person.Id" aria-label="Add to @kind.Title">+ Add</a> }</div>
+        @if (kind.Rows.Length == 0) { <p>No records yet.</p> }
+        else
+        {
+            <div class="table-responsive"><table>
+                <thead><tr>@foreach (var column in kind.Columns) { <th>@column</th> }@if (kind.HasActions) { <th>Actions</th> }</tr></thead>
+                <tbody>
+                @foreach (var row in kind.Rows)
+                {
+                    <tr>
+                        @foreach (var cell in kind.Cells(row, Model)) { <td>@(string.IsNullOrWhiteSpace(cell) ? "—" : cell)</td> }
+                        @if (kind.HasActions)
+                        {
+                        <td>
+                            @if (kind.Page == "documents") { <a class="ui-action ui-action-icon" title="Download" href="/access/documents/file/@row.Id"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#download"/></svg><span class="visually-hidden">Download @row.Name</span></a> }
+                            @if (kind.Editable.Contains(row.Id)) { <a class="ui-action ui-action-icon" title="Edit" href="/access/@kind.Page/@row.Id/edit?employee=@person.Id"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#edit"/></svg><span class="visually-hidden">Edit @row.Name</span></a> }
+                            @if (kind.Removable.Contains(row.Id)) { <button class="ui-action ui-action-icon ui-action-delete" title="Delete" type="button" data-remove="@kind.Page/archive/@row.Id" data-revision="@row.Revision"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#close"/></svg><span class="visually-hidden">Delete @row.Name</span></button> }
+                        </td>
+                        }
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        }
+    }
+    @if (Model.Attendance != null)
+    {
+        <h2>Recent attendance</h2>
+        @if (Model.Attendance.Length == 0) { <p>No records yet.</p> }
+        else
+        {
+            <div class="table-responsive"><table>
+                <thead><tr><th>Date</th><th>Time</th><th>Type</th></tr></thead>
+                <tbody>@foreach (var punch in Model.Attendance) { var at = punch.At.ToOffset(TimeSpan.FromMinutes(330)); <tr><td>@at.ToString("dd MMM yyyy")</td><td>@at.ToString("HH:mm")</td><td>@(punch.CheckIn ? "Check in" : "Check out")</td></tr> }</tbody>
+            </table></div>
+        }
+    }
+</section>
+<script src="~/js/employee-view.js" asp-append-version="true"></script>
