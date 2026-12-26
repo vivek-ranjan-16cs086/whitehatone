@@ -19,6 +19,11 @@ public static class ModuleAccess
         return (await Grants(context)).Contains(module + "/" + action);
     }
 
+    public static async Task<DashboardAccess> Dashboard(this HttpContext context) => new(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "",
+        await context.Can("employees", "View"), await context.Can("attendance", "View"), await context.Can("leave", "View"),
+        await context.Can("attendance", "Approve"), await context.Can("leave", "Approve"));
+
     private static async Task<HashSet<string>> Grants(HttpContext context)
     {
         if (context.Items[Key] is HashSet<string> known) return known;

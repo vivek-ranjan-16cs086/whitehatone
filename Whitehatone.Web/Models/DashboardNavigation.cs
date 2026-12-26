@@ -55,7 +55,7 @@ public static class DashboardNavigation
             if (links.Length > 0) groups.Add(new(title, icon, links));
         }
 
-        if (manager) Add("Dashboard", "dashboard", new NavigationLink("Dashboard", "/dashboard", ""));
+        if ((await context.Dashboard()).Any) Add("Dashboard", "dashboard", new NavigationLink("Dashboard", "/dashboard", ""));
         Add("Employees", "team",
         [
             ..await Module("employees", "View", ("Employees", "/attendance/employees"), ("Job roles", "/attendance/roles")),

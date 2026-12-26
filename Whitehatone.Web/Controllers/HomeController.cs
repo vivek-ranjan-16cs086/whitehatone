@@ -66,18 +66,25 @@ public class HomeController(IWebHostEnvironment environment, ILogger<HomeControl
     }
 
     [HttpGet("/dashboard"), Authorize(AuthenticationSchemes = "Web")]
-    public IActionResult Dashboard()
+    public async Task<IActionResult> Dashboard()
     {
-        if (!User.IsInRole("SuperAdmin") && !User.IsInRole("HR")) return RedirectToAction("Index", "Attendance");
-        return View(history.For(User.FindFirstValue(ClaimTypes.NameIdentifier)!));
+        var access = await HttpContext.Dashboard();
+        return access.Any ? View("Overview", access) : RedirectToAction("Index", "Attendance");
+    }
+
+    /// <summary>All dashboard figures for the chosen filters, limited to the modules this user may view.</summary>
+    [HttpGet("/dashboard/data"), Authorize(AuthenticationSchemes = "Web")]
+    public async Task<IActionResult> DashboardData([FromServices] DashboardService dashboard, string? company, string? department, bool trend = true)
+    {
+        var access = await HttpContext.Dashboard();
+        return access.Any ? Json(await dashboard.Load(access, company, department, trend)) : Forbid("Web");
     }
 
     [HttpGet("/dashboard/activity"), Authorize(AuthenticationSchemes = "Web")]
     public IActionResult ActivityLog()
     {
         if (!User.IsInRole("SuperAdmin")) return RedirectToAction("Index", "Attendance");
-        ViewData["ActivityOnly"] = true;
-        return View("Dashboard", Array.Empty<WebActivity>());
+        return View("ActivityLog");
     }
 
     [HttpPost("/logout"), ValidateAntiForgeryToken, Authorize(AuthenticationSchemes = "Web")]

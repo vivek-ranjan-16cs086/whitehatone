@@ -38,6 +38,12 @@ builder.Services.AddAuthentication().AddCookie("Web", options =>
         }
         return redirectDenied(context);
     };
+    // The dashboard refreshes itself; only what the user does may keep an idle session signed in.
+    options.Events.OnCheckSlidingExpiration = context =>
+    {
+        if (context.Request.Path == "/dashboard/data" && context.Request.Query.ContainsKey("auto")) context.ShouldRenew = false;
+        return Task.CompletedTask;
+    };
     options.LoginPath = "/";
     options.Cookie.Name = "Whitehatone.Session";
     options.Cookie.HttpOnly = true;

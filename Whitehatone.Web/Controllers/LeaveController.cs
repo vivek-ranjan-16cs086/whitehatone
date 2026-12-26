@@ -177,6 +177,13 @@ public sealed class LeaveController(Accounts db, LeaveService leaveService, Time
         catch (AttendanceError error) { return BadRequest(error.Message); }
     }
 
+    [HttpPost("applications/{id:long}/reject"), Permit("leave", "Approve")]
+    public async Task<IActionResult> Reject(long id)
+    {
+        try { await leaveService.RejectApplication(id, Actor); return Ok(new { success = true }); }
+        catch (AttendanceError error) { return BadRequest(error.Message); }
+    }
+
     [HttpPost("applications/{id:long}/cancel")]
     public async Task<IActionResult> Cancel(long id)
     {

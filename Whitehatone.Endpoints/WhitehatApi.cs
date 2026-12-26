@@ -305,6 +305,7 @@ public static class WhitehatApi
         services.AddScoped<FaceRetryTracker>();
         services.AddScoped<Attendance>();
         services.AddScoped<LeaveService>();
+        services.AddScoped<DashboardService>();
         services.AddDbContext<Accounts>(o => o.UseMySQL(connection));
         services.AddIdentityCore<IdentityUser>(o =>
         {

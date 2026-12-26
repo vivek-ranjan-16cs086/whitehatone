@@ -22,6 +22,53 @@ static class HttpChecks
         public void StoreElement(System.Xml.Linq.XElement element, string name) => keys.Add(element);
     }
 
+    // Temporary preview records only: enough people for the dashboard panels to show something.
+    private static async Task SampleDashboard(Accounts db, UserManager<IdentityUser> users, Attendance attendance, string hr)
+    {
+        await attendance.AddOffice(new("Sample office, Pune", 18.5, 73.8, 100));
+        // This shift has always begun, so the sample does not depend on the time of day.
+        await attendance.AddShift(new("Early", new TimeOnly(0, 0), 0, 240, 480, true));
+        var today = attendance.Today;
+        string[] names = ["Asha Rao","Vikram Shah","Neha Gupta","Imran Khan","Priya Nair","Rahul Das","Sara Thomas","Kabir Mehta","Leela Iyer","Dev Patel","Mina Roy","Omar Sheikh"];
+        string[] departments = ["Operations","Sales","Technology"];
+        db.Add(new LeaveType { Id=900, Company="WhitehatOne", Name="Casual leave", Code="CL" });
+        for (var i = 0; i < names.Length; i++)
+        {
+            var email = $"sample{i}@example.org";
+            await users.CreateAsync(new IdentityUser { Email=email, UserName=email });
+            await attendance.SaveEmployee(null, new(email, names[i], departments[i % 3], "Associate", i % 4 == 0 ? 2 : 1, 2),
+                new EmployeeInput { Joined=today.AddYears(-2).AddDays(i * 4), BirthDate=today.AddYears(-30).AddDays(i * 5 - 3) });
+            var employee = await db.Set<Employee>().SingleAsync(e => e.Email == email);
+            if (i == 11) { db.Add(new EmployeeCompany { EmployeeId=employee.Id, Company="Sample Two" }); }
+            if (i == 10)
+            {
+                foreach (var type in new[] { "whitehatone:removed-employee", "whitehatone:inactive-employee" })
+                    db.Add(new IdentityUserClaim<string> { UserId=employee.UserId, ClaimType=type, ClaimValue=hr });
+                continue;
+            }
+            for (var offset = 29; offset >= 0; offset--)
+            {
+                var day = today.AddDays(-offset);
+                if (day.DayOfWeek == DayOfWeek.Sunday && offset > 0 || (i + offset) % 9 == 0) continue;
+                var midnight = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.FromMinutes(330));
+                var now = DateTimeOffset.UtcNow;
+                var start = offset == 0 ? now.AddMinutes(-Math.Min(200 - i * 9, (now - midnight).TotalMinutes / 2)) : midnight.AddMinutes((i + offset) % 5 == 0 ? 30 : 0);
+                db.Add(new Punch(employee.Id, day, true, start, 5, Guid.NewGuid(), employee.OfficeId, employee.ShiftId));
+                if (offset > 0 || i % 3 == 0)
+                    db.Add(new Punch(employee.Id, day, false, offset == 0 ? now.AddMinutes(-3) : start.AddHours(8), 5, Guid.NewGuid(), employee.OfficeId, employee.ShiftId));
+            }
+            if (i is 0 or 9) db.Add(new LeaveApplication { EmployeeId=employee.Id, LeaveTypeId=900, StartDate=today, EndDate=today.AddDays(1), RequestedDays=2, Status="Approved", SubmittedUtc=DateTimeOffset.UtcNow.AddDays(-3) });
+            if (i is 2 or 4)
+            {
+                db.Add(new LeaveApplication { EmployeeId=employee.Id, LeaveTypeId=900, StartDate=today.AddDays(6), EndDate=today.AddDays(7), RequestedDays=2, Reason="Family function", SubmittedUtc=DateTimeOffset.UtcNow.AddHours(-i) });
+                if (i == 2) db.Add(new LeaveLedger { EmployeeId=employee.Id, LeaveTypeId=900, EntryDate=today, EntryType="Credit", Days=10, BalanceAfter=10, ReferenceType="Sample", Actor=hr });
+            }
+            if (i is 1 or 5) db.Add(new AttendanceRequest { EmployeeId=employee.Id, Type="MissedPunch", RequestDate=today.AddDays(-1), Reason="Forgot to clock out", SubmittedBy=employee.UserId, SubmittedUtc=DateTimeOffset.UtcNow.AddHours(-5) });
+        }
+        db.Add(new Holiday { Company="WhitehatOne", Name="Sample holiday", HolidayDate=today.AddDays(8) });
+        db.Add(new Holiday { Company="WhitehatOne", Name="Sample optional holiday", HolidayDate=today.AddDays(20), Restricted=true });
+    }
+
     public static async Task Run(bool preview = false)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions {
@@ -87,6 +134,7 @@ static class HttpChecks
                     db.Add(checkout);
                     if (offset == 2) db.Add(new ManualEntry { Punch = checkout, ApprovedBy = hr.Id, Reason = "Sample manual checkout approved by HR." });
                 }
+                await SampleDashboard(db, users, attendance, hr.Id);
                 await db.SaveChangesAsync();
             }
         }
@@ -409,6 +457,25 @@ static class HttpChecks
             await Tick();
             await Expect("/payroll", denied);
             (await ChangeAccess("employee-role/1", new { roleId=(int?)null, current=new[]{clerk} })).EnsureSuccessStatusCode();
+            // The dashboard returns only the sections of the ticked modules.
+            await Expect("/dashboard", denied);
+            await Expect("/dashboard/data", denied);
+            (await ChangeAccess("employee-role/1", new { roleId=clerk, current=Array.Empty<int>() })).EnsureSuccessStatusCode();
+            await Tick("leave/View");
+            var leaveOnly = await member.GetFromJsonAsync<JsonElement>("/dashboard/data");
+            foreach (var section in new[] { "headcount", "today", "trend", "departments", "branches" })
+                if (leaveOnly.GetProperty(section).ValueKind != JsonValueKind.Null) throw new Exception("Dashboard leaked " + section);
+            var leaveOnlyPage = await member.GetStringAsync("/dashboard");
+            if (leaveOnlyPage.Contains("id=\"dash-live\"") || leaveOnlyPage.Contains("id=\"dash-departments\"") || !leaveOnlyPage.Contains("id=\"dash-approvals\""))
+                throw new Exception("Dashboard panels must follow the role.");
+            await Tick();
+            (await ChangeAccess("employee-role/1", new { roleId=(int?)null, current=new[]{clerk} })).EnsureSuccessStatusCode();
+            var full = await http.GetFromJsonAsync<JsonElement>("/dashboard/data");
+            if (full.GetProperty("trend").GetArrayLength() != 30 || full.GetProperty("headcount").GetProperty("active").GetInt32() < 1)
+                throw new Exception("Dashboard figures for the administrator.");
+            var none = await http.GetFromJsonAsync<JsonElement>("/dashboard/data?company=Nobody&trend=false");
+            if (none.GetProperty("headcount").GetProperty("total").GetInt32() != 0 || none.GetProperty("activity").GetArrayLength() != 0 || none.GetProperty("trend").ValueKind != JsonValueKind.Null)
+                throw new Exception("Dashboard company filter.");
             foreach (var controller in new[] { typeof(StaffController), typeof(SetupController), typeof(AdminActionsController), typeof(AttendanceManagementController), typeof(OrganizationController) })
                 foreach (var action in controller.GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.DeclaredOnly))
                     if (!action.IsDefined(typeof(PermitAttribute), false)) throw new Exception($"{controller.Name}.{action.Name} has no permission check.");

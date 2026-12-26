@@ -18,6 +18,79 @@ internal static class AccessChecks
         finally { if(port != null) await db.Database.EnsureDeletedAsync(); }
     }
 
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }
+
+    // Fixed figures on a fixed Friday: 11:00 in India, two hours into the 09:00 shift.
+    private static async Task Dashboard(Accounts db, AccessPolicy policy)
+    {
+        static void Require(bool valid,string message) { if(!valid) throw new Exception("Dashboard: "+message); }
+        db.ChangeTracker.Clear();
+        var zone=TimeSpan.FromMinutes(330);
+        var now=new DateTimeOffset(2026,6,12,11,0,0,zone);
+        var today=new DateOnly(2026,6,12);
+        var clock=new FixedClock(now.ToUniversalTime());
+        for(var i=1;i<=6;i++) db.Add(new Employee($"d{i}@example.test",$"Dash {i}",i<=4?"Dash team":"Dash other","Staff",1,1){Id=900+i,UserId=$"d{i}"});
+        foreach(var type in new[]{"whitehatone:removed-employee","whitehatone:inactive-employee"}) db.Add(new IdentityUserClaim<string>{UserId="d5",ClaimType=type,ClaimValue="root"});
+        db.Add(new IdentityUserClaim<string>{UserId="d6",ClaimType="whitehatone:removed-employee",ClaimValue="root"});
+        if(!db.Users.Any(u=>u.Id=="d5")) db.AddRange(new IdentityUser("d5"){Id="d5"},new IdentityUser("d6"){Id="d6"});
+        await db.SaveChangesAsync();
+        for(var i=1;i<=6;i++) db.Add(new EmployeeDetails{EmployeeId=900+i,Joined=i==4?today.AddDays(-1):new DateOnly(2024,6,20),BirthDate=i==1?new DateOnly(1996,6,12):null,ProtectedFace=[1]});
+        for(var i=1;i<=6;i++) db.Add(new EmployeeCompany{EmployeeId=900+i,Company="Dash Co"});
+        DateTimeOffset At(DateOnly day,int hour,int minute)=>new(day.ToDateTime(new TimeOnly(hour,minute)),zone);
+        void In(int id,DateOnly day,int hour,int minute,bool entry=true)=>db.Add(new Punch(id,day,entry,At(day,hour,minute),5,Guid.NewGuid(),1,1){Photo=[1,2]});
+        In(901,today,9,0);await db.SaveChangesAsync();
+        In(902,today,9,30);await db.SaveChangesAsync();In(902,today,10,15,false);
+        In(901,today.AddDays(-2),9,5);await db.SaveChangesAsync();In(901,today.AddDays(-2),18,0,false);
+        var type1=new LeaveType{Company="Dash Co",Code="D",Name="Dash leave"};db.Add(type1);await db.SaveChangesAsync();
+        LeaveApplication Leave(int id,DateOnly from,DateOnly to,string status,decimal days)
+        { var a=new LeaveApplication{EmployeeId=id,LeaveTypeId=type1.Id,StartDate=from,EndDate=to,Status=status,RequestedDays=days,SubmittedUtc=now};db.Add(a);return a; }
+        Leave(903,today,today,"Approved",1);
+        var first=Leave(901,today.AddDays(5),today.AddDays(6),"Pending",2);var second=Leave(902,today.AddDays(5),today.AddDays(5),"Pending",1);
+        db.Add(new LeaveLedger{EmployeeId=901,LeaveTypeId=type1.Id,EntryDate=today,EntryType="Credit",Days=5,BalanceAfter=5,ReferenceType="Test",Actor="root",CreatedUtc=now});
+        db.AddRange(new Holiday{Company="Dash Co",Name="Past holiday",HolidayDate=today.AddDays(-3)},new Holiday{Company="Dash Co",Name="Next holiday",HolidayDate=today.AddDays(3)});
+        var punch=await db.Set<Punch>().FirstAsync(p=>p.EmployeeId==902);
+        db.Add(new AttendanceCorrection{PunchId=punch.Id,OriginalAt=punch.At,CorrectedAt=punch.At,Reason="Test",RequestedBy="d2",RequestedUtc=now});
+        db.Add(new AttendanceRequest{EmployeeId=904,Type="MissedPunch",RequestDate=today,Reason="Test",SubmittedBy="d4",SubmittedUtc=now});
+        await db.SaveChangesAsync();db.ChangeTracker.Clear();
+
+        var service=new DashboardService(db,policy,clock);
+        var access=new DashboardAccess("d1",true,true,true,true,true);
+        var result=await service.Load(access,"Dash Co",null,true);
+        Require(result.Headcount is {Total:5,Active:4,Inactive:1},"headcount "+result.Headcount);
+        Require(result.Today is {Present:2,Late:1,OnLeave:1,Absent:1,ClockedIn:1,NotDue:0},"today "+result.Today);
+        Require(result.Today!.People.Single(p=>p.Id==901).WorkedMinutes==120 && result.Today.People.Single(p=>p.Id==902).WorkedMinutes==45,"working hours");
+        DashboardTrendDay Day(int back)=>result.Trend!.Single(d=>d.Day==today.AddDays(-back));
+        Require(Day(0) is {OnTime:1,Late:1,OnLeave:1,Absent:1},"trend today "+Day(0));
+        Require(Day(2) is {OnTime:1,Late:0,Absent:2},"employees who had not joined are not absent "+Day(2));
+        Require(Day(1) is {Recorded:false,Absent:0} && Day(3) is {Holiday:"Past holiday",Absent:0},"days off");
+        Require(result.Departments is [{Name:"Dash team",Total:4,Present:2}],"departments");
+        Require(result.Approvals.Length==4 && result.ApprovalTotal==4 && result.Approvals.Single(a=>a.Kind=="leave" && a.Id==first.Id) is {CanDecide:false},"approvals");
+        Require(result.Upcoming.Select(e=>e.Kind).SequenceEqual(["birthday","holiday","anniversary","anniversary","anniversary"]) && result.Upcoming[2].Detail=="2 years with the company","upcoming");
+        Require(result.Activity.Length>0 && result.Activity.All(a=>a.Employee.StartsWith("Dash")),"activity scope");
+        var other=await service.Load(access,"Dash Co","Dash other",false);
+        Require(other is {Headcount:{Total:1,Active:0},Trend:null,ApprovalTotal:0} && other.Filters.Departments.Length==2,"department filter");
+        var limited=await service.Load(new("d1",false,false,true,false,false),null,null,true);
+        Require(limited is {Headcount:null,Today:null,Trend:null,Departments:null} && limited.Approvals.All(a=>a.Kind=="leave" && !a.CanDecide) && limited.Activity.All(a=>a.Kind=="leave") && limited.Upcoming.All(e=>e.Kind=="holiday"),"role visibility");
+        var early=await new DashboardService(db,policy,new FixedClock(new DateTimeOffset(2026,6,15,8,0,0,zone).ToUniversalTime())).Load(access,"Dash Co",null,false);
+        Require(early.Today is {Absent:0,Holiday:4},"holiday today");
+        early=await new DashboardService(db,policy,new FixedClock(new DateTimeOffset(2026,6,16,8,0,0,zone).ToUniversalTime())).Load(access,"Dash Co",null,false);
+        Require(early.Today is {Absent:0,NotDue:4},"nobody is absent before the shift starts");
+        Require(DashboardService.Next(new(2000,2,29),new(2027,1,1))==new DateOnly(2027,2,28),"leap day");
+
+        var leave=new LeaveService(db,clock);
+        async Task Refused(Func<Task> run) { try { await run(); } catch(AttendanceError) { db.ChangeTracker.Clear(); return; } throw new Exception("Dashboard: expected a refused decision"); }
+        async Task<string> Status(long id)=>await db.Set<LeaveApplication>().AsNoTracking().Where(a=>a.Id==id).Select(a=>a.Status).SingleAsync();
+        await Refused(()=>leave.ApproveApplication(first.Id,"d1"));
+        await leave.ApproveApplication(first.Id,"d2");
+        await Refused(()=>leave.RejectApplication(first.Id,"d2"));
+        await Refused(()=>leave.ApproveApplication(second.Id,"d1"));
+        Require(await Status(second.Id)=="Pending","an insufficient balance still blocks approval");
+        db.Add(new LeaveApproval{ApplicationId=second.Id,Level=1,ApproverId="d3"});await db.SaveChangesAsync();
+        await Refused(()=>leave.RejectApplication(second.Id,"d1"));
+        await leave.RejectApplication(second.Id,"d3");
+        Require(await Status(first.Id)=="Approved" && await Status(second.Id)=="Rejected" && await leave.Balance(901,type1.Id)==3,"leave decisions");
+    }
+
     // The tick screen: one role, one save, no side effects on what was not changed.
     private static async Task RoleScreen(Accounts db, AccessPolicy policy, AccessChanges changes)
     {
@@ -161,6 +234,7 @@ internal static class AccessChecks
         if(!teamIds.SequenceEqual(new[]{3}) || await policy.HasGrant("u2","salary-records","View"))
             throw new Exception("Team directory or payroll isolation failed.");
         await RoleScreen(db,policy,changes);
+        await Dashboard(db,policy);
         Console.WriteLine("Permission scopes, revocation, Manage and live administrator membership passed.");
     }
 }
