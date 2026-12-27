@@ -156,7 +156,7 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #overview main .role-access-bar [type=submit] { margin-left:auto; background:var(--blue); border-color:var(--blue); color:white; }
 .role-access fieldset { min-width:0; margin:0; padding:0; border:0; }
 .role-access fieldset:disabled { opacity:.6; }
-.role-access-scroll { overflow:auto; max-height:calc(100vh - 235px); min-height:320px; }
+.role-access-scroll { overflow-x:auto; }
 #overview main .role-access table { width:100%; margin:0; border-collapse:separate; border-spacing:0; }
 #overview main .role-access :is(th,td) { height:30px; padding:3px 10px; border:0; border-bottom:1px solid #edf0f7; background:white; font-size:12.5px; text-align:left; }
 #overview main .role-access th:first-child { color:var(--ink); font-weight:500; }
@@ -167,6 +167,16 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .role-access thead label { display:inline-flex; align-items:center; gap:5px; margin:0; cursor:pointer; }
 .role-access input[type=checkbox] { width:17px; height:17px; min-height:0; margin:0; vertical-align:middle; accent-color:var(--blue); cursor:pointer; }
 .role-access fieldset:disabled input { cursor:default; }
+/* Equal, centred columns, so every box stands exactly under its heading. */
+#overview main .role-access table { table-layout:fixed; min-width:520px; }
+#overview main .role-access :is(th,td) { height:36px; }
+#overview main .role-access :is(th,td):not(:first-child) { padding-inline:4px; border-left:1px solid #edf0f7; text-align:center; }
+#overview main .role-access :is(th,td):first-child { width:34%; padding-left:14px; }
+#overview main .role-access thead th { height:42px; border-bottom:1px solid var(--line); }
+#overview main .role-access .role-access-group td:last-child { border-left:0; }
+.role-access thead label { justify-content:center; gap:7px; }
+#overview main .role-access table input[type=checkbox] { display:inline-block; width:16px; height:16px; margin:0; }
+.role-access-none { color:#b3bacb; }
 .role-access-records { border-top:1px solid var(--line); }
 .role-access-records > summary { padding:10px 14px; color:#63708a; font-size:12px; cursor:pointer; }
 

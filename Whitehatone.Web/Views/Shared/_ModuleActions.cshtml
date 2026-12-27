@@ -4,6 +4,6 @@
 @if (selected?.Module is { } module && !Context.Request.Path.StartsWithSegments("/access"))
 {
     var allowed = new List<string>();
-    foreach (var action in PermissionCatalog.Columns) { if (await Context.Can(module, action)) { allowed.Add(action); } }
+    foreach (var action in PermissionCatalog.Columns.Append("Approve")) { if (await Context.Can(module, action)) { allowed.Add(action); } }
     <div hidden data-module-can="@string.Join(" ", allowed)"></div>
 }

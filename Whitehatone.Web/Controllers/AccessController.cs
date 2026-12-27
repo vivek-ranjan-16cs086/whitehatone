@@ -32,7 +32,7 @@ public sealed class AccessController(Accounts db, AccessPolicy policy, AccessCha
             await Policy.HasGrant(Actor,page, AccessCatalog.Assignment(page) ? "Assign" : "Create"));
         if (page == "modules") await changes.RegisterModules(Actor);
         if (page == "role-permissions" && await Policy.MayAdminister(Actor, page))
-            ViewBag.Roles = await Policy.Live.AsNoTracking().Where(r => r.Page == "roles").OrderBy(r => r.Name).ToArrayAsync();
+            ViewBag.Roles = await Policy.Live.AsNoTracking().Where(r => r.Page == "roles" && !(r.IsSystem && r.Code == "SUPERADMIN")).OrderBy(r => r.Name).ToArrayAsync();
         return View($"~/Views/Access/{page}/List.cshtml", page);
     }
 

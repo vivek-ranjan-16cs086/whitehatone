@@ -240,9 +240,17 @@ internal static class AccessChecks
         // Removing one tick from "Manage" leaves the others as individual permissions.
         var manage=await changes.Apply("root","permissions","save",0,new AccessRecord{Module="contacts",Action="Manage"});
         await changes.Apply("root","role-permissions","save",0,new AccessRecord{RoleId=role.Id,PermissionId=manage.Id,Scope="Company"});
-        Require((await Load()).Cells.Length==5,"Manage shows as fully ticked");
-        await Save("contacts/View","contacts/Export");
+        Require((await Load()).Cells.Length==4,"Manage shows as fully ticked");
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Save("contacts/View","contacts/Export"));
+        await Save("contacts/View");
         Require(await policy.HasGrant("u3","contacts","Print") && !await policy.HasGrant("u3","contacts","Delete"),"Manage split");
+        // Export has no box: it stays through other changes and goes when the role may no longer view the module.
+        await Save("contacts/View","contacts/Edit");
+        Require(await policy.HasGrant("u3","contacts","Export"),"unlisted rights survive a save");
+        await Save();
+        Require(!await policy.HasGrant("u3","contacts","Export"),"unlisted rights end with View");
+        await Save("contacts/View");
+        Require(!await policy.HasGrant("u3","contacts","Export"),"View alone does not grant Export");
 
         // A permission that was deliberately deactivated is not switched back on for everyone.
         var contacts=await db.Set<AccessRecord>().SingleAsync(r=>r.Page=="permissions" && r.Module=="contacts" && r.Action=="View");

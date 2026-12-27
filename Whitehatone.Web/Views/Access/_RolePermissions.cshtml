@@ -39,7 +39,8 @@
                             <td><input type="checkbox" data-all data-module="@module.Key" aria-label="All of @module.Title"></td>
                             @foreach (var column in PermissionCatalog.Columns)
                             {
-                                <td>@if (module.Columns.Contains(column))
+                                <td>@if (!module.Columns.Contains(column)) { <span class="role-access-none" title="Not used here">–</span> }
+                                else
                                 {
                                     <input type="checkbox" name="cells" value="@module.Key/@column" data-module="@module.Key" data-group="@module.Group" data-column="@column" aria-label="@column @module.Title">
                                 }</td>

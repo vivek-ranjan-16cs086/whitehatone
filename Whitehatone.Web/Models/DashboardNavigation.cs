@@ -73,7 +73,7 @@ public static class DashboardNavigation
             }
         }
 
-        foreach (var (page, title, icon) in new[] { ("modules", "Modules", "columns"), ("roles", "Roles", "team"), ("role-permissions", "Permissions", "check") })
+        foreach (var (page, title, icon) in new[] { ("modules", "Modules", "columns"), ("roles", "Roles", "team"), ("role-permissions", "Permissions", "key") })
             if (visible.Contains(page)) links.Add(("Access Management", new(title, "/access/" + page, icon)));
         await Module("employees", "View", ("Employees", "/attendance/employees", "team"), ("Job roles", "/attendance/roles", "briefcase"));
         Records(("workforce", "Profiles", "person"), ("hierarchy", "Hierarchy", "hierarchy"), ("documents", "Documents", "file"), ("contacts", "Contacts", "question"),

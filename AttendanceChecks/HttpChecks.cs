@@ -408,6 +408,9 @@ static class HttpChecks
             var clerkPage = await member.GetStringAsync("/attendance/admin/management");
             if (!clerkPage.Contains("data-module-can=\"View Create\"") || clerkPage.Contains("href=\"/attendance/shifts\""))
                 throw new Exception("The page must show only the ticked actions and modules.");
+            var matrix = await http.GetStringAsync("/access/role-permissions");
+            if (Regex.IsMatch(matrix, "value=\"[a-z-]+/(Approve|Export)\"") || Regex.IsMatch(matrix, "<option value=\"\\d+\">Super Admin") || !matrix.Contains(">Clerk"))
+                throw new Exception("Permission screen columns or roles.");
             // The employee page shows a section only to people who may see those records.
             await Tick("employees/View");
             var limited = await member.GetStringAsync("/attendance/employees/2/view");

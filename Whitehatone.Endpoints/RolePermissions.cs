@@ -23,25 +23,25 @@ public static class PermissionCatalog
         return Groups.FirstOrDefault(g => g.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? name;
     }
 
-    public static readonly string[] Columns = ["View", "Create", "Edit", "Delete", "Approve", "Export"];
-    private static readonly string[] Records = ["View", "Create", "Edit", "Delete", "Export"];
+    public static readonly string[] Columns = ["View", "Create", "Edit", "Delete"];
     public static readonly string[] Lists = ["View", "Create", "Edit", "Delete"];
-    private static readonly string[] Reviewed = ["View", "Create", "Edit", "Delete", "Approve"];
-    private static readonly string[] History = ["View", "Create", "Export"];
+    private static readonly string[] History = ["View", "Create"];
+    /// <summary>Rights without a tick box. A role that has them keeps them for as long as it may view the module.</summary>
+    public static string[] Unlisted(PermissionModule module) => module.Key == "attendance" ? ["Approve"] : module.Standalone ? [] : ["Export", "Print"];
 
     // Roles, permissions and approval authority are deliberately absent: they stay with Super Admin.
     public static readonly PermissionModule[] Modules =
     [
         new("employees", "Employees & job roles", "Employees", Lists, true),
-        new("workforce", "Employee profiles", "Employees", Records),
-        new("hierarchy", "Reporting hierarchy", "Employees", Records),
-        new("documents", "Documents", "Employees", Records),
-        new("contacts", "Emergency contacts", "Employees", Records),
+        new("workforce", "Employee profiles", "Employees", Lists),
+        new("hierarchy", "Reporting hierarchy", "Employees", Lists),
+        new("documents", "Documents", "Employees", Lists),
+        new("contacts", "Emergency contacts", "Employees", Lists),
         new("transfers", "Transfers", "Employees", History),
         new("promotions", "Promotions", "Employees", History),
-        new("employee-devices", "Devices", "Employees", Records),
-        new("asset-records", "Assets", "Employees", Records),
-        new("attendance", "Attendance", "Attendance", Reviewed, true),
+        new("employee-devices", "Devices", "Employees", Lists),
+        new("asset-records", "Assets", "Employees", Lists),
+        new("attendance", "Attendance", "Attendance", Lists, true),
         new("attendance-setup", "Shifts & offices", "Attendance", Lists, true),
     ];
 
@@ -64,7 +64,6 @@ public static class PermissionCatalog
     {
         "Create" when AccessCatalog.Assignment(module.Key) => ["Assign"],
         "Delete" when !module.Standalone => ["Delete", "Restore"],
-        "Export" => ["Export", "Print"],
         _ => [column]
     };
 }
@@ -141,6 +140,7 @@ public sealed partial class AccessChanges
                 {
                     await Revoke(actor, manage.Row);
                     held.Remove(manage);
+                    foreach (var action in PermissionCatalog.Unlisted(module)) await AddGrant(actor, role, module, action, scope);
                 }
             foreach (var column in module.Columns)
             {
