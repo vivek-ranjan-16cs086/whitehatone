@@ -43,6 +43,11 @@ internal static class AttendanceApi
         app.UseSwaggerUI(o => o.SwaggerEndpoint("./v1/swagger.json", "HRMS v1"));
     }
 
+    /// <summary>Refuses a page that is switched off for the role of the employee.</summary>
+    private static Func<EndpointFilterInvocationContext, EndpointFilterDelegate, ValueTask<object?>> Own(string page) => async (context, next) =>
+        (await context.HttpContext.RequestServices.GetRequiredService<AccessPolicy>().HiddenOwnPages(context.HttpContext.User.FindFirstValue("sub")!)).Contains(page)
+            ? Results.Problem("This page is switched off for your role. Ask HR.", statusCode: 403) : await next(context);
+
     internal static void MapAttendance(this RouteGroupBuilder api)
     {
         var group = api.MapGroup("/attendance");
@@ -63,27 +68,31 @@ internal static class AttendanceApi
             .WithSummary("Assigned office, policy and today's attendance");
         self.MapGet("/dashboard", ([FromServices] Attendance service, ClaimsPrincipal user, DateOnly? from, DateOnly? to) =>
             service.Dashboard(user.FindFirstValue("sub")!, from, to))
+            .AddEndpointFilter(Own("own-history"))
             .WithSummary("Attendance dashboard profile and calendar history")
             .WithDescription("Optional inclusive YYYY-MM-DD from/to dates. When omitted, the current month is returned.");
         self.MapGet("/history", ([FromServices] Attendance service, ClaimsPrincipal user, DateOnly from, DateOnly to) =>
             service.History(user.FindFirstValue("sub")!, from, to))
+            .AddEndpointFilter(Own("own-history"))
             .WithSummary("Personal history • inclusive YYYY-MM-DD dates, maximum 31 days");
         self.MapPost("/punch-time", async ([FromServices] Attendance service, ClaimsPrincipal user, PunchTimeRequest input) =>
         {
             await service.CheckPunchTime(user.FindFirstValue("sub")!, input.RequestId, input.CheckIn);
             return Results.Ok(new { passed = true });
-        }).WithSummary("Check the proposed punch order and time");
+        }).AddEndpointFilter(Own("own-attendance")).WithSummary("Check the proposed punch order and time");
         self.MapPost("/punch-location", async ([FromServices] Attendance service, ClaimsPrincipal user, PunchLocationRequest input) =>
         {
             await service.CheckPunchLocation(user.FindFirstValue("sub")!, input.Latitude, input.Longitude);
             return Results.Ok(new { passed = true });
-        }).WithSummary("Check the employee's assigned office radius");
+        }).AddEndpointFilter(Own("own-attendance")).WithSummary("Check the employee's assigned office radius");
         self.MapPost("/punch-frames", ([FromServices] Attendance service, ClaimsPrincipal user, PunchCameraFrame input) =>
             service.CheckPunchCamera(user.FindFirstValue("sub")!, input))
+            .AddEndpointFilter(Own("own-attendance"))
             .WithSummary("Complete the live facial challenge for a punch")
             .ProducesProblem(400).Produces(401);
         self.MapPost("/punches", ([FromServices] Attendance service, ClaimsPrincipal user, PunchRequest input) =>
             service.Record(user.FindFirstValue("sub")!, input))
+            .AddEndpointFilter(Own("own-attendance"))
             .WithSummary("Check in (true) or out (false) with current GPS")
             .WithDescription("Complete the punch-frames challenge for the request UUID and action, then submit its captureTicket and final faceImage with current GPS. Reuse the UUID on retry. Server time is authoritative.")
             .ProducesProblem(400).Produces(401);

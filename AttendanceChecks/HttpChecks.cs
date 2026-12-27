@@ -445,7 +445,9 @@ static class HttpChecks
             var clerkReply = await ChangeAccess("roles/save/0", new { name="Clerk", code="CLERK", company="WhitehatOne" });
             clerkReply.EnsureSuccessStatusCode();
             var clerk = (await clerkReply.Content.ReadFromJsonAsync<AccessRecord>())!.Id;
-            async Task Tick(params string[] cells)
+            string[] ownCells = [..PermissionCatalog.OwnPages.Select(p => p.Key + "/View")];
+            Task Tick(params string[] cells) => TickAll([..cells, ..ownCells]);
+            async Task TickAll(params string[] cells)
             {
                 var before = await http.GetFromJsonAsync<RoleAccess>("/access/role-access/" + clerk);
                 (await ChangeAccess("role-access/" + clerk, new { version = before!.Version, cells })).EnsureSuccessStatusCode();
@@ -523,6 +525,39 @@ static class HttpChecks
             await Expect("/modules/payroll", System.Net.HttpStatusCode.NotFound);
             await Tick();
             await Expect("/attendance/reports", denied);
+            // The employee's own pages can be switched off one by one, on the website and in the mobile app.
+            (string Key, string Url)[] ownUrls = [("own-attendance", "/attendance/punch"), ("own-history", "/attendance/history"), ("own-shift", "/attendance/my-shift"),
+                ("own-leave", "/leave/my"), ("own-payslips", "/salary/my"), ("own-profile", "/account/profile")];
+            foreach (var (_, url) in ownUrls) await Expect(url, allowed);
+            foreach (var (key, url) in ownUrls)
+            {
+                await TickAll([..ownCells.Where(c => c != key + "/View")]);
+                using (var reply = await member.GetAsync(url))
+                    if (reply.StatusCode != System.Net.HttpStatusCode.Redirect || reply.Headers.Location?.OriginalString != "/attendance") throw new Exception(key + " is still open.");
+                foreach (var (kept, otherUrl) in ownUrls.Where(o => o.Key != key))
+                {
+                    var page = await member.GetStringAsync(otherUrl);
+                    if (page.Contains("href=\"" + url + "\"")) throw new Exception($"{otherUrl} still links to {url}.");
+                    if (!page.Contains("href=\"" + ownUrls.First(o => o.Key != key && o.Key != kept).Url + "\"")) throw new Exception(otherUrl + " lost another own page.");
+                }
+                var mobileTime = await http.PostAsJsonAsync(root + "me/punch-time", new PunchTimeRequest(Guid.NewGuid(), false));
+                if (mobileTime.StatusCode == System.Net.HttpStatusCode.Forbidden != (key == "own-attendance")) throw new Exception("Mobile attendance with " + key + " off: " + mobileTime.StatusCode);
+                if ((await http.GetAsync(root + "me/dashboard")).StatusCode == System.Net.HttpStatusCode.Forbidden != (key == "own-history")) throw new Exception("Mobile history with " + key + " off.");
+            }
+            await TickAll("own-leave/View");
+            using (var landing = await member.GetAsync("/attendance"))
+                if (landing.Headers.Location?.OriginalString != "/leave/my") throw new Exception("The first remaining page must open.");
+            await TickAll();
+            using (var landing = await member.GetAsync("/attendance"))
+                if (landing.Headers.Location?.OriginalString != "/account/password") throw new Exception("Only the password page is left.");
+            await Expect("/account/password", allowed);
+            foreach (var path in new[] { "/attendance/punch-time", "/account/profile", "/leave/my" })
+            {
+                using var refused = await member.PostAsync(path, new FormUrlEncodedContent(new Dictionary<string,string> { ["CheckIn"]="true", ["__RequestVerificationToken"]=await Token(member, "/account/password") }));
+                if (refused.StatusCode != System.Net.HttpStatusCode.Forbidden) throw new Exception(path + " still accepts data: " + refused.StatusCode);
+            }
+            await Tick();
+            foreach (var (_, url) in ownUrls) await Expect(url, allowed);
             (await ChangeAccess("employee-role/1", new { roleId=(int?)null, current=new[]{clerk} })).EnsureSuccessStatusCode();
             // The dashboard returns only the sections of the ticked modules.
             await Expect("/dashboard", denied);

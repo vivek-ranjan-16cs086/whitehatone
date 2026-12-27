@@ -124,14 +124,16 @@ public static class DashboardNavigation
             new("Employee salaries", "/salary/employees", ""), new("Salary rules", "/salary/rules", ""));
         await Module("payroll-processing", "View", ("Payroll Processing", "/salary/runs", "calendar"));
         await Module("reimbursements-adjustments", "View", ("Salary Advances", "/salary/advances", "history"), ("Reimbursements & Adjustments", "/salary/adjustments", "file"));
-        NavigationLink[] own =
-        [
-            new("Record attendance", "/attendance/punch", "camera"), new("Attendance history", "/attendance/history", "history"),
-            new("My shift", "/attendance/my-shift", "clock"), new("My leave", "/leave/my", "calendar"), new("My payslips", "/salary/my", "wallet")
-        ];
-        if (manager) Tabbed("My account", "My attendance", "camera", null, own);
-        links.AddRange([("My account", new("Profile", "/account/profile", "person")), ("My account", new("Photo", "/account/photo", "camera")),
-            ("My account", new("Password", "/account/password", "shield"))]);
+        var own = new List<NavigationLink>();
+        foreach (var (page, link) in new (string, NavigationLink)[]
+        {
+            ("own-attendance", new("Record attendance", "/attendance/punch", "camera")), ("own-history", new("Attendance history", "/attendance/history", "history")),
+            ("own-shift", new("My shift", "/attendance/my-shift", "clock")), ("own-leave", new("My leave", "/leave/my", "calendar")), ("own-payslips", new("My payslips", "/salary/my", "wallet"))
+        })
+            if (await context.Owns(page)) own.Add(link);
+        if (manager) Tabbed("My account", "My attendance", "camera", null, [..own]);
+        if (await context.Owns("own-profile")) links.AddRange([("My account", new("Profile", "/account/profile", "person")), ("My account", new("Photo", "/account/photo", "camera"))]);
+        links.Add(("My account", new("Password", "/account/password", "shield")));
         foreach (var module in modules.Where(m => m.Added)) await Module(module.Key, "View", (module.Title, "/modules/" + module.Key, "file"));
 
         var groups = new List<NavigationGroup>();

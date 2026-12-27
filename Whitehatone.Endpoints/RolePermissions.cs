@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Whitehatone.Endpoints;
 
 /// <summary>One row of the role permission screen. Standalone modules are not limited by company or team.</summary>
-public sealed record PermissionModule(string Key, string Title, string Group, string[] Columns, bool Standalone = false, bool Added = false);
+public sealed record PermissionModule(string Key, string Title, string Group, string[] Columns, bool Standalone = false, bool Added = false, bool Own = false);
 
 public static class PermissionCatalog
 {
@@ -55,6 +55,16 @@ public static class PermissionCatalog
         new("reimbursements-adjustments", "Reimbursements & Adjustments", "Payroll", Lists, true),
     ];
 
+    /// <summary>The pages where employees see only their own records. Every role has them until one is switched off,
+    /// so only the switched-off ones are stored, as a permission with the action "Off". Changing the password is always possible.</summary>
+    public static readonly PermissionModule[] OwnPages =
+    [
+        OwnPage("own-attendance", "Record attendance"), OwnPage("own-history", "Attendance history"), OwnPage("own-shift", "My shift"),
+        OwnPage("own-leave", "My leave"), OwnPage("own-payslips", "My payslips"), OwnPage("own-profile", "Profile & photo")
+    ];
+    public const string Off = "Off";
+    private static PermissionModule OwnPage(string key, string title) => new(key, title, "Employee's own pages", ["View"], true, Own: true);
+
     /// <summary>Keys of modules that were removed. Databases may still hold their list rows and permissions.</summary>
     public static readonly string[] Retired =
     [
@@ -62,7 +72,7 @@ public static class PermissionCatalog
         "organisation", "companies", "branches", "locations", "designations", "teams", "employment-types", "grades"
     ];
 
-    public static bool BuiltIn(string key) => Modules.Any(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+    public static bool BuiltIn(string key) => Modules.Concat(OwnPages).Any(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Module names for the individual permission editor, including modules without an /access page.</summary>
     public static readonly Dictionary<string, string> Titles = AccessCatalog.Pages
@@ -93,7 +103,9 @@ public sealed partial class AccessChanges
          orderby grant.Id
          select new Grant(grant, permission.Module!, permission.Action!, permission.Revision)).ToListAsync();
 
-    private static bool Ticked(IEnumerable<Grant> grants, PermissionModule module, string column) =>
+    private static bool SwitchedOff(IEnumerable<Grant> grants, PermissionModule module) => grants.Any(g => g.Module == module.Key && g.Action == PermissionCatalog.Off);
+
+    private static bool Ticked(IEnumerable<Grant> grants, PermissionModule module, string column) => module.Own ? !SwitchedOff(grants, module) :
         grants.Any(g => g.Module == module.Key && (!module.Standalone || g.Row.Scope == "All Companies") &&
             (g.Action == "Manage" || g.Action == PermissionCatalog.Actions(module, column)[0]));
 
@@ -101,7 +113,8 @@ public sealed partial class AccessChanges
     {
         var locked = role.IsSystem;
         var all = locked && role.Code == "SUPERADMIN";
-        var state = string.Join(",", grants.Select(g => $"{g.Row.Id}:{g.Row.Revision}:{g.PermissionRevision}"));
+        // The prefix makes a page opened before the own pages were listed reload, instead of switching them all off.
+        var state = "own;" + string.Join(",", grants.Select(g => $"{g.Row.Id}:{g.Row.Revision}:{g.PermissionRevision}"));
         return new(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(state)))[..16], locked,
             (from module in modules
              from column in module.Columns
@@ -138,6 +151,12 @@ public sealed partial class AccessChanges
             // Every other action starts from the list, so it needs View.
             if (columns.Count > 0) columns.Add("View");
             var held = grants.Where(g => g.Module == module.Key).ToList();
+            if (module.Own)
+            {
+                if (columns.Count == 0 && !SwitchedOff(held, module)) await AddGrant(actor, role, module, PermissionCatalog.Off, "All Companies");
+                else if (columns.Count > 0) foreach (var off in held) await Revoke(actor, off.Row);
+                continue;
+            }
             if (columns.Count == 0)
             {
                 foreach (var grant in held) await Revoke(actor, grant.Row);

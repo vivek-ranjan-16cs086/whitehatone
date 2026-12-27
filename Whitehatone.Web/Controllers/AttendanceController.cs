@@ -21,16 +21,23 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
     public async Task<IActionResult> Index(string? month = null)
     {
         if (!string.IsNullOrEmpty(month)) return RedirectToAction(nameof(History), new { month });
-        return await EmployeePage(nameof(Capture));
+        if (await HttpContext.Owns("own-attendance")) return await EmployeePage(nameof(Capture));
+        TempData.Keep();
+        // Recording attendance is switched off for this role: open the first page it does have.
+        if ((await HttpContext.Dashboard()).Any) return LocalRedirect("/dashboard");
+        foreach (var (page, url) in new[] { ("own-history", "/attendance/history"), ("own-shift", "/attendance/my-shift"), ("own-leave", "/leave/my"),
+            ("own-payslips", "/salary/my"), ("own-profile", "/account/profile") })
+            if (await HttpContext.Owns(page)) return LocalRedirect(url);
+        return LocalRedirect("/account/password");
     }
 
-    [HttpGet("punch")]
+    [HttpGet("punch"), OwnPage("own-attendance")]
     public Task<IActionResult> Capture() => EmployeePage(nameof(Capture));
 
-    [HttpGet("my-shift")]
+    [HttpGet("my-shift"), OwnPage("own-shift")]
     public Task<IActionResult> MyShift() => EmployeePage(nameof(MyShift));
 
-    [HttpGet("history")]
+    [HttpGet("history"), OwnPage("own-history")]
     public Task<IActionResult> History(string? month = null) => EmployeePage(nameof(History), month);
 
     private async Task<IActionResult> EmployeePage(string view, string? month = null)
@@ -179,7 +186,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         return RedirectToAction(target);
     }
 
-    [HttpPost("punch")]
+    [HttpPost("punch"), OwnPage("own-attendance")]
     public async Task<IActionResult> Punch([FromForm] PunchRequest request)
     {
         var faceOnlyTest = FaceOnlyTest;
@@ -229,7 +236,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         return RedirectToAction(nameof(Capture));
     }
 
-    [HttpPost("punch-time")]
+    [HttpPost("punch-time"), OwnPage("own-attendance")]
     public async Task<IActionResult> PunchTime([FromForm] Guid requestId, [FromForm] bool checkIn)
     {
         if (!ModelState.IsValid || !Request.Form.ContainsKey("CheckIn")) return BadRequest(new { message = "Invalid attendance action." });
@@ -237,7 +244,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         catch (AttendanceError e) { return BadRequest(new { message = e.Message }); }
     }
 
-    [HttpPost("punch-location")]
+    [HttpPost("punch-location"), OwnPage("own-attendance")]
     public async Task<IActionResult> PunchLocation([FromForm] double latitude, [FromForm] double longitude)
     {
         if (!ModelState.IsValid || (!FaceOnlyTest && (!Request.Form.ContainsKey("Latitude") || !Request.Form.ContainsKey("Longitude"))))
@@ -246,7 +253,7 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         catch (AttendanceError e) { return BadRequest(new { message = e.Message }); }
     }
 
-    [HttpPost("punch-camera"), RequestSizeLimit(800000)]
+    [HttpPost("punch-camera"), RequestSizeLimit(800000), OwnPage("own-attendance")]
     public async Task<IActionResult> PunchCamera([FromForm] byte[]? frame, [FromForm] Guid requestId,
         [FromForm] bool checkIn, [FromForm] string? ticket)
     {

@@ -278,14 +278,14 @@ public sealed class SalaryController(Accounts db, SalaryService salary, TimeProv
     // ----- Payslips: every employee, only their own and only final ones -----
     private Task<int?> Own() => db.Set<Employee>().Where(e => e.UserId == Actor).Select(e => (int?)e.Id).SingleOrDefaultAsync();
 
-    [HttpGet("my")]
+    [HttpGet("my"), OwnPage("own-payslips")]
     public async Task<IActionResult> My()
     {
         ViewBag.Linked = await Own() != null;
         return View(await Own() is { } id ? (await salary.Advances(id)).Where(a => a.Left > 0).ToArray() : []);
     }
 
-    [HttpGet("my/data")]
+    [HttpGet("my/data"), OwnPage("own-payslips")]
     public async Task<IActionResult> MyData()
     {
         var me = await Own();
@@ -301,7 +301,7 @@ public sealed class SalaryController(Accounts db, SalaryService salary, TimeProv
         if (slip == null) return NotFound();
         var run = await db.Set<SalaryRun>().AsNoTracking().SingleAsync(r => r.Id == slip.RunId);
         var manager = await HttpContext.Can(Payroll, "View");
-        if (!manager && (run.Status != SalaryRun.Final || slip.EmployeeId != await Own())) return NotFound();
+        if (!manager && (run.Status != SalaryRun.Final || slip.EmployeeId != await Own() || !await HttpContext.Owns("own-payslips"))) return NotFound();
         ViewBag.Run = run;
         ViewBag.Manager = manager;
         ViewBag.Office = await db.Set<Office>().AsNoTracking().FirstOrDefaultAsync(o => o.Name == run.Company);

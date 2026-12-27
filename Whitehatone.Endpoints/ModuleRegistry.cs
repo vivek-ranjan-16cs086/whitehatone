@@ -20,14 +20,35 @@ public sealed partial class AccessPolicy
             .Select(m => saved.TryGetValue(m.Key, out var r) ? m with { Title = r.Name, Group = PermissionCatalog.Group(r.Category ?? m.Group) } : m);
         var added = rows.Where(r => On(r) && !PermissionCatalog.BuiltIn(r.Code!) && !PermissionCatalog.Retired.Contains(r.Code!))
             .Select(r => new PermissionModule(r.Code!, r.Name, PermissionCatalog.Group(r.Category), PermissionCatalog.Lists, true, true));
-        return [..builtIn, ..added];
+        return [..PermissionCatalog.OwnPages, ..builtIn, ..added];
+    }
+
+    /// <summary>The own pages that are switched off for this employee. A page is off only when every role of the employee has it off.</summary>
+    public async Task<HashSet<string>> HiddenOwnPages(string actor)
+    {
+        try
+        {
+            if (await Administrator(actor)) return [];
+            var roles = await (from employee in db.Set<Employee>()
+                               join member in Live on employee.Id equals member.EmployeeId
+                               join role in Live on member.RoleId equals (int?)role.Id
+                               where employee.UserId == actor && member.Page == "employee-roles" && role.Page == "roles"
+                               select role.Id).Distinct().ToListAsync();
+            if (roles.Count == 0) return [];
+            var off = await (from grant in Live
+                             join permission in Live on grant.PermissionId equals (int?)permission.Id
+                             where grant.Page == "role-permissions" && permission.Page == "permissions" && permission.Action == PermissionCatalog.Off
+                             select new { grant.RoleId, permission.Module }).ToListAsync();
+            return PermissionCatalog.OwnPages.Select(p => p.Key).Where(key => roles.All(role => off.Any(o => o.RoleId == role && o.Module == key))).ToHashSet();
+        }
+        catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { return []; }
     }
 
     /// <summary>Every name a permission record may refer to, including pages without a row on the permission screen.</summary>
     public async Task<Dictionary<string, string>> ModuleTitles()
     {
         var titles = new Dictionary<string, string>(PermissionCatalog.Titles);
-        foreach (var module in await Modules()) titles[module.Key] = module.Title;
+        foreach (var module in (await Modules()).Where(m => !m.Own)) titles[module.Key] = module.Title;
         return titles;
     }
 }

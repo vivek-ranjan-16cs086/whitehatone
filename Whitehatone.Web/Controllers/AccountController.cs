@@ -33,7 +33,7 @@ public class AccountController(Accounts db, UserManager<IdentityUser> users) : C
         return true;
     }
 
-    [HttpGet("profile")]
+    [HttpGet("profile"), OwnPage("own-profile")]
     public async Task<IActionResult> Profile()
     {
         var user = await users.GetUserAsync(User);
@@ -42,7 +42,7 @@ public class AccountController(Accounts db, UserManager<IdentityUser> users) : C
         return View(new EditProfile { DisplayName = profile.Name ?? "", Phone = user.PhoneNumber });
     }
 
-    [HttpPost("profile")]
+    [HttpPost("profile"), OwnPage("own-profile")]
     public async Task<IActionResult> Profile(EditProfile model)
     {
         if (!ModelState.IsValid) return View(model);
@@ -57,10 +57,10 @@ public class AccountController(Accounts db, UserManager<IdentityUser> users) : C
         return RedirectToAction(nameof(Profile));
     }
 
-    [HttpGet("photo")]
+    [HttpGet("photo"), OwnPage("own-profile")]
     public IActionResult Photo() => View();
 
-    [HttpPost("photo"), RequestSizeLimit(350000)]
+    [HttpPost("photo"), RequestSizeLimit(350000), OwnPage("own-profile")]
     public async Task<IActionResult> Photo(IFormFile? image, bool remove)
     {
         var user = await users.GetUserAsync(User);

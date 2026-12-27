@@ -221,7 +221,7 @@ public sealed class LeaveController(Accounts db, LeaveService leave, TimeProvide
     }
 
     // ----- My leave: every employee, only their own records -----
-    [HttpGet("my")]
+    [HttpGet("my"), OwnPage("own-leave")]
     public async Task<IActionResult> My()
     {
         if (await leave.Own(Actor) is not { } me) return View(Array.Empty<LeaveBalance>());
@@ -231,7 +231,7 @@ public sealed class LeaveController(Accounts db, LeaveService leave, TimeProvide
         return View(await leave.Balances(leave.Today.Year, me.Id));
     }
 
-    [HttpGet("my/data")]
+    [HttpGet("my/data"), OwnPage("own-leave")]
     public async Task<IActionResult> MyData()
     {
         var me = await leave.Own(Actor);
@@ -242,7 +242,7 @@ public sealed class LeaveController(Accounts db, LeaveService leave, TimeProvide
                                            select new { r.Id, Policy = p.Name, r.StartDate, r.EndDate, r.Days, r.Reason, r.Status }).ToArrayAsync());
     }
 
-    [HttpGet("my/apply")]
+    [HttpGet("my/apply"), OwnPage("own-leave")]
     public async Task<IActionResult> Apply()
     {
         if (await leave.Own(Actor) is not { } me) return RedirectToAction(nameof(My));
@@ -251,7 +251,7 @@ public sealed class LeaveController(Accounts db, LeaveService leave, TimeProvide
         return Editor("RequestForm", "Apply for leave", "/leave/my");
     }
 
-    [HttpPost("my")]
+    [HttpPost("my"), OwnPage("own-leave")]
     public async Task<IActionResult> SendMine([FromForm] LeaveInput input)
     {
         if (await leave.Own(Actor) is not { } me) return BadRequest("No employee record is linked to this account.");
@@ -259,7 +259,7 @@ public sealed class LeaveController(Accounts db, LeaveService leave, TimeProvide
         return Ok(new { (await leave.Save(Actor, 0, input with { EmployeeId = me.Id })).Id });
     }
 
-    [HttpPost("my/{id:int}/cancel")]
+    [HttpPost("my/{id:int}/cancel"), OwnPage("own-leave")]
     public async Task<IActionResult> CancelMine(int id)
     {
         await leave.Withdraw(Actor, id);

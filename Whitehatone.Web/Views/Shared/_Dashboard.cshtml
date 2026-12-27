@@ -4,6 +4,8 @@
     Layout = null;
     var account = await AccountDisplay.Load(Accounts, User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     var role = User.IsInRole("SuperAdmin") ? "Super Admin" : User.FindFirstValue(ClaimTypes.Role) ?? "Member";
+    var ownPunch = await Context.Owns("own-attendance");
+    var ownProfile = await Context.Owns("own-profile");
     var managesAttendance = User.IsInRole("SuperAdmin") || User.IsInRole("HR");
     var attendancePath = Context.Request.Path.Value?.TrimEnd('/') ?? "";
     var ownAttendance = new[] { "/attendance", "/attendance/punch", "/attendance/history", "/attendance/my-shift", "/attendance/register-face" }.Contains(attendancePath, StringComparer.OrdinalIgnoreCase);
@@ -79,11 +81,14 @@
     <details>
         <summary title="@User.Identity?.Name"><span class="avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span><span>@(account.Name ?? role)</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#down"/></svg></summary>
         <div class="dropdown">
-            <a href="/account/profile">Edit profile</a>
-            <a href="/account/photo">Profile photo</a>
+            @if (ownProfile)
+            {
+                <a href="/account/profile">Edit profile</a>
+                <a href="/account/photo">Profile photo</a>
+            }
             <a href="/account/password">Change password</a>
             @if (managesAttendance) { <a href="/dashboard">View dashboard</a> }
-            @if (!User.IsInRole("SuperAdmin")) { <a href="/attendance/punch">Record attendance</a> }
+            @if (!User.IsInRole("SuperAdmin") && ownPunch) { <a href="/attendance/punch">Record attendance</a> }
             <form id="logout" method="post" action="/logout" asp-antiforgery="true"><button>Sign out</button></form>
         </div>
     </details>
@@ -95,8 +100,8 @@
 @if (!managesAttendance)
 {
     <nav class="employee-bottom-nav" aria-label="Employee navigation">
-        <a href="/attendance/punch" aria-current="@(attendancePath is "/attendance" or "/attendance/punch" ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Home</a>
-        <a href="/account/profile" aria-current="@(attendancePath.StartsWith("/account", StringComparison.OrdinalIgnoreCase) ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>Profile</a>
+        <a href="@(ownPunch ? "/attendance/punch" : "/attendance")" aria-current="@(attendancePath is "/attendance" or "/attendance/punch" ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#grid"/></svg>Home</a>
+        <a href="@(ownProfile ? "/account/profile" : "/account/password")" aria-current="@(attendancePath.StartsWith("/account", StringComparison.OrdinalIgnoreCase) ? "page" : null)"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>@(ownProfile ? "Profile" : "Password")</a>
         <button type="button" id="employee-more" aria-controls="rail" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#menu"/></svg>More</button>
     </nav>
 }

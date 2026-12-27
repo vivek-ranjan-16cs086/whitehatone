@@ -14,6 +14,7 @@ else
     var lastOut = punches.LastOrDefault(p => !p.CheckIn);
     var nextIn = punches.LastOrDefault()?.CheckIn != true;
     var canPunch = Model.ClockInNotice == null && (!nextIn || punches.Length == 0 || Model.Shift.MultiplePunches);
+    var (ownHistory, ownShift, ownProfile) = (await Context.Owns("own-history"), await Context.Owns("own-shift"), await Context.Owns("own-profile"));
     var cameraAvailable = ViewBag.FaceEnabled == true && FaceConfig.GetValue<bool>("Face:LivenessValidated");
     var account = await AccountDisplay.Load(Accounts, Model.Employee.UserId);
     var weekStart = day.Day.AddDays(-(((int)day.Day.DayOfWeek + 6) % 7));
@@ -25,7 +26,7 @@ else
         <div class="attendance-home-intro">
             <span class="avatar attendance-home-avatar" aria-hidden="true">@if (account.Photo != null) { <img src="data:image/png;base64,@account.Photo" alt=""> } else { <svg viewBox="0 0 24 24"><use href="#portrait"/></svg> }</span>
             <div><h1>Hi @Model.Employee.Name</h1><p>@Model.Shift.Name · @Model.Office.Name</p></div>
-            <a class="attendance-home-profile" href="/account/profile" aria-label="Edit profile" title="Edit profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg></a>
+            @if (ownProfile) { <a class="attendance-home-profile" href="/account/profile" aria-label="Edit profile" title="Edit profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg></a> }
         </div>
         @if ((ViewBag.Error ?? TempData["Error"]) is string error) { <p class="notice error" role="alert">@error</p> }
         else if (TempData["Saved"] is string saved) { <p class="notice" role="status">@saved</p> }
@@ -69,7 +70,7 @@ else
                     }
                 </section>
                 <section class="attendance-home-week" aria-labelledby="schedule-title">
-                    <div class="attendance-home-section-heading"><div><h2 id="schedule-title">My Job Schedule</h2><p>@Model.Shift.Name · Starts @Model.Shift.Start.ToString("hh:mm tt")</p></div><a href="/attendance/history" aria-label="Attendance calendar"><span>@day.Day.ToString("MMM yyyy")</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg></a></div>
+                    <div class="attendance-home-section-heading"><div><h2 id="schedule-title">My Job Schedule</h2><p>@Model.Shift.Name · Starts @Model.Shift.Start.ToString("hh:mm tt")</p></div>@if (ownHistory) { <a href="/attendance/history" aria-label="Attendance calendar"><span>@day.Day.ToString("MMM yyyy")</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg></a> }</div>
                     <div class="attendance-week-strip">
                         @for (var i = 0; i < 7; i++)
                         {
@@ -85,7 +86,7 @@ else
             </div>
             <div class="attendance-home-side">
                 <section class="attendance-home-log" aria-labelledby="punch-log-title">
-                    <div class="attendance-home-section-heading"><div><h2 id="punch-log-title">Punch Log</h2><p>Today's recorded activity</p></div><a href="/attendance/history">History</a></div>
+                    <div class="attendance-home-section-heading"><div><h2 id="punch-log-title">Punch Log</h2><p>Today's recorded activity</p></div>@if (ownHistory) { <a href="/attendance/history">History</a> }</div>
                     @if (punches.Length == 0) { <p class="attendance-home-empty">Your clock-ins and clock-outs will appear here.</p> }
                     else
                     {
@@ -97,15 +98,18 @@ else
                         </ol>
                     }
                 </section>
+                @if (ownHistory || ownShift || ownProfile)
+                {
                 <section class="attendance-home-quick" aria-labelledby="quick-title">
                     <div class="attendance-home-section-heading"><h2 id="quick-title">Quick Actions</h2></div>
                     <nav class="attendance-quick-actions" aria-label="Quick Actions">
-                        <a href="/attendance/history"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg>Attendance history</a>
-                        <a href="/attendance/my-shift"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg>My shift</a>
-                        <a href="/account/profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>Edit profile</a>
-                        <a href="/account/photo"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#camera"/></svg>Profile photo</a>
+                        @if (ownHistory) { <a href="/attendance/history"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg>Attendance history</a> }
+                        @if (ownShift) { <a href="/attendance/my-shift"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#clock"/></svg>My shift</a> }
+                        @if (ownProfile) { <a href="/account/profile"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>Edit profile</a>
+                        <a href="/account/photo"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#camera"/></svg>Profile photo</a> }
                     </nav>
                 </section>
+                }
             </div>
         </div>
     </div>

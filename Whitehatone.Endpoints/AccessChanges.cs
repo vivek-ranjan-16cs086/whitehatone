@@ -150,8 +150,9 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
         if (fields.Contains("Company") || r.Page is "modules" or "roles") companies.Add(r.Company);
         Require(companies.Count > 0 && companies.All(c => !string.IsNullOrWhiteSpace(c) && c == companies[0]),"All selections must belong to one company.");
         r.Company = companies[0];
-        if (fields.Contains("Module")) Require(r.Module != null && (await policy.ModuleTitles()).ContainsKey(r.Module),"Choose a module.");
-        if (fields.Contains("Action")) Require(AccessCatalog.Actions.Contains(r.Action),"Choose an action.");
+        var own = r.Page == "permissions" && r.Action == PermissionCatalog.Off && PermissionCatalog.OwnPages.Any(p => p.Key == r.Module);
+        if (fields.Contains("Module")) Require(r.Module != null && (own || (await policy.ModuleTitles()).ContainsKey(r.Module)),"Choose a module.");
+        if (fields.Contains("Action")) Require(own || AccessCatalog.Actions.Contains(r.Action),"Choose an action.");
         if (fields.Contains("Scope")) Require(AccessCatalog.Scopes.Contains(r.Scope),"Choose a scope.");
         if (r.Page == "responsibilities") Require(AccessCatalog.Frequencies.Contains(r.Frequency),"Choose a frequency.");
         if (r.Page == "authorities") Require(r.Action is "Approve" or "Reject","Choose Approve or Reject.");

@@ -70,7 +70,7 @@ internal static class AccessChecks
         Require(!await db.Set<AccessRecord>().AnyAsync(r=>r.Page=="modules"),"only an administrator registers modules");
         var role=await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page=="roles" && r.Code=="CLERK");
         async Task<RoleAccess> Load() => await changes.RoleAccess("root",role.Id) ?? throw new Exception("Missing role.");
-        async Task Save(params string[] cells) => await changes.SaveRoleAccess("root",role.Id,new((await Load()).Version,cells));
+        async Task Save(params string[] cells) => await changes.SaveRoleAccess("root",role.Id,new((await Load()).Version,[..cells,..PermissionCatalog.OwnPages.Select(p=>p.Key+"/View")]));
         await changes.SaveEmployeeRole("root",3,new(role.Id,[]));
         await Save("attendance/View","asset-records/View");
         await changes.RegisterModules("root");
@@ -445,8 +445,11 @@ internal static class AccessChecks
         }
         db.ChangeTracker.Clear();
         var role=await changes.Apply("root","roles","save",0,new AccessRecord{Name="Clerk",Code="CLERK"});
-        async Task<RoleAccess> Load() => await changes.RoleAccess("root",role.Id) ?? throw new Exception("Missing role.");
-        async Task<RoleAccess> Save(params string[] cells) => await changes.SaveRoleAccess("root",role.Id,new((await Load()).Version,cells));
+        // The own pages are on for every role; the checks below look at the other modules.
+        string[] own=[..PermissionCatalog.OwnPages.Select(p=>p.Key+"/View")];
+        RoleAccess Rest(RoleAccess access){Require(own.All(access.Cells.Contains),"own pages start switched on");return access with{Cells=[..access.Cells.Except(own)]};}
+        async Task<RoleAccess> Load() => Rest(await changes.RoleAccess("root",role.Id) ?? throw new Exception("Missing role."));
+        async Task<RoleAccess> Save(params string[] cells) => Rest(await changes.SaveRoleAccess("root",role.Id,new((await Load()).Version,[..cells,..own])));
         var empty=await Load();
         Require(empty.Cells.Length==0 && !empty.Locked,"a new role starts without ticks");
         var saved=await Save("attendance/Edit","documents/Delete","documents/View");
@@ -474,6 +477,19 @@ internal static class AccessChecks
         Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View","attendance/Edit"]) && await policy.HasGrant("u3","documents","Restore"),"ticks reach the employee");
         await Reject<AccessConflict>(()=>changes.SaveEmployeeRole("root",3,new(null,[])));
         await Reject<AccessDenied>(()=>changes.SaveEmployeeRole("u3",3,new(null,[role.Id])));
+
+        // Own pages: only switching off is stored, it reaches the employee at once, and switching on again removes it.
+        Require((await policy.HiddenOwnPages("u3")).Count==0 && (await policy.HiddenOwnPages("root")).Count==0,"own pages are on");
+        async Task<RoleAccess> Own(params string[] off){var now=(await changes.RoleAccess("root",role.Id))!;return await changes.SaveRoleAccess("root",role.Id,new(now.Version,[..now.Cells.Union(own).Except(off.Select(k=>k+"/View"))]));}
+        for(var round=0;round<2;round++)
+        {
+            Require(!(await Own("own-payslips","own-attendance")).Cells.Contains("own-payslips/View"),"an own page is switched off");
+            Require((await policy.HiddenOwnPages("u3")).SetEquals(["own-payslips","own-attendance"]) && (await policy.ModuleGrants("u3")).IsSupersetOf(["attendance/View","attendance/Edit"]),"only that page goes");
+            Require((await policy.HiddenOwnPages("u2")).Count==0 && !(await policy.ModuleTitles()).ContainsKey("own-leave"),"other roles keep it");
+            await Own();
+            Require((await policy.HiddenOwnPages("u3")).Count==0 && (await policy.ModuleGrants("u3")).SetEquals(["attendance/View","attendance/Edit"]),"it is switched on again");
+        }
+        db.ChangeTracker.Clear();
 
         // A narrower scope set in the individual editor survives an unrelated save and is used for new ticks of that module.
         foreach(var row in await db.Set<AccessRecord>().Where(r=>r.Page=="role-permissions" && r.RoleId==role.Id && r.Name.Contains("documents")).ToListAsync()) row.Scope="Department";

@@ -5,7 +5,7 @@
 @{
     var config = new { page = Model, columns = AccessExport.GridColumns(Model), fields = AccessChanges.Fields[Model], modules = await Policy.ModuleTitles(), actions = AccessCatalog.Actions, scopes = AccessCatalog.Scopes, frequencies = AccessCatalog.Frequencies, groups = Model switch
         {
-            "modules" => PermissionCatalog.Groups.Union((await Policy.Modules()).Select(m => m.Group).Order(), StringComparer.OrdinalIgnoreCase),
+            "modules" => PermissionCatalog.Groups.Union((await Policy.Modules()).Where(m => !m.Own).Select(m => m.Group).Order(), StringComparer.OrdinalIgnoreCase),
             "company-policies" => CompanySetup.PolicyTypes.Union(await Policy.Used(Model), StringComparer.OrdinalIgnoreCase),
             _ => null
         },
