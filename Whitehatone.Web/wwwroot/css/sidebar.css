@@ -20,9 +20,9 @@
 #rail nav summary::after { flex:none; margin-left:auto; opacity:.6; transition:transform .15s; }
 #rail nav .nav-group-label, #rail nav .nav-link-label { display:block; flex:1; min-width:0; max-width:none; white-space:normal; overflow:visible; }
 
-/* Links fill the whole width with square corners; a thin line ties them to the icon of their group. */
-#rail nav details > a { position:relative; width:auto; min-height:36px; margin:0; padding:8px 16px 8px 47px; gap:11px; border-radius:0; color:#c5cbe3; font-size:12.5px; line-height:1.4; transition:background .15s,color .15s; }
-#rail nav details > a::before { content:""; position:absolute; left:31px; top:0; bottom:0; width:1px; background:#ffffff26; }
+/* A thin line under the icon of the group ties its links together. Their background starts at that line. */
+#rail nav details > a { position:relative; width:auto; min-height:36px; margin:0 0 0 31px; padding:8px 16px; gap:11px; border-radius:0; color:#c5cbe3; font-size:12.5px; line-height:1.4; transition:background .15s,color .15s; }
+#rail nav details > a::before { content:""; position:absolute; left:0; top:0; bottom:0; width:1px; background:#ffffff26; }
 #rail nav details > a:last-child::before { bottom:50%; }
 #rail nav details > a .ui-icon { width:15px; height:15px; flex:0 0 15px; opacity:.75; }
 #rail nav details > a:hover { background:#ffffff12; color:white; }
@@ -40,15 +40,15 @@
     body:not(.expanded) #rail nav :is(.nav-group-label,.nav-link-label) { display:none; }
     body:not(.expanded) #rail nav :is(summary,.nav-direct) { justify-content:center; padding:5px 0; }
     body:not(.expanded) #rail nav summary::after { display:none; }
-    body:not(.expanded) #rail nav details > a { justify-content:center; min-height:38px; padding:8px 0; }
+    body:not(.expanded) #rail nav details > a { justify-content:center; min-height:38px; margin:0; padding:8px 0; }
     body:not(.expanded) #rail nav details > a::before { content:none; }
     body:not(.expanded) #rail .bottom button { padding:6px 2px; gap:4px; font-size:10px; }
 }
 @media(prefers-reduced-motion:reduce) { #rail nav :is(a,summary,.ui-icon), #rail nav summary::after { transition:none; } }
 
-/* One flat blue; the open group is a lighter layer on it, white icons, red menu button and account. */
+/* The top strip is a darker blue than the menu; the open group is a lighter layer on it, white icons, red menu button and account. */
 #rail { background:var(--brand); }
-#rail .identity { background:transparent; }
+#rail .identity { background:var(--brand-dark); }
 #rail .online i { background:#cfd4ea; }
 #rail .online { color:#cfd4ea; }
 #rail nav :is(summary,.nav-direct) .ui-icon { background:#ffffff1f; color:white; }
@@ -56,8 +56,8 @@
 #rail nav :is(details[open] > summary,.nav-direct.selected) .ui-icon { background:var(--red); color:white; }
 #rail .bottom .ui-icon, #rail .bottom svg { color:white; }
 #rail .bottom button:hover :is(.ui-icon,svg) { color:white; }
-.page > header { background:var(--brand); border-bottom-color:var(--brand); }
+.page > header { background:var(--brand-dark); border-bottom-color:var(--brand-dark); }
 .page > header .brand { color:white; }
-.page > header .brand svg { background:white; color:var(--brand); }
+.page > header .brand svg { background:white; color:var(--brand-dark); }
 .page > header :is(#toggle,summary) { background:var(--red); color:white; }
 .page > header :is(#toggle:hover,summary:hover,details[open] summary) { background:var(--red-hover); }
