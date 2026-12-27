@@ -13,7 +13,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
     public static readonly Dictionary<string,string[]> Fields = new()
     {
         ["modules"] = ["Name","Category","Description","Active"],
-        ["roles"] = ["Name","Code","Description","Active","IsSystem"],
+        ["roles"] = ["Name","Code","Description","Active"],
         ["permissions"] = ["Module","Action","Company","Description"],
         ["role-permissions"] = ["RoleId","PermissionId","Scope"],
         ["responsibilities"] = ["Name","Code","Company","Description","Department","Designation","RoleId","Category","Priority","Frequency","Outcome","Kpi","ManagerId","EffectiveDate"],

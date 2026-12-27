@@ -214,6 +214,16 @@ internal static class AccessChecks
         var locked=await changes.RoleAccess("root",system.Id);
         await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.SaveRoleAccess("root",system.Id,new(locked!.Version,[])));
         Require(locked!.Locked,"the system role is locked");
+        // Only Super Admin is a system role; any other protected role is released.
+        db.Add(new AccessRecord{Page="roles",Name="Developer",Code="developer",IsSystem=true,Revision=1});await db.SaveChangesAsync();
+        await changes.ReleaseRoles("u3");
+        Require(await db.Set<AccessRecord>().AnyAsync(r=>r.Code=="developer" && r.IsSystem),"only an administrator releases roles");
+        await changes.ReleaseRoles("root");db.ChangeTracker.Clear();
+        var developer=await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page=="roles" && r.Code=="developer");
+        Require(!developer.IsSystem && (await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Id==system.Id)).IsSystem,"only Super Admin stays protected");
+        await changes.SaveRoleAccess("root",developer.Id,new((await changes.RoleAccess("root",developer.Id))!.Version,["documents/View"]));
+        Require(!(await changes.Apply("root","roles","save",0,new AccessRecord{Name="Tester",IsSystem=true})).IsSystem,"the form cannot protect a role");
+        db.ChangeTracker.Clear();
 
         await changes.SaveEmployeeRole("root",3,new(role.Id,[]));
         Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View","attendance/Edit"]) && await policy.HasGrant("u3","documents","Restore"),"ticks reach the employee");
@@ -306,7 +316,7 @@ internal static class AccessChecks
             throw new Exception("Expected " + typeof(T).Name);
         }
         await Reject<AccessDenied>(()=>changes.Apply("u2","roles","save",0,new AccessRecord{Name="Unapproved",Code="NO"}));
-        var protectedRole=await changes.Apply("root","roles","save",0,new AccessRecord{Name="System administrator",Code="SUPERADMIN",IsSystem=true});
+        var protectedRole=new AccessRecord{Page="roles",Name="System administrator",Code="SUPERADMIN",IsSystem=true,Revision=1};db.Add(protectedRole);await db.SaveChangesAsync();
         await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","roles","archive",protectedRole.Id,protectedRole));
         await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","employee-roles","save",0,new AccessRecord{RoleId=protectedRole.Id,EmployeeId=2}));
         await Reject<AccessConflict>(()=>changes.Apply("root","roles","archive",100,new AccessRecord{Revision=0}));

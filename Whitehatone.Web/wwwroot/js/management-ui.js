@@ -7,7 +7,7 @@
         svg.setAttribute("aria-hidden", "true");
         svg.classList.add("ui-icon");
         const use = document.createElementNS(svg.namespaceURI, "use");
-        use.setAttribute("href", "/icons/hr.svg#" + name);
+        use.setAttribute("href", (document.documentElement.dataset.icons || "/icons/hr.svg") + "#" + name);
         svg.append(use);
         return svg;
     }

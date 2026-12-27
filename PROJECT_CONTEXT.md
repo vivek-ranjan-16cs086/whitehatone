@@ -123,7 +123,7 @@ Role management should follow the reference’s compact **Modules** and **Operat
 
 - Maintain a short module registry containing the display name, navigation group, URL, icon, and sort order. Do not expose technical controller or route names.
 - Provide one compact Operations/Permissions screen where an administrator selects a role and assigns module actions in a grouped matrix.
-- The permission matrix has only the columns **All**, **View**, **Create**, **Edit**, and **Delete**, in equal centered columns with one box per cell and a dash where an action does not exist. Do not add Approve or Export columns. SuperAdmin is never listed in the role dropdown.
+- The permission matrix has only the columns **All**, **View**, **Create**, **Edit**, and **Delete**, in equal centered columns with one box per cell and a dash where an action does not exist. Do not add Approve or Export columns. Each heading has its box directly below it, each group row has a box per column, and module names are indented under their group. SuperAdmin is never listed in the role dropdown and is the only system role; no other role can be protected.
 - Sidebar links fill the full width: no outer gap and no rounded corners.
 - Provide Select all / Clear all per module/group and a concise summary of selected permissions.
 - Make role assignment simple from the employee/user record: choose one clear role from a searchable select, show the current role, and save explicitly.

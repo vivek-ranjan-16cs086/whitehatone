@@ -18,21 +18,22 @@
         <div class="role-access-scroll"><table>
             <thead><tr>
                 <th scope="col">Module</th>
-                <th scope="col"><label><input type="checkbox" data-all> All</label></th>
+                <th scope="col"><label>All <input type="checkbox" data-all aria-label="Everything for every module"></label></th>
                 @foreach (var column in PermissionCatalog.Columns)
                 {
-                    <th scope="col"><label><input type="checkbox" data-all data-column="@column" aria-label="@column for every module"> @column</label></th>
+                    <th scope="col"><label>@column <input type="checkbox" data-all data-column="@column" aria-label="@column for every module"></label></th>
                 }
             </tr></thead>
             @foreach (var group in (await Policy.Modules()).GroupBy(m => m.Group))
             {
                 <tbody>
-                    @if (group.Count() > 1)
-                    {
-                        <tr class="role-access-group"><th scope="rowgroup">@group.Key</th>
-                            <td><input type="checkbox" data-all data-group="@group.Key" aria-label="All of @group.Key"></td>
-                            <td colspan="@PermissionCatalog.Columns.Length"></td></tr>
-                    }
+                    <tr class="role-access-group"><th scope="rowgroup">@group.Key</th>
+                        <td><input type="checkbox" data-all data-group="@group.Key" aria-label="All of @group.Key"></td>
+                        @foreach (var column in PermissionCatalog.Columns)
+                        {
+                            <td>@if (group.Any(m => m.Columns.Contains(column))) { <input type="checkbox" data-all data-group="@group.Key" data-column="@column" aria-label="@column for all of @group.Key"> }</td>
+                        }
+                    </tr>
                     @foreach (var module in group)
                     {
                         <tr><th scope="row">@module.Title</th>

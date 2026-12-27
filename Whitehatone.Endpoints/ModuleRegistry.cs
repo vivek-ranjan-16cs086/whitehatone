@@ -33,6 +33,14 @@ public sealed partial class AccessPolicy
 
 public sealed partial class AccessChanges
 {
+    /// <summary>Only Super Admin is a system role. Roles that were marked as protected on the former role form become ordinary roles.</summary>
+    public async Task ReleaseRoles(string actor)
+    {
+        if (!await policy.Administrator(actor)) return;
+        var roles = await db.Set<AccessRecord>().Where(r => r.Page == "roles" && r.IsSystem && r.Code != "SUPERADMIN").ToListAsync();
+        foreach (var role in roles) await Write(actor, role, "save", r => r.IsSystem = false);
+    }
+
     /// <summary>Adds list rows for built-in modules that have none yet, so they can be renamed, switched off or deleted.</summary>
     public async Task RegisterModules(string actor)
     {

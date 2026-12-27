@@ -216,6 +216,8 @@ CREATE TRIGGER hr_access_audit_no_delete BEFORE DELETE ON hr_access_audit FOR EA
 INSERT INTO hr_access_records(Page,Name,Code,Description,Company,IsSystem,Revision,CreatedBy,UpdatedBy,CreatedAt,UpdatedAt)
 SELECT 'roles','Super Admin','SUPERADMIN','Protected Identity administrator','WhitehatOne',TRUE,1,'migration','migration',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)
 WHERE NOT EXISTS (SELECT 1 FROM hr_access_records WHERE Page='roles' AND Company='WhitehatOne' AND Code='SUPERADMIN');
+-- Only Super Admin is a system role.
+UPDATE hr_access_records SET IsSystem=FALSE,Revision=Revision+1 WHERE Page='roles' AND IsSystem AND Code<>'SUPERADMIN';
 -- Module groups use the sidebar names; "People" is the former name of Employees.
 UPDATE hr_access_records SET Category='Employees' WHERE Page='modules' AND Category='People';
 

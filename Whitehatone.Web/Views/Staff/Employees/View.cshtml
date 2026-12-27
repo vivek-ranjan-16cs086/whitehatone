@@ -53,9 +53,9 @@
                         @if (kind.HasActions)
                         {
                         <td>
-                            @if (kind.Page == "documents") { <a class="ui-action ui-action-icon" title="Download" href="/access/documents/file/@row.Id"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#download"/></svg><span class="visually-hidden">Download @row.Name</span></a> }
-                            @if (kind.Editable.Contains(row.Id)) { <a class="ui-action ui-action-icon" title="Edit" href="/access/@kind.Page/@row.Id/edit?employee=@person.Id"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#edit"/></svg><span class="visually-hidden">Edit @row.Name</span></a> }
-                            @if (kind.Removable.Contains(row.Id)) { <button class="ui-action ui-action-icon ui-action-delete" title="Delete" type="button" data-remove="@kind.Page/archive/@row.Id" data-revision="@row.Revision"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons/hr.svg#close"/></svg><span class="visually-hidden">Delete @row.Name</span></button> }
+                            @if (kind.Page == "documents") { <a class="ui-action ui-action-icon" title="Download" href="/access/documents/file/@row.Id"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="@(Context.IconFile())#download"/></svg><span class="visually-hidden">Download @row.Name</span></a> }
+                            @if (kind.Editable.Contains(row.Id)) { <a class="ui-action ui-action-icon" title="Edit" href="/access/@kind.Page/@row.Id/edit?employee=@person.Id"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="@(Context.IconFile())#edit"/></svg><span class="visually-hidden">Edit @row.Name</span></a> }
+                            @if (kind.Removable.Contains(row.Id)) { <button class="ui-action ui-action-icon ui-action-delete" title="Delete" type="button" data-remove="@kind.Page/archive/@row.Id" data-revision="@row.Revision"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="@(Context.IconFile())#close"/></svg><span class="visually-hidden">Delete @row.Name</span></button> }
                         </td>
                         }
                     </tr>

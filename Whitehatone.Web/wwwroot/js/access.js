@@ -64,7 +64,7 @@
     });
     const lower = key => key[0].toLowerCase()+key.slice(1);
     const labels = {RoleId:"Assigned role",EmployeeId:"Employee",PermissionId:"Permission",ResponsibilityId:"Responsibility",
-        ManagerId:"Reporting manager",IsSystem:"Protected system role",Active:"Status",Kpi:"KPI mapping",Outcome:"Expected outcome",EffectiveDate:"Effective date"};
+        ManagerId:"Reporting manager",Active:"Status",Kpi:"KPI mapping",Outcome:"Expected outcome",EffectiveDate:"Effective date"};
     const references = {RoleId:"roles",ResponsibilityId:"responsibilities",PermissionId:"permissions",ManagerId:"employees",EmployeeId:"employees",
         OfficeId:"offices",ShiftId:"shifts",Department:"departments",Designation:"designations"};
     if(cfg.page==="workforce"){references.Category="employment-types";labels.Category="Employment type";labels.EffectiveDate="Joining date";}
@@ -94,11 +94,10 @@
             const input=document.createElement(choices?"select":key==="Description" && wide?"textarea":"input"); input.name=key; input.disabled=readOnly;
             input.className=choices?"form-select":"form-control";
             if(choices) for(const c of choices) input.add(new Option(key==="Module"?cfg.modules[c]:key==="Active"?(c==="true"?"Active":"Inactive"):c,c));
-            if(key==="IsSystem") {input.type="checkbox"; input.className="form-check-input ms-2";input.checked=!!value;}
-            else if(key.endsWith("Id") || key==="Priority") {input.type="number";input.min=key==="Priority"?0:1;}
+            if(key.endsWith("Id") || key==="Priority") {input.type="number";input.min=key==="Priority"?0:1;}
             else if(key==="EffectiveDate") input.type="date";
             else if(key==="FileContent") {input.type="file";input.accept="image/png,image/jpeg";}
-            if(key!=="IsSystem" && value!=null) input.value=key==="EffectiveDate"?value.slice(0,10):value;
+            if(value!=null) input.value=key==="EffectiveDate"?value.slice(0,10):value;
             label.append(input); wrapper.append(label);
             if(cfg.page==="modules") input.required=key==="Name";
             if(own) {

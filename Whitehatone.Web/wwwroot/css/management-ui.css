@@ -173,9 +173,10 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #overview main .role-access :is(th,td):not(:first-child) { padding-inline:4px; border-left:1px solid #edf0f7; text-align:center; }
 #overview main .role-access :is(th,td):first-child { width:34%; padding-left:14px; }
 #overview main .role-access thead th { height:42px; border-bottom:1px solid var(--line); }
-#overview main .role-access .role-access-group td:last-child { border-left:0; }
-.role-access thead label { justify-content:center; gap:7px; }
-#overview main .role-access table input[type=checkbox] { display:inline-block; width:16px; height:16px; margin:0; }
+#overview main .role-access tbody tr:not(.role-access-group) th { padding-left:30px; font-weight:400; }
+#overview main .role-access thead th { height:58px; vertical-align:middle; }
+.role-access thead label { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; line-height:1.2; }
+#overview main .role-access table input[type=checkbox] { display:block; width:16px; height:16px; margin:0 auto; }
 .role-access-none { color:#b3bacb; }
 .role-access-records { border-top:1px solid var(--line); }
 .role-access-records > summary { padding:10px 14px; color:#63708a; font-size:12px; cursor:pointer; }
