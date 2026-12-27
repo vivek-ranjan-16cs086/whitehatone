@@ -227,8 +227,8 @@ static class HttpChecks
             var menu = Regex.Matches(full, "data-nav-group=\"([^\"]+)\".*?</details>", RegexOptions.Singleline).Select(g => System.Net.WebUtility.HtmlDecode(g.Groups[1].Value + ": " +
                 string.Join(", ", Regex.Matches(g.Value, "<a href=\"[^\"]+\" title=\"([^\"]+)\"").Select(m => m.Groups[1].Value)))).ToArray();
             if (!menu.SequenceEqual(agreed)) throw new Exception("Default modules: " + string.Join(" | ", menu));
-            foreach (var name in new[] { "Performance", "Assets", "Pay Adjustments", "Allocation &amp; Return" })
-                if (!full.Contains("-label\">" + name + "</span>")) throw new Exception("Sidebar short name: " + name);
+            foreach (var name in new[] { "Employee Management", "Attendance Management", "Payroll Management", "Performance Management", "Asset Management", "Pay Adjustments", "Allocation &amp; Return" })
+                if (!full.Contains("-label\">" + name + "</span>")) throw new Exception("Sidebar name: " + name);
             foreach (var module in pending) await http.GetStringAsync("/modules/" + module.Code);
             store.RemoveRange(pending);
             await store.SaveChangesAsync();

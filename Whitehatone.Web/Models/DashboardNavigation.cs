@@ -13,7 +13,7 @@ public sealed record NavigationLink(string Title, string Url, string Icon, strin
 public sealed record NavigationGroup(string Title, string Icon, NavigationLink[] Links)
 {
     public bool Direct => Links.Length == 1;
-    public string Label => DashboardNavigation.Short(Title);
+    public string Label => DashboardNavigation.GroupLabel(Title);
 }
 
 public static class DashboardNavigation
@@ -22,8 +22,13 @@ public static class DashboardNavigation
     // Shorter words shown in the sidebar so that a name fits on one line. The full name stays everywhere else.
     private static readonly Dictionary<string, string> ShortNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Performance Management"] = "Performance", ["Asset Management"] = "Assets", ["Reimbursements & Adjustments"] = "Pay Adjustments",
+        ["Reimbursements & Adjustments"] = "Pay Adjustments",
         ["Asset Allocation & Return"] = "Allocation & Return", ["Attendance & Leave Reports"] = "Attendance & Leave"
+    };
+    // The groups are stored under these names, so only the text in the sidebar says "Management".
+    public static string GroupLabel(string title) => title switch
+    {
+        "Employees" => "Employee Management", "Attendance" => "Attendance Management", "Payroll" => "Payroll Management", _ => Short(title)
     };
     public static string Short(string title) => ShortNames.GetValueOrDefault(title, title);
 
