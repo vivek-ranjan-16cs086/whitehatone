@@ -13,13 +13,14 @@ public sealed record PermissionModule(string Key, string Title, string Group, st
 public static class PermissionCatalog
 {
     /// <summary>The sidebar groups a module can be placed in. Groups typed by an administrator are added to the sidebar as well.</summary>
-    public static readonly string[] Groups = ["Access Management", "Employees", "Attendance", "My account"];
+    public static readonly string[] Groups = ["Company Management", "Access Management", "Employees", "Attendance", "My account"];
 
-    /// <summary>The group as the sidebar spells it. "People" is the former name of Employees.</summary>
+    /// <summary>The group as the sidebar spells it. "People" and "Organisation" are former names.</summary>
     public static string Group(string? name)
     {
         name = string.IsNullOrWhiteSpace(name) ? "Other" : name.Trim();
         if (name.Equals("People", StringComparison.OrdinalIgnoreCase)) return "Employees";
+        if (name.Equals("Organisation", StringComparison.OrdinalIgnoreCase)) return "Company Management";
         return Groups.FirstOrDefault(g => g.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? name;
     }
 
@@ -32,6 +33,9 @@ public static class PermissionCatalog
     // Roles, permissions and approval authority are deliberately absent: they stay with Super Admin.
     public static readonly PermissionModule[] Modules =
     [
+        new("companies", "Companies", "Company Management", Lists),
+        new("departments", "Departments", "Company Management", Lists),
+        new("company-policies", "Company policies", "Company Management", Lists),
         new("employees", "Employees & job roles", "Employees", Lists, true),
         new("workforce", "Employee profiles", "Employees", Lists),
         new("hierarchy", "Reporting hierarchy", "Employees", Lists),
@@ -42,14 +46,14 @@ public static class PermissionCatalog
         new("employee-devices", "Devices", "Employees", Lists),
         new("asset-records", "Assets", "Employees", Lists),
         new("attendance", "Attendance", "Attendance", Lists, true),
-        new("attendance-setup", "Shifts & offices", "Attendance", Lists, true),
+        new("attendance-setup", "Shifts & branches", "Attendance", Lists, true),
     ];
 
     /// <summary>Keys of modules that were removed. Databases may still hold their list rows and permissions.</summary>
     public static readonly string[] Retired =
     [
         "leave", "leave-records", "payroll", "salary-records", "performance", "performance-records", "tasks", "recruitment", "hr-requests",
-        "organisation", "companies", "branches", "locations", "departments", "designations", "teams", "employment-types", "grades"
+        "organisation", "branches", "locations", "designations", "teams", "employment-types", "grades"
     ];
 
     public static bool BuiltIn(string key) => Modules.Any(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase));

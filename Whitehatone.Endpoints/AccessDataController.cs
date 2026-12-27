@@ -35,6 +35,7 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
             "category" => descending ? query.OrderByDescending(r=>r.Category) : query.OrderBy(r=>r.Category),
             "description" => descending ? query.OrderByDescending(r=>r.Description) : query.OrderBy(r=>r.Description),
             "createdAt" when page!="workforce" => descending ? query.OrderByDescending(r=>r.CreatedAt) : query.OrderBy(r=>r.CreatedAt),
+            "effectiveDate" => descending ? query.OrderByDescending(r=>r.EffectiveDate) : query.OrderBy(r=>r.EffectiveDate),
             "active" => descending ? query.OrderByDescending(r=>r.Active) : query.OrderBy(r=>r.Active),
             "code" => descending ? query.OrderByDescending(r=>r.Code) : query.OrderBy(r=>r.Code),
             _ => descending ? query.OrderByDescending(r=>r.Name) : query.OrderBy(r=>r.Name)

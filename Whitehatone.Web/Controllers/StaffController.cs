@@ -117,6 +117,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         roster ??= await service.Directory();
         ViewBag.Offices = roster.Offices;
         ViewBag.Shifts = roster.Shifts;
+        ViewBag.Departments = await policy.Live.Where(r => r.Page == "departments").Select(r => r.Name).Distinct().OrderBy(n => n).ToArrayAsync();
         ViewBag.JobRoles = await service.JobRoles();
         ViewBag.FaceEnabled = service.FaceEnabled;
         ViewBag.Import = employee.Id == 0 && (await policy.Administrator(users.GetUserId(User)!) ||

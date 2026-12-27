@@ -189,6 +189,70 @@ internal static class AccessChecks
     }
 
     // The tick screen: one role, one save, no side effects on what was not changed.
+    private static async Task Companies(Accounts db, AccessPolicy policy, AccessChanges changes)
+    {
+        static void Require(bool valid,string message) { if(!valid) throw new Exception("Company setup: "+message); }
+        async Task Reject<T>(Func<Task> change) where T:Exception
+        {
+            try { await change(); }
+            catch(T) { db.ChangeTracker.Clear(); return; }
+            throw new Exception("Company setup: expected "+typeof(T).Name);
+        }
+        Task<AccessRecord> Add(string page,AccessRecord r)=>changes.Apply("root",page,"save",0,r);
+        async Task<AccessRecord> Row(string page,string name){db.ChangeTracker.Clear();return await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page==page && r.Name==name && !r.Archived);}
+        db.ChangeTracker.Clear();
+        await changes.RegisterCompanies("u3");
+        Require(!await db.Set<AccessRecord>().AnyAsync(r=>r.Page=="companies"),"only an administrator registers companies");
+        var used=await Workforce.Directory(db).Where(e=>!e.Archived && e.Department!="").Select(e=>new{e.Company,e.Department}).Distinct().ToListAsync();
+        await changes.RegisterCompanies("root");await changes.RegisterCompanies("root");db.ChangeTracker.Clear();
+        Require((await Row("companies","WhitehatOne")).Code=="WHO","the first company is listed");
+        foreach(var item in used)Require(await db.Set<AccessRecord>().CountAsync(r=>r.Page=="departments" && r.Company==item.Company && r.Name==item.Department)==1,"departments in use are listed once");
+
+        var acme=await Add("companies",new(){Name="Acme",Code="ACM",Company="Ignored"});
+        Require(acme.Company=="Acme","a company is its own company");
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Add("companies",new(){Name="Acme",Code="AC2"}));
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Add("companies",new(){Name="Beta",Code="not valid!"}));
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","companies","save",acme.Id,new(){Name="Renamed",Code="ACM",Revision=acme.Revision}));
+        var sales=await Add("departments",new(){Name="Field Sales",Company="Acme"});
+        Require(sales is {Code:"field-sales",Company:"Acme"},"a department gets its code from the name");
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Add("departments",new(){Name="Field sales",Company="Acme"}));
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Add("departments",new(){Name="Ops",Company="Nowhere"}));
+        await Reject<AccessConflict>(()=>changes.Apply("root","companies","archive",acme.Id,new(){Revision=acme.Revision}));
+        sales=await changes.Apply("root","departments","save",sales.Id,new(){Name="Sales team",Company="Acme",Revision=sales.Revision});
+        Require(sales.Code=="sales-team","an unused department can be renamed");
+        await changes.Apply("root","departments","archive",sales.Id,new(){Revision=sales.Revision});db.ChangeTracker.Clear();
+        await changes.Apply("root","companies","archive",acme.Id,new(){Revision=(await Row("companies","Acme")).Revision});db.ChangeTracker.Clear();
+        Require((await Add("companies",new(){Name="Acme",Code="ACM"})).Id==acme.Id,"adding a deleted company brings it back");
+
+        var busy=used[0];var department=await Row("departments",busy.Department!);
+        await Reject<AccessConflict>(()=>changes.Apply("root","departments","archive",department.Id,new(){Revision=department.Revision}));
+        await Reject<AccessConflict>(()=>changes.Apply("root","departments","save",department.Id,new(){Name="Other",Company=department.Company,Revision=department.Revision}));
+        // The former cleanup archived such rows; they return because employees use them.
+        (await db.Set<AccessRecord>().SingleAsync(r=>r.Id==department.Id)).Archived=true;await db.SaveChangesAsync();db.ChangeTracker.Clear();
+        await changes.RegisterCompanies("root");
+        Require((await Row("departments",busy.Department!)).Id==department.Id,"a department in use is restored");
+
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Add("company-policies",new(){Name="Leave rules",Category="Leave"}));
+        var rules=await Add("company-policies",new(){Name="Leave rules",Category="Leave",Description="Ask two weeks ahead.",EffectiveDate=new DateTime(2026,12,1),Active=false});
+        Require(rules is {Code:"leave-rules",Active:false},"policy saved");
+        await Reject<AccessDenied>(()=>changes.Apply("u3","company-policies","save",0,new(){Name="No",Category="Leave",Description="x"}));
+        // A ticked role may do exactly what is ticked, inside its own company.
+        var role=await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page=="roles" && r.Code=="CLERK");
+        await changes.SaveRoleAccess("root",role.Id,new((await changes.RoleAccess("root",role.Id))!.Version,["company-policies/Create"]));
+        await changes.SaveEmployeeRole("root",3,new(role.Id,[]));
+        var own=await changes.Apply("u3","company-policies","save",0,new(){Name="Desk rules",Category="General",Description="Keep it tidy."});
+        await Reject<AccessDenied>(()=>changes.Apply("u3","company-policies","archive",own.Id,new(){Revision=own.Revision}));
+        await Reject<AccessDenied>(()=>changes.Apply("u3","companies","save",0,new(){Name="Mine",Code="MN"}));
+        await changes.SaveEmployeeRole("root",3,new(null,[role.Id]));
+        await changes.SaveRoleAccess("root",role.Id,new((await changes.RoleAccess("root",role.Id))!.Version,[]));
+
+        // Module rows of the earlier version move to the new group, once.
+        db.Add(new AccessRecord{Page="modules",Name="Companies",Code="companies",Category="Organisation",Archived=true,Revision=1});await db.SaveChangesAsync();
+        await changes.RegisterModules("root");
+        Require((await policy.Modules()).Single(m=>m.Key=="companies").Group=="Company Management","the companies module returns");
+        db.RemoveRange(await db.Set<AccessRecord>().Where(r=>r.Page=="modules").ToListAsync());await db.SaveChangesAsync();db.ChangeTracker.Clear();
+    }
+
     private static async Task RoleScreen(Accounts db, AccessPolicy policy, AccessChanges changes)
     {
         static void Require(bool valid,string message) { if(!valid) throw new Exception("Role screen: "+message); }
@@ -357,6 +421,7 @@ internal static class AccessChecks
         if(!teamIds.SequenceEqual(new[]{3}) || await policy.HasGrant("u2","documents","View"))
             throw new Exception("Team directory or document isolation failed.");
         await RoleScreen(db,policy,changes);
+        await Companies(db,policy,changes);
         await ListDates(db,policy,changes);
         await ModuleList(db,policy,changes);
         await Dashboard(db,policy);

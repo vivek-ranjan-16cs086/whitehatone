@@ -1,13 +1,14 @@
 -- Removes the data of modules that WhitehatOne no longer has: leave, payroll, performance, tasks,
--- recruitment, HR requests, organisation lists and company setup.
+-- recruitment, HR requests and the old organisation lists (branches, designations, teams, grades).
+-- Leave, payroll and performance are planned to return: do not run this if their old data is still wanted.
 --
 -- THIS PERMANENTLY DELETES DATA. Before running it:
 --   1. Back up the database.
 --   2. Publish the new version of both the website and the API. The previous version needs these tables.
 -- Run it once in the application's database. Running it again does no harm.
 --
--- Kept: employees, attendance, offices, shifts, roles, documents, all audit history, and the
--- "companies" rows, because new employee codes still use the prefix saved there.
+-- Kept: employees, attendance, offices, shifts, roles, documents, all audit history, companies,
+-- departments and company policies.
 
 -- Stops here with an error when the wrong database is selected.
 SELECT COUNT(*) AS access_records_before FROM hr_access_records;
@@ -90,7 +91,7 @@ DROP TEMPORARY TABLE IF EXISTS cleanup_modules;
 CREATE TEMPORARY TABLE cleanup_modules (Code VARCHAR(64) PRIMARY KEY);
 INSERT INTO cleanup_modules (Code) VALUES
 ('leave'),('leave-records'),('payroll'),('salary-records'),('performance'),('performance-records'),('tasks'),('recruitment'),
-('hr-requests'),('organisation'),('companies'),('branches'),('locations'),('departments'),('designations'),('teams'),('employment-types'),('grades');
+('hr-requests'),('organisation'),('branches'),('locations'),('designations'),('teams'),('employment-types'),('grades');
 
 DROP TEMPORARY TABLE IF EXISTS cleanup_records;
 CREATE TEMPORARY TABLE cleanup_records (Id INT PRIMARY KEY);

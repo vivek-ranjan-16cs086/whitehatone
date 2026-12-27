@@ -55,7 +55,7 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
     #overview main table td .ui-action { padding:6px; }
     #management-toasts { bottom:75px; }
 }
-@media print { .ui-action,.page-breadcrumb,.module-toolbar,.dt-layout-row:not(.dt-layout-table),#management-toasts,dialog { display:none!important; } }
+@media print { .ui-action,.page-breadcrumb,.module-toolbar,.module-tabs,.dt-layout-row:not(.dt-layout-table),#management-toasts,dialog { display:none!important; } }
 
 #staff-grid[data-managed=employees] { min-width:640px; }
 #overview main th:not(.dt-orderable-asc):not(.dt-orderable-desc) .dt-column-order { display:none; }
@@ -225,6 +225,12 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #overview main .employee-view table { width:100%; margin:0; border-collapse:collapse; }
 #overview main .employee-view :is(th,td) { height:36px; padding:5px 10px; border:1px solid var(--line); text-align:left; font-size:12px; }
 #overview main .employee-view :is(th,td):last-child:has(.ui-action) { width:1%; white-space:nowrap; }
+
+/* Tabs of a sidebar entry that has several pages. */
+.module-tabs { display:flex; gap:4px; margin:0 0 10px; overflow-x:auto; background:white; border:1px solid var(--line); border-radius:var(--radius); padding:5px; }
+.module-tabs a { flex:none; padding:7px 16px; border-radius:var(--radius); color:#46536b; font-size:13px; font-weight:600; }
+.module-tabs a:hover { background:var(--surface-strong); color:var(--blue); }
+.module-tabs a[aria-current] { background:var(--blue); color:white; }
 
 /* List format shared by every module: arrow breadcrumb, joined export buttons, Sl No., status button, icon actions. */
 .page-breadcrumb ol { gap:0; }

@@ -28,6 +28,9 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
         ["transfers"] = ["EmployeeId","OfficeId","Department","EffectiveDate","Description"],
         ["promotions"] = ["EmployeeId","Designation","EffectiveDate","Description"],
         ["employee-devices"] = ["Name","EmployeeId","Category","Description","EffectiveDate"],
+        ["companies"] = ["Name","Code","Description","Active"],
+        ["departments"] = ["Name","Company","Description","Active"],
+        ["company-policies"] = ["Name","Company","Category","EffectiveDate","Description","Active"],
         ["asset-records"] = ["Name","EmployeeId","Category","Description","EffectiveDate"],
     };
 
@@ -69,6 +72,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
                 property.SetValue(record, value is string s ? s.Trim() : value);
             }
             if (page == "modules") await PrepareModule(record);
+            if (CompanySetup.Pages.Contains(page)) await PrepareCompanySetup(record);
             if (page == "roles" && string.IsNullOrEmpty(record.Code)) record.Code = Slug(record.Name);
             if (Workforce.Modules.Contains(page)) await Workforce.Prepare(db,policy,record,input,actor);
             else await Validate(record);
@@ -93,7 +97,8 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
         else if (operation == "archive")
         {
             if (await db.Set<AccessRecord>().AnyAsync(r => !r.Archived && (r.RoleId == id || r.PermissionId == id || r.ResponsibilityId == id)))
-                throw new AccessConflict("Remove dependent assignments before archiving.");
+                throw new AccessConflict("Remove the assignments of this record first.");
+            await RequireUnused(record, record.Name);
             record.Archived = true;
         }
         else
@@ -143,7 +148,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
             companies.Add(await db.Set<EmployeeCompany>().Where(c => c.EmployeeId == id).Select(c => c.Company).SingleOrDefaultAsync() ?? "WhitehatOne");
             names.Add(employee!.Name);
         }
-        if (fields.Contains("Company") || r.Page is "modules" or "roles") companies.Add(r.Company);
+        if (fields.Contains("Company") || r.Page is "modules" or "roles" or "companies") companies.Add(r.Company);
         Require(companies.Count > 0 && companies.All(c => !string.IsNullOrWhiteSpace(c) && c == companies[0]),"All selections must belong to one company.");
         r.Company = companies[0];
         if (fields.Contains("Module")) Require(r.Module != null && (await policy.ModuleTitles()).ContainsKey(r.Module),"Choose a module.");

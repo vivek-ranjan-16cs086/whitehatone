@@ -23,7 +23,7 @@
     const grid = editingPage ? null : HrUI.grid("#access-grid",null,
         [...names.map(data=>data==="active" ? {data,render:value=>value?"Active":"Inactive",createdCell:(cell,_,row)=>
             cell.replaceChildren(HrUI.status(row.active,actions.Edit?.includes(row.id) ? ()=>change(row,"status").catch(e=>toast(e.message,true)) : null))} :
-            data==="createdAt" ? {data,render:HrUI.when} : {data}),
+            data==="effectiveDate" ? {data,render:(value,type)=>HrUI.when(value?.slice(0,10),type)} : data==="createdAt" ? {data,render:HrUI.when} : {data}),
             {data:null,orderable:false,searchable:false,createdCell:(cell,_,row)=>{
                 cell.replaceChildren();
                 const add=(label,icon,run)=>{
@@ -73,9 +73,12 @@
     if(cfg.page==="roles") labels.Code="Slug";
     if(cfg.page==="modules") {labels.Name="Module name";labels.Category="Group";labels.Description="Short description";}
     if(cfg.page==="contacts"){labels.Description="Phone";labels.Category="Relationship";}
+    if(cfg.page==="companies") {labels.Name="Company name";labels.Code="Employee code prefix";}
+    if(cfg.page==="departments") labels.Name="Department name";
+    if(cfg.page==="company-policies") {labels.Name="Policy title";labels.Category="Type";labels.EffectiveDate="Effective from";labels.Description="Policy text";}
     const slugOf=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+/,"").slice(0,64).replace(/-+$/,"");
     async function open(id,readOnly) {
-        current = id ? await request(base+"/record/"+id) : {company:"WhitehatOne",priority:0,active:true,employeeId:employee};
+        current = id ? await request(base+"/record/"+id) : {company:cfg.companies && !cfg.companies.includes("WhitehatOne") ? cfg.companies[0] : "WhitehatOne",priority:0,active:true,employeeId:employee};
         const wrapper=get("access-fields"); wrapper.replaceChildren();
         form.querySelector("[role=alert]").textContent="";
 
@@ -88,7 +91,7 @@
         for (const key of fields) {
             const value=current[lower(key)];
             const own=readOnly?null:{Category:cfg.groups}[key];
-            const choices=own || {Active:readOnly?null:["true","false"],Frequency:cfg.frequencies,Module:Object.keys(cfg.modules),Action:cfg.page==="authorities"?["Approve","Reject"]:cfg.actions,Scope:cfg.scopes}[key];
+            const choices=own || {Company:readOnly || !cfg.companies ? null : [...new Set([...cfg.companies,...(id ? [value] : [])])],Active:readOnly?null:["true","false"],Frequency:cfg.frequencies,Module:Object.keys(cfg.modules),Action:cfg.page==="authorities"?["Approve","Reject"]:cfg.actions,Scope:cfg.scopes}[key];
             const label=document.createElement("label"); label.className="d-block mb-2";
             label.textContent=labels[key] || key.replace(/([a-z])([A-Z])/g,"$1 $2");
             const input=document.createElement(choices?"select":key==="Description" && wide?"textarea":"input"); input.name=key; input.disabled=readOnly;
@@ -100,6 +103,9 @@
             if(value!=null) input.value=key==="EffectiveDate"?value.slice(0,10):value;
             label.append(input); wrapper.append(label);
             if(cfg.page==="modules") input.required=key==="Name";
+            if(cfg.companies || cfg.page==="companies") input.required=["Name","Code"].includes(key) || cfg.page==="company-policies" && key==="Description";
+            // Employees and roles refer to a company by name, so neither changes later.
+            if(id && !readOnly && (key==="Company" && cfg.companies || key==="Name" && cfg.page==="companies")) input.disabled=true;
             if(own) {
                 if(!value) {const none=new Option("Select "+(labels[key] || key).toLowerCase(),"",true,true);none.disabled=true;input.prepend(none);input.required=true;}
                 else if(!own.includes(value)) {input.add(new Option(value,value));input.value=value;}
@@ -145,7 +151,7 @@
         const rail=document.querySelector("#rail nav");
         const expanded=new Set([...rail.querySelectorAll("details[open]")].map(node=>node.dataset.navGroup));
         rail.replaceChildren();
-        const here=item=>location.pathname===item.url || location.pathname.startsWith(item.url+"/");
+        const here=item=>location.pathname===item.url || location.pathname.startsWith(item.url+"/") || !!item.tabs?.some(here);
         for(const group of groups) {
             if(group.direct) {
                 const link=document.createElement("a"),text=document.createElement("span");
@@ -159,7 +165,7 @@
             for(const item of group.links) {
                 const link=document.createElement("a"),text=document.createElement("span");link.href=item.url;link.title=item.title;
                 text.className="nav-link-label";text.textContent=item.title;link.append(HrUI.icon(item.icon),text);
-                if(item.url===location.pathname){link.className="selected";link.setAttribute("aria-current","page");nav.open=true;}
+                if(here(item)){link.className="selected";link.setAttribute("aria-current","page");nav.open=true;}
                 nav.append(link);
             }
             rail.append(nav);
@@ -170,6 +176,7 @@
         HrUI.reload(grid);
         refreshNavigation().catch(e=>toast(e.message));
     }
+    const CompanyText={companies:"It can no longer be chosen for new records. Its employees keep their access.",departments:"It is no longer suggested for employees.","company-policies":"It is marked as no longer in force."};
     const turnedOff=(name,again)=>'Roles lose their access to "'+name+'" until you '+again+" it again. Super Admin and HR keep theirs.";
     async function change(row,op) {
         if(busy) return;
@@ -199,7 +206,7 @@
             if(cfg.fields.includes("Active")) {
                 body.active=body.active==="true";
                 if(current.id && current.active && !body.active && !await HrUI.confirm({title:"Deactivate?",label:"Yes, deactivate it!",
-                    message:cfg.page==="modules"?turnedOff(current.name,"activate"):"Employees with this role lose the access it gives until you activate it again."})) return;
+                    message:cfg.page==="modules"?turnedOff(current.name,"activate"):CompanyText[cfg.page] || "Employees with this role lose the access it gives until you activate it again."})) return;
             }
             await post(current,"save",body);location.assign(back);
         } catch(e){form.querySelector("[role=alert]").textContent=e.message;}

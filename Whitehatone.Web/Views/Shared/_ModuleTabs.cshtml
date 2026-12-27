@@ -1,0 +1,11 @@
+@* Pages that share one sidebar entry are tabs below the page header. *@
+@{
+    var selected = DashboardNavigation.Selected(await DashboardNavigation.For(Context), Context.Request.Path);
+    var current = selected?.Tabs == null ? null : DashboardNavigation.SelectedTab(selected, Context.Request.Path);
+}
+@if (selected?.Tabs is { Length: > 1 } tabs)
+{
+    <nav class="module-tabs" aria-label="@selected.Title">
+        @foreach (var tab in tabs) { <a href="@tab.Url" aria-current="@(tab == current ? "page" : null)">@tab.Title</a> }
+    </nav>
+}

@@ -14,7 +14,7 @@
 <section class="hr admin-page">
     @if (offices.Length == 0 || shifts.Length == 0)
     {
-        <p class="admin-summary">Before adding employees, set up <a href="/attendance/manage">Offices</a> and <a href="/attendance/shifts">Shifts</a>.</p>
+        <p class="admin-summary">Before adding employees, set up <a href="/attendance/manage">Branches &amp; Locations</a> and <a href="/attendance/shifts">Shifts</a>.</p>
     }
     else
     {
@@ -42,7 +42,8 @@
             <label>Employment type<input name="EmploymentType" value="@(submitted == null ? details.EmploymentType : submitted.EmploymentType)" maxlength="50" list="contracts"></label>
             <datalist id="contracts"><option>Full-time</option><option>Part-time</option><option>Contract</option><option>Intern</option></datalist>
             <label>Reporting manager<input name="Manager" maxlength="100" value="@(submitted == null ? details.Manager : submitted.Manager)"></label>
-            <label>Department<input asp-for="Department" maxlength="100" required></label>
+            <label>Department<input asp-for="Department" maxlength="100" list="departments" required></label>
+            <datalist id="departments">@foreach (var name in (string[])ViewBag.Departments) { <option>@name</option> }</datalist>
             <label>Designation<input asp-for="Designation" maxlength="100" required></label>
             <label>Job role<select asp-for="JobRoleId" asp-items="@(new SelectList(roles, "Id", "Name"))">
                 <option value="">Unassigned</option>

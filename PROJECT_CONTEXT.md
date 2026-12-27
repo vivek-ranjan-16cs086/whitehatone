@@ -13,7 +13,7 @@ WhitehatOne is an ASP.NET Core 10 HR and attendance platform with a web admin po
 - `face-service/` — optional Python DeepFace embedding service.
 - `AttendanceChecks/` — executable checks and tests for attendance, authorization, face matching, and liveness.
 - `WhitehatOne.complete.sql` — database schema/data reference. Back up the database before deployment or schema changes.
-- `WhitehatOne.cleanup.sql` — optional one-time script that permanently deletes the data of the removed modules. Run it only after a backup and after publishing both hosts.
+- `WhitehatOne.cleanup.sql` — optional one-time script that permanently deletes the data of the removed modules. Run it only after a backup and after publishing both hosts, and not while old leave, payroll, or performance data may still be wanted: those modules are planned to return.
 - `FACE-ATTENDANCE-AUDIT.md` — face-attendance security and validation notes.
 
 ## Local development
@@ -108,7 +108,7 @@ The List view is the module entry point and contains the title/breadcrumb, compa
 The HR area should follow the inspected WhitehatRealty `Backend` reference at `C:\Users\dell\Desktop\whitehat realty\Backend`: a small admin shell, a dashboard, focused module pages, and simple authorization screens. Do not expose a large collection of complex or low-value modules merely because the underlying system can support them.
 
 - Keep only modules that support a real day-to-day HR workflow. Consolidate overlapping modules and remove or hide unused, duplicate, experimental, or confusing features from navigation.
-- Follow the reference’s simple pattern: Dashboard, business modules, and authorization. Use plain business names and only these navigation groups: **Dashboard**, **Access Management**, **Employees**, **Attendance**, and **My account**. Do not scatter related functions across many menus.
+- Follow the reference’s simple pattern: Dashboard, business modules, and authorization. Use plain business names and only the navigation groups of the agreed structure below. Do not scatter related functions across many menus.
 - Make the dashboard and navigation role-aware: users see only the modules and actions permitted by their role.
 - Keep the Employees menu to **Employees** and **Job roles** (at most 3–4 entries). Everything else about a person (reporting manager, documents, contacts, transfers, promotions, devices, assets, recent attendance) is a section of the employee page opened with the eye button. Row actions there are View, Edit, and Delete only, and the list shows only the few columns needed to find a person.
 - Keep each module focused on one job: list records, add/edit a record, and perform the few relevant actions. Avoid dense dashboards, unnecessary statistics, long explanatory text, multi-purpose screens, and competing controls.
@@ -116,6 +116,25 @@ The HR area should follow the inspected WhitehatRealty `Backend` reference at `C
 - Use the same List/Add/Edit layout, toolbar, search, spacing, buttons, table, 5px radius, and delete confirmation popup defined in this document for every HR module.
 
 The reference module convention is one folder/module with separate `list`, `add`, and `edit` views. Apply the same convention in Razor using `List.cshtml`, `Add.cshtml`, and `Edit.cshtml`, with one focused controller area per module. Use AJAX/server-side list loading where the dataset can grow, as in the reference’s DataTables lists.
+
+### Agreed People360 structure
+
+At most two levels. A module or page appears in the sidebar only once it works; never add an empty placeholder.
+
+| Module | Pages | State |
+| --- | --- | --- |
+| Dashboard | (single page) | Available |
+| Company Management | Companies, Branches & Locations, Company Policies | Available |
+| Access Management | Modules, Roles, Permissions | Available |
+| Employees | Employee Directory, Job Roles & Responsibilities, Onboarding, Offboarding | Onboarding and Offboarding to be built |
+| Attendance | Attendance Records, Shifts & Rosters, Attendance Requests, Attendance Settings | Attendance Settings and rosters to be built |
+| Leave & Holidays | Leave Management, Leave Policies, Holiday Calendar | To be built |
+| Payroll | Salary Structures, Payroll Processing, Reimbursements & Adjustments | To be built |
+| Performance Management | Goals & KPIs, Performance Reviews, Appraisals | To be built |
+| Asset Management | Asset Inventory, Asset Allocation & Return | To be built (assets are on the employee page) |
+| Reports | HR Reports, Attendance & Leave Reports, Payroll Reports | To be built |
+
+My account stays last for profile, photo, password, and the manager's own attendance. Closely related pages share one sidebar entry and appear as tabs on it (`NavigationLink.Tabs`, `_ModuleTabs`), for example Companies and Departments. Create a separate page only for a genuinely independent workflow.
 
 ### Simple role management
 

@@ -46,14 +46,22 @@ public sealed partial class AccessChanges
     {
         if (!await policy.MayAdminister(actor, "modules")) return;
         foreach (var row in await db.Set<AccessRecord>().Where(r => r.Page == "modules" && r.Category == "People").ToListAsync()) row.Category = "Employees";
+        // Companies and departments return under their new group, also where an earlier cleanup had put them away.
+        foreach (var row in await db.Set<AccessRecord>().Where(r => r.Page == "modules" && r.Category == "Organisation" && (r.Code == "companies" || r.Code == "departments")).ToListAsync())
+            (row.Category, row.Archived, row.Active) = ("Company Management", false, true);
         await db.SaveChangesAsync();
         var known = await db.Set<AccessRecord>().Where(r => r.Page == "modules").Select(r => r.Code).ToListAsync();
-        var now = DateTime.UtcNow;
         var missing = PermissionCatalog.Modules.Where(m => !known.Contains(m.Key)).Select(m => new AccessRecord
         {
-            Page = "modules", Code = m.Key, Name = m.Title, Category = m.Group, Revision = 1,
-            CreatedBy = actor, UpdatedBy = actor, CreatedAt = now, UpdatedAt = now
+            Page = "modules", Code = m.Key, Name = m.Title, Category = m.Group
         }).ToArray();
+        await Register(actor, missing);
+    }
+
+    private async Task Register(string actor, AccessRecord[] missing)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var row in missing) (row.Revision, row.CreatedBy, row.UpdatedBy, row.CreatedAt, row.UpdatedAt) = (1, actor, actor, now, now);
         if (missing.Length == 0) return;
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         db.AddRange(missing);

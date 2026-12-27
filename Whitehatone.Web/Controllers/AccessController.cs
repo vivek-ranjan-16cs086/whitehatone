@@ -31,6 +31,8 @@ public sealed class AccessController(Accounts db, AccessPolicy policy, AccessCha
         ViewBag.CanAdd = admin || (await Policy.MayAdminister(Actor,page) &&
             await Policy.HasGrant(Actor,page, AccessCatalog.Assignment(page) ? "Assign" : "Create"));
         if (page == "modules") await changes.RegisterModules(Actor);
+        if (page == "role-permissions") await changes.RegisterModules(Actor);
+        if (CompanySetup.Pages.Contains(page)) await changes.RegisterCompanies(Actor);
         if (page is "roles" or "role-permissions") await changes.ReleaseRoles(Actor);
         if (page == "role-permissions" && await Policy.MayAdminister(Actor, page))
             ViewBag.Roles = await Policy.Live.AsNoTracking().Where(r => r.Page == "roles" && !(r.IsSystem && r.Code == "SUPERADMIN")).OrderBy(r => r.Name).ToArrayAsync();

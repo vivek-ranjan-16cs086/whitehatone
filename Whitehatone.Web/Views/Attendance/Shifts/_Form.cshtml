@@ -1,7 +1,7 @@
 @using System.Text.Json
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
-<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Shifts", "/attendance/shifts")' />
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Shifts & Rosters", "/attendance/shifts")' />
 <section class="hr admin-page">
  <form  class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/attendance/shifts">
  @Html.AntiForgeryToken()

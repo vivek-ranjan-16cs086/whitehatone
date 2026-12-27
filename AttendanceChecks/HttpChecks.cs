@@ -201,11 +201,21 @@ static class HttpChecks
         if (!(await http.GetStringAsync("/dashboard")).Contains("class=\"stats\"")) throw new Exception("Dashboard figures");
         // Modules that were removed must not answer at all, even for the administrator.
         foreach (var path in new[] { "/leave", "/leave/types", "/payroll", "/performance", "/work", "/enterprise/recruitment", "/enterprise/hr", "/organization/companies", "/dashboard/activity",
-            "/access/companies", "/access/locations", "/access/departments", "/access/salary-records", "/access/leave-records", "/access/performance-records", "/access/grades/list" })
+            "/access/locations", "/access/branches", "/access/salary-records", "/access/leave-records", "/access/performance-records", "/access/grades/list" })
             if ((await http.GetAsync(path)).StatusCode != System.Net.HttpStatusCode.NotFound) throw new Exception("Removed module still answers: " + path);
         if (Regex.IsMatch(rail, "href=\"/(leave|payroll|performance|work|enterprise|organization|dashboard/activity)")) throw new Exception("Removed module in the sidebar.");
-        if (!Regex.Matches(rail, "data-nav-group=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual(["Access Management", "Employees", "Attendance", "My account"]))
+        if (!Regex.Matches(rail, "data-nav-group=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual(["Company Management", "Access Management", "Employees", "Attendance", "My account"]))
             throw new Exception("Sidebar modules: " + string.Join(", ", Regex.Matches(rail, "data-nav-group=\"([^\"]+)\"").Select(m => m.Groups[1].Value)));
+        // The final menu: titles per group, with related pages as tabs of one entry.
+        string[] Titles(string group) => [..Regex.Matches(Regex.Match(rail, "data-nav-group=\"" + group + "\".*?</details>", RegexOptions.Singleline).Value, "<a href=\"[^\"]+\" title=\"([^\"]+)\"").Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value))];
+        foreach (var (group, titles) in new (string, string[])[] { ("Company Management", ["Companies", "Branches & Locations", "Company Policies"]), ("Access Management", ["Modules", "Roles", "Permissions"]),
+            ("Employees", ["Employee Directory", "Job Roles & Responsibilities"]), ("Attendance", ["Attendance Records", "Shifts & Rosters", "Attendance Requests"]), ("My account", ["My attendance", "Profile", "Photo", "Password"]) })
+            if (!Titles(group).SequenceEqual(titles)) throw new Exception(group + " menu: " + string.Join(", ", Titles(group)));
+        foreach (var (page, tabs) in new (string, string[])[] { ("/access/departments", ["/access/companies", "/access/departments"]), ("/attendance/calendar", ["/attendance/reports", "/attendance/calendar", "/attendance/manual"]) })
+        {
+            var bar = Regex.Match(await http.GetStringAsync(page), "<nav class=\"module-tabs\".*?</nav>", RegexOptions.Singleline).Value;
+            if (!Regex.Matches(bar, "href=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual(tabs) || !Regex.IsMatch(bar, "href=\"" + page + "\" aria-current=\"page\"")) throw new Exception("Tabs of " + page + ": " + bar);
+        }
         if (!(await http.GetStringAsync("/attendance/shifts")).Contains("id=\"shifts\""))
             throw new Exception("Shift navigation");
         await Post("/attendance/office", new() { ["Name"]="HQ", ["Latitude"]="20", ["Longitude"]="80", ["RadiusMeters"]="100" });

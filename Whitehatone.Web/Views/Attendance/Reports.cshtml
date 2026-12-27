@@ -1,6 +1,6 @@
 @model DayReport[]
 @{
-    ViewData["Title"] = "Attendance reports";
+    ViewData["Title"] = "Attendance Records";
     var staff = (Employee[])ViewBag.Staff;
     var employees = staff.ToDictionary(e => e.Id);
     var from = (string)ViewBag.From;
@@ -8,7 +8,7 @@
     var cards = ViewBag.ReportCards == true;
     string PunchTime(Punch? punch) => punch?.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("hh:mm tt") ?? "—";
 }
-<partial name="_PageHeader" model='new PageHeader("Attendance reports", "Attendance", "/attendance/reports", "Daily reports")' />
+<partial name="_PageHeader" model='new PageHeader("Attendance Records", "Attendance", "/attendance/reports", "Daily attendance")' />
 @if (ViewBag.Error is string error) { <p class="notice error" role="alert">@error</p> }
 <section class="admin-report-section" aria-label="Attendance records">
     <form class="admin-report-filter" method="get">

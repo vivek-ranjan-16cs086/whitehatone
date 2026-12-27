@@ -4,7 +4,7 @@ using Whitehatone.Endpoints;
 namespace Whitehatone.Web.Models;
 
 /// <summary>Module is set when the page's buttons depend on the ticks of a <see cref="PermissionCatalog"/> module.</summary>
-public sealed record NavigationLink(string Title, string Url, string Icon, string? Module = null);
+public sealed record NavigationLink(string Title, string Url, string Icon, string? Module = null, NavigationLink[]? Tabs = null);
 
 /// <summary>A sidebar entry. A single page is a direct link; several pages open as a list below it.</summary>
 public sealed record NavigationGroup(string Title, string Icon, NavigationLink[] Links)
@@ -43,11 +43,14 @@ public static class DashboardNavigation
         if (current.Equals("/attendance", StringComparison.OrdinalIgnoreCase)) current = "/attendance/punch";
         bool Under(string root) => current.Equals(root, StringComparison.OrdinalIgnoreCase) ||
             current.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase);
-        return groups.SelectMany(group => group.Links).Where(link => Under(link.Url) ||
+        return groups.SelectMany(group => group.Links).Where(link => Under(link.Url) || link.Tabs?.Any(tab => Under(tab.Url)) == true ||
             link.Url == "/attendance/manage" && Under("/attendance/offices") ||
             link.Url == "/attendance/employees" && EmployeePages.Any(page => Under("/access/" + page)) ||
             link.Url == "/attendance/calendar" && Under("/attendance/timecard")).MaxBy(link => link.Url.Length);
     }
+
+    public static NavigationLink SelectedTab(NavigationLink link, PathString path) => link.Tabs!.FirstOrDefault(tab => path.StartsWithSegments(tab.Url)) ??
+        (path.StartsWithSegments("/attendance/timecard") ? link.Tabs!.FirstOrDefault(tab => tab.Url == "/attendance/calendar") : null) ?? link.Tabs![0];
 
     // Modules appear in the group stored for them under Access Management > Modules.
     private static async Task<NavigationGroup[]> Build(HttpContext context, HashSet<string> visible, PermissionModule[] modules)
@@ -73,22 +76,35 @@ public static class DashboardNavigation
             }
         }
 
+        // Several pages of one subject share a sidebar entry and appear as tabs on it.
+        void Tabbed(string group, string title, string icon, string? module, params NavigationLink[] tabs)
+        {
+            if (tabs.Length > 0) links.Add((group, new(title, tabs[0].Url, icon, module, tabs)));
+        }
+        NavigationLink[] Pages(params (string Page, string Title)[] pages) =>
+            [..pages.Where(p => visible.Contains(p.Page)).Select(p => new NavigationLink(p.Title, "/access/" + p.Page, ""))];
+
+        Tabbed("Company Management", "Companies", "building", null, Pages(("companies", "Companies"), ("departments", "Departments")));
+        if (await context.Can("attendance-setup", "View")) links.Add(("Company Management", new("Branches & Locations", "/attendance/manage", "location", "attendance-setup")));
+        Tabbed("Company Management", "Company Policies", "file", null, Pages(("company-policies", "Company Policies")));
         foreach (var (page, title, icon) in new[] { ("modules", "Modules", "columns"), ("roles", "Roles", "team"), ("role-permissions", "Permissions", "key") })
             if (visible.Contains(page)) links.Add(("Access Management", new(title, "/access/" + page, icon)));
-        await Module("employees", "View", ("Employees", "/attendance/employees", "team"), ("Job roles", "/attendance/roles", "briefcase"));
+        await Module("employees", "View", ("Employee Directory", "/attendance/employees", "team"), ("Job Roles & Responsibilities", "/attendance/roles", "briefcase"));
         Records(("workforce", "Profiles", "person"), ("hierarchy", "Hierarchy", "hierarchy"), ("documents", "Documents", "file"), ("contacts", "Contacts", "question"),
             ("transfers", "Transfers", "arrow"), ("promotions", "Promotions", "chart"), ("employee-devices", "Devices", "shield"), ("asset-records", "Assets", "briefcase"));
         if (visible.Contains("employee-roles") && !OnEmployee("employee-roles")) links.Add(("Employees", new("Access roles", "/access/employee-roles", "shield")));
-        await Module("attendance", "View", ("Daily reports", "/attendance/reports", "file"), ("Calendar", "/attendance/calendar", "calendar"),
-            ("Requests", "/attendance/admin/management", "question"));
-        await Module("attendance", "Create", ("Manual entry", "/attendance/manual", "edit"));
-        await Module("attendance-setup", "View", ("Shifts", "/attendance/shifts", "clock"), ("Offices", "/attendance/manage", "location"));
+        var attendance = await context.Can("attendance", "View");
+        NavigationLink[] records = attendance ? [new("Daily attendance", "/attendance/reports", ""), new("Calendar", "/attendance/calendar", "")] : [];
+        if (await context.Can("attendance", "Create")) records = [..records, new("Manual entry", "/attendance/manual", "")];
+        Tabbed(GroupOf("attendance"), "Attendance Records", "file", "attendance", records);
+        await Module("attendance-setup", "View", ("Shifts & Rosters", "/attendance/shifts", "clock"));
+        await Module("attendance", "View", ("Attendance Requests", "/attendance/admin/management", "question"));
         NavigationLink[] own =
         [
             new("Record attendance", "/attendance/punch", "camera"), new("Attendance history", "/attendance/history", "history"),
             new("My shift", "/attendance/my-shift", "clock")
         ];
-        if (manager) links.AddRange(own.Select(link => ("Attendance", link)));
+        if (manager) Tabbed("My account", "My attendance", "camera", null, own);
         links.AddRange([("My account", new("Profile", "/account/profile", "person")), ("My account", new("Photo", "/account/photo", "camera")),
             ("My account", new("Password", "/account/password", "shield"))]);
         foreach (var module in modules.Where(m => m.Added)) await Module(module.Key, "View", (module.Title, "/modules/" + module.Key, "file"));
@@ -102,6 +118,7 @@ public static class DashboardNavigation
             if (items is [{ Url: var url } only] && url.StartsWith("/modules/")) groups.Add(new(only.Title, icon, items));
             else if (items.Length > 0) groups.Add(new(title, icon, items));
         }
+        Add("Company Management", "building");
         Add("Access Management", "shield");
         Add("Employees", "team");
         Add("Attendance", "clock");

@@ -1,12 +1,12 @@
 @model Roster
 @{
-    ViewData["Title"] = "Employees";
+    ViewData["Title"] = "Employee Directory";
     var roles = (ViewBag.JobRoles as JobRole[])?.ToDictionary(r => r.Id, r => r.Name);
     var offices = Model.Offices.ToDictionary(o => o.Id, o => o.Name);
     var shifts = Model.Shifts.ToDictionary(s => s.Id, s => s.Name);
 }
 <partial name="~/Views/Attendance/_Notices.cshtml" />
-<partial name="_PageHeader" model='new PageHeader("Employees", "Employees", "/attendance/employees")' />
+<partial name="_PageHeader" model='new PageHeader("Employee Directory", "Employees", "/attendance/employees")' />
 <section class="hr admin-page">
     @if (roles != null)
     {

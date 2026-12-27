@@ -36,7 +36,7 @@ public sealed class SetupController(Accounts db) : Controller
         var id = item is Office office ? office.Id : item is Shift shift ? shift.Id : 0;
         ViewBag.Record = item;
         ViewBag.SaveUrl = id == 0 ? "/attendance/" + (kind == "Offices" ? "office" : "shift") : $"/attendance/{kind.ToLowerInvariant()}/{id}/edit";
-        ViewData["Title"] = (id == 0 ? "Add " : "Edit ") + (kind == "Offices" ? "office" : "shift");
+        ViewData["Title"] = (id == 0 ? "Add " : "Edit ") + (kind == "Offices" ? "branch or location" : "shift");
         return View($"~/Views/Attendance/{kind}/{(id == 0 ? "Add" : "Edit")}.cshtml");
     }
 

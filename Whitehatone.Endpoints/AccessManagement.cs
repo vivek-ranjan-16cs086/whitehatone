@@ -19,6 +19,7 @@ public static class AccessCatalog
         ["promotions"] = "Employee Promotions",
         ["employee-devices"] = "Authorised Devices",
         ["asset-records"] = "Assets",
+        ["companies"] = "Companies", ["departments"] = "Departments", ["company-policies"] = "Company Policies",
     };
     public static readonly string[] Actions = ["View","Create","Edit","Delete","Restore","Approve","Reject","Assign","Import","Export","Print","Manage"];
     public static readonly string[] Scopes = ["Own Records","Assigned Team","Department","Branch","Company","All Companies"];
@@ -128,7 +129,7 @@ public sealed partial class AccessPolicy(Accounts db)
         Grants(actor).AnyAsync(g=>g.Module==module && (g.Action==action || g.Action=="Manage"));
 
     public async Task<bool> MayAdminister(string actor,string page) =>
-        Workforce.Modules.Contains(page) || page is "responsibilities" or "role-responsibilities" or "employee-responsibilities" ||
+        Workforce.Modules.Contains(page) || CompanySetup.Pages.Contains(page) || page is "responsibilities" or "role-responsibilities" or "employee-responsibilities" ||
         await Administrator(actor) ||
         await Grants(actor).AnyAsync(g=>g.Module==page && g.Action=="Manage" && g.Scope=="All Companies");
 
@@ -163,6 +164,11 @@ public sealed partial class AccessPolicy(Accounts db)
         var modules = await Grants(actor).Where(g=>g.Action=="View" || g.Action=="Manage").Select(g=>g.Module).Distinct().ToArrayAsync();
         return modules.Where(AccessCatalog.Pages.ContainsKey).ToArray();
     }
+
+    public async Task<string[]> Companies() => await Live.Where(r => r.Page == "companies").Select(r => r.Company).Distinct().OrderBy(c => c).ToArrayAsync();
+
+    /// <summary>The types already used on a page, including those an administrator typed.</summary>
+    public async Task<string[]> Used(string page) => await Live.Where(r => r.Page == page && r.Category != null).Select(r => r.Category!).Distinct().OrderBy(c => c).ToArrayAsync();
 
     /// <summary>"module/action" entries for the modules that show every company's records, so only that scope counts.</summary>
     public async Task<HashSet<string>> ModuleGrants(string actor)

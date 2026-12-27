@@ -11,6 +11,9 @@ public static class AccessExport
     public static readonly string[] Columns = ["Name","Code","Company","Active","CreatedAt"];
     public static string[] GridColumns(string page)=>page=="workforce" ?
         ["Name","Email","Company","Department","Designation","OfficeId","ShiftId","Code","Active"] :
+        page=="companies" ? ["Name","Code","Description","Active","CreatedAt"] :
+        page=="departments" ? ["Name","Company","Description","Active","CreatedAt"] :
+        page=="company-policies" ? ["Name","Category","Company","EffectiveDate","Active"] :
         page=="modules" ? ["Name","Category","Description","Active","CreatedAt"] : Columns;
     public static async Task<byte[]> Render(IQueryable<AccessRecord> query,string format,string[] columns)
     {
@@ -67,7 +70,7 @@ public static class AccessExport
     private static IEnumerable<string> Values(AccessRecord r,string[] columns) =>
         columns.Select(c=>c switch {"Name"=>r.Name,"Code"=>r.Code??"","Company"=>r.Company,"Email"=>r.Email??"",
             "Department"=>r.Department??"","Designation"=>r.Designation??"","OfficeId"=>r.OfficeId?.ToString()??"",
-            "ShiftId"=>r.ShiftId?.ToString()??"","Category"=>r.Category??"","Description"=>r.Description??"","CreatedAt"=>ListDate.Text(r.CreatedAt),_=>r.Active?"Yes":"No"});
+            "ShiftId"=>r.ShiftId?.ToString()??"","Category"=>r.Category??"","Description"=>r.Description??"","CreatedAt"=>ListDate.Text(r.CreatedAt),"EffectiveDate"=>r.EffectiveDate?.ToString("yyyy-MM-dd")??"",_=>r.Active?"Yes":"No"});
     private static string CsvCell(string value)
     {
         if(value.TrimStart() is { Length: >0 } trimmed && "=+-@".Contains(trimmed[0])) value="'"+value;
