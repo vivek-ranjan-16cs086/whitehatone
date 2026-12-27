@@ -160,15 +160,15 @@
             if(group.direct) {
                 const link=document.createElement("a"),text=document.createElement("span");
                 link.className="nav-direct"+(group.links.some(here)?" selected":"");link.href=group.links[0].url;link.title=group.title;
-                text.className="nav-link-label";text.textContent=group.title;link.append(HrUI.icon(group.icon),text);rail.append(link);
+                text.className="nav-link-label";text.textContent=group.label;link.append(HrUI.icon(group.icon),text);rail.append(link);
                 continue;
             }
             const nav=document.createElement("details"),heading=document.createElement("summary"),label=document.createElement("span");
             nav.dataset.navGroup=group.title;nav.setAttribute("name","navigation");nav.open=expanded.has(group.title);
-            label.className="nav-group-label";label.textContent=group.title;heading.append(HrUI.icon(group.icon),label);nav.append(heading);
+            label.className="nav-group-label";label.textContent=group.label;heading.append(HrUI.icon(group.icon),label);nav.append(heading);
             for(const item of group.links) {
                 const link=document.createElement("a"),text=document.createElement("span");link.href=item.url;link.title=item.title;
-                text.className="nav-link-label";text.textContent=item.title;link.append(HrUI.icon(item.icon),text);
+                text.className="nav-link-label";text.textContent=item.label;link.append(HrUI.icon(item.icon),text);
                 if(here(item)){link.className="selected";link.setAttribute("aria-current","page");nav.open=true;}
                 nav.append(link);
             }

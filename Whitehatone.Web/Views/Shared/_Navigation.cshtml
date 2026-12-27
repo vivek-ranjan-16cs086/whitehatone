@@ -6,17 +6,17 @@
     if (group.Direct)
     {
         <a class="nav-direct @(active ? "selected" : null)" href="@group.Links[0].Url" title="@group.Title" aria-current="@(active ? group.Links[0] == selected ? "page" : "true" : null)">
-            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="@(Context.IconFile())#@group.Icon"/></svg><span class="nav-link-label">@group.Title</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="@(Context.IconFile())#@group.Icon"/></svg><span class="nav-link-label">@group.Label</span>
         </a>
         continue;
     }
     <details name="navigation" data-nav-group="@group.Title" open="@active">
-        <summary title="@group.Title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="@(Context.IconFile())#@group.Icon"/></svg><span class="nav-group-label">@group.Title</span></summary>
+        <summary title="@group.Title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="@(Context.IconFile())#@group.Icon"/></svg><span class="nav-group-label">@group.Label</span></summary>
         @foreach (var link in group.Links)
         {
             <a href="@link.Url" title="@link.Title" class="@(link == selected ? "selected" : null)" aria-current="@(link == selected ? "page" : null)">
                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="@(Context.IconFile())#@link.Icon"/></svg>
-                <span class="nav-link-label">@link.Title</span>
+                <span class="nav-link-label">@link.Label</span>
             </a>
         }
     </details>

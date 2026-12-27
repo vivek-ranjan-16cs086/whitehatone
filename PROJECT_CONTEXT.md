@@ -155,6 +155,7 @@ Role management should follow the reference’s compact **Modules** and **Operat
 - **Companies** are the former Branches & Locations (`hr_offices`): name, address, attendance location and radius. There is no separate companies or branches page. Departments and policies refer to a company by name and follow a rename. The internal company tag (`hr_employee_companies`, "WhitehatOne") still links employees to roles, leave policies and holidays and is not shown as a company.
 - The latitude and longitude of a company are read-only and come from Use my location or Google Maps. An inactive company keeps its employees and their attendance but takes nobody new.
 - Sidebar links fill the full width: no outer gap and no rounded corners.
+- Sidebar names stay on one line. Long names have a shorter label for the sidebar only (`ShortNames` in `DashboardNavigation`); the full name remains in modules, permissions and page titles.
 - Provide Select all / Clear all per module/group and a concise summary of selected permissions.
 - Make role assignment simple from the employee/user record: choose one clear role from a searchable select, show the current role, and save explicitly.
 - Save the complete permission set transactionally and validate every role/module/action combination server-side.

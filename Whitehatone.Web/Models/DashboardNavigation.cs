@@ -4,17 +4,29 @@ using Whitehatone.Endpoints;
 namespace Whitehatone.Web.Models;
 
 /// <summary>Module is set when the page's buttons depend on the ticks of a <see cref="PermissionCatalog"/> module.</summary>
-public sealed record NavigationLink(string Title, string Url, string Icon, string? Module = null, NavigationLink[]? Tabs = null);
+public sealed record NavigationLink(string Title, string Url, string Icon, string? Module = null, NavigationLink[]? Tabs = null)
+{
+    public string Label => DashboardNavigation.Short(Title);
+}
 
 /// <summary>A sidebar entry. A single page is a direct link; several pages open as a list below it.</summary>
 public sealed record NavigationGroup(string Title, string Icon, NavigationLink[] Links)
 {
     public bool Direct => Links.Length == 1;
+    public string Label => DashboardNavigation.Short(Title);
 }
 
 public static class DashboardNavigation
 {
     private static readonly object Key = new();
+    // Shorter words shown in the sidebar so that a name fits on one line. The full name stays everywhere else.
+    private static readonly Dictionary<string, string> ShortNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Performance Management"] = "Performance", ["Asset Management"] = "Assets", ["Reimbursements & Adjustments"] = "Pay Adjustments",
+        ["Asset Allocation & Return"] = "Allocation & Return", ["Attendance & Leave Reports"] = "Attendance & Leave"
+    };
+    public static string Short(string title) => ShortNames.GetValueOrDefault(title, title);
+
     // Opened from the page of an employee, so they are not separate sidebar entries.
     private static readonly string[] EmployeePages = [..EmployeeSection.Pages, "workforce", "employee-roles"];
 
