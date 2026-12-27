@@ -79,7 +79,7 @@
     border-radius:var(--radius);
     flex:none;
 }
-.admin-timecard-status[data-state="in"] { background:#e6f1df; color:var(--green-ink); }
+.admin-timecard-status[data-state="in"] { background:#dfe3f1; color:var(--present-ink); }
 .admin-timecard-rows { margin:0; }
 .admin-timecard-rows > div {
     display:grid;
@@ -102,10 +102,10 @@
     font-variant-numeric:tabular-nums;
 }
 .admin-timecard-category { color:#53677b; }
-.admin-timecard-category[data-category="present"] { color:var(--green-ink); }
-.admin-timecard-category[data-category="leave"] { color:#2b3a9a; }
+.admin-timecard-category[data-category="present"] { color:var(--present-ink); }
+.admin-timecard-category[data-category="leave"] { color:#3b4a66; }
 .admin-timecard-category[data-category="absent"] { color:#a64550; }
-.admin-timecard-category:is([data-category="pending"],[data-category="half"],[data-category="incomplete"]) { color:#986014; }
+.admin-timecard-category:is([data-category="pending"],[data-category="half"],[data-category="incomplete"]) { color:#0b6fae; }
 .admin-timecard-more { position:relative; padding-bottom:46px; }
 .admin-timecard-more > summary {
     position:absolute;
@@ -168,7 +168,7 @@
     line-height:1.5;
 }
 .admin-timecard-action::before { content:""; width:8px; height:8px; border-radius:var(--radius); background:currentColor; flex:none; }
-.admin-timecard-action[data-action="in"] { color:var(--green-ink); }
+.admin-timecard-action[data-action="in"] { color:var(--present-ink); }
 .admin-timecard-log li > div { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
 .admin-timecard-log li > div > strong { font-size:14px; font-variant-numeric:tabular-nums; }
 .admin-timecard-log small { color:var(--muted); font-size:12px; }

@@ -1,9 +1,9 @@
-/* Sidebar: HDFC-style deep blue with a red accent. Loaded after dashboard.css, which owns the rail position and width. */
+/* Sidebar. Loaded after dashboard.css, which owns the rail position and width. */
 :root { --rail:min(252px,82vw); }
-#rail { --accent:var(--action); --text:#dbe8f4; overflow:hidden; background:linear-gradient(180deg,#4052b6 0%,#4052b6 50%,#4052b6 100%); box-shadow:2px 0 16px #00254730; }
+#rail { --accent:#ff4d52; --text:#dbe8f4; overflow:hidden; background:var(--brand); box-shadow:2px 0 16px #00254730; }
 
 #rail .identity { flex:none; gap:12px; min-height:72px; padding:12px 16px; background:transparent; border-bottom:1px solid #ffffff1a; }
-#rail .identity .avatar { width:44px; height:44px; flex:none; box-shadow:0 0 0 2px #4052b6,0 0 0 4px white; }
+#rail .identity .avatar { width:44px; height:44px; flex:none; box-shadow:0 0 0 2px #1531a9,0 0 0 4px white; }
 #rail .identity-name { display:block; font-size:14px; line-height:1.35; font-weight:600; color:white; }
 #rail .online { margin-top:3px; font-size:11px; color:#b5d0e8; }
 #rail .online i { flex:none; width:7px; height:7px; }
@@ -32,7 +32,7 @@
 
 #rail .bottom { flex:none; margin:0; padding:0; border-top:1px solid #ffffff1a; }
 #rail .bottom button { min-height:50px; margin:0; padding:8px 23px; gap:19px; border-radius:0; color:var(--text); font-size:13px; font-weight:600; }
-#rail .bottom button:hover { background:var(--action); color:var(--action-ink); }
+#rail .bottom button:hover { background:var(--red); color:white; }
 #rail :is(a,button,summary):focus-visible { outline:2px solid white; outline-offset:-2px; }
 
 @media(min-width:901px) {
@@ -46,18 +46,18 @@
 }
 @media(prefers-reduced-motion:reduce) { #rail nav :is(a,summary,.ui-icon), #rail nav summary::after { transition:none; } }
 
-/* Blue and yellow template: dark header and open group, yellow icons, menu button and account. */
-#rail { background:var(--brand); }
+/* Blue gradient with dark header and open group, white icons, red menu button and account. */
+#rail { background:linear-gradient(180deg,#1531a9 0%,#0086d3 135%); }
 #rail .identity { background:var(--brand-dark); }
-#rail .online i { background:#1ec582; }
-#rail .online { color:#1ec582; }
-#rail nav :is(summary,.nav-direct) .ui-icon { background:#ffffff14; color:var(--action); }
+#rail .online i { background:#8fd3f8; }
+#rail .online { color:#8fd3f8; }
+#rail nav :is(summary,.nav-direct) .ui-icon { background:#ffffff1f; color:white; }
 #rail nav details[open] > summary, #rail nav .nav-direct.selected, #rail nav .nav-direct.selected:hover { background:var(--brand-dark); }
-#rail nav :is(details[open] > summary,.nav-direct.selected) .ui-icon { background:var(--action); color:var(--brand-dark); }
-#rail .bottom .ui-icon, #rail .bottom svg { color:var(--action); }
-#rail .bottom button:hover :is(.ui-icon,svg) { color:var(--action-ink); }
-.page > header { background:var(--brand); border-bottom-color:var(--brand); }
+#rail nav :is(details[open] > summary,.nav-direct.selected) .ui-icon { background:var(--red); color:white; }
+#rail .bottom .ui-icon, #rail .bottom svg { color:white; }
+#rail .bottom button:hover :is(.ui-icon,svg) { color:white; }
+.page > header { background:var(--brand-gradient); border-bottom-color:var(--brand); }
 .page > header .brand { color:white; }
 .page > header .brand svg { background:white; color:var(--brand); }
-.page > header :is(#toggle,summary) { background:var(--action); color:var(--action-ink); }
-.page > header :is(#toggle:hover,summary:hover,details[open] summary) { background:var(--action-hover); }
+.page > header :is(#toggle,summary) { background:var(--red); color:white; }
+.page > header :is(#toggle:hover,summary:hover,details[open] summary) { background:var(--red-hover); }

@@ -16,7 +16,7 @@
 .admin-report-person > div > span { display:block; margin-top:3px; color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
 .admin-report-avatar { display:grid; place-items:center; width:43px; height:43px; flex:none; border-radius:var(--radius); background:var(--surface-strong); color:var(--brand); font-size:14px; font-weight:700; }
 .admin-report-person .admin-report-state { flex:none; padding:5px 9px; border-radius:var(--radius); background:var(--neutral); color:#536477; font-size:11px; font-weight:700; }
-.admin-report-state[data-active="true"] { color:#215d43; background:#dcefe3; }
+.admin-report-state[data-active="true"] { color:#212f5d; background:#dce0ef; }
 .admin-report-clock { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:center; text-align:center; gap:7px; padding:14px 8px; margin:0 15px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
 .admin-report-clock strong { color:var(--ink); font-size:15px; line-height:1.2; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .admin-report-clock div:nth-child(2) strong { color:var(--brand); }

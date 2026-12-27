@@ -9,19 +9,19 @@ h1{margin:0;font-size:21px;line-height:1.4;font-weight:400}
 p{color:#50617b;margin:10px 0 30px}
 label{display:block;font-weight:700;margin:20px 0 7px;font-size:14px}
 input,button{font:inherit;width:100%;padding:13px 16px;border:1px solid var(--line);color:inherit}
-button{background:var(--action);color:var(--action-ink);cursor:pointer;font-weight:700;border-color:transparent}
+button{background:var(--action);color:var(--action-ink);cursor:pointer;font-weight:700;border:0}
 
 button:hover{background:var(--action-hover)}
 :focus-visible{outline:3px solid #5b9bd0;outline-offset:2px}
 :disabled{cursor:not-allowed;opacity:.65}
 .notice,.validation-summary-errors,.field-validation-error{font-size:14px;color:#903d20}
-.notice{padding:12px;background:#fff5eb;}
+.notice{padding:12px;background:#ebf7ff;}
 .validation-summary-errors ul{list-style:none;padding:0}
 .dashboard{display:block;padding:7%;overflow-wrap:anywhere}
 .dashboard p{margin-bottom:0}
 .quiet{padding:8px 14px;font-size:14px}
 @media(max-width:700px){header{height:72px}.brand{font-size:19px}main{min-height:calc(100svh - 72px)}}
-.notice.success{background:#eaf7f1;color:#09574d}
+.notice.success{background:#eaedf7;color:#091b57}
 
 .login-page {
     flex-direction: column;
@@ -44,7 +44,7 @@ button:hover{background:var(--action-hover)}
     color: var(--brand);
 }
 .login-brand svg { width: 30px; height: 30px; }
-.login-brand span span { color: var(--brand-dark); }
+.login-brand span span { color: #0086d3; }
 .login-page section {
     width: min(378px, 100%);
     border: 0;

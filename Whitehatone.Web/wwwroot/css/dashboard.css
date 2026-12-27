@@ -9,10 +9,10 @@ button:hover,a:hover{color:var(--brand)}
 :focus-visible{outline:3px solid #5b9bd0;outline-offset:2px}
 svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .symbols,.shade{display:none}
-aside{position:fixed;inset:0 auto 0 0;width:var(--rail);background:#33429a;color:#eef0ff;display:flex;flex-direction:column;z-index:5;overflow:auto}
-.identity{display:flex;align-items:center;gap:13px;padding:15px 18px;background:#4052b6;border-bottom:1px solid #ffffff1a;font-weight:bold}
-.online{font-size:10px;font-weight:400;color:#69edbc;gap:7px}
-.online i{background:#31d39d;box-shadow:0 0 0 3px #31d39d30;width:9px;height:9px;}
+aside{position:fixed;inset:0 auto 0 0;width:var(--rail);background:#102688;color:#eef0ff;display:flex;flex-direction:column;z-index:5;overflow:auto}
+.identity{display:flex;align-items:center;gap:13px;padding:15px 18px;background:#1531a9;border-bottom:1px solid #ffffff1a;font-weight:bold}
+.online{font-size:10px;font-weight:400;color:#6988ed;gap:7px}
+.online i{background:#3157d3;box-shadow:0 0 0 3px #3157d330;width:9px;height:9px;}
 nav summary{justify-content:space-between;padding:11px 15px;color:#c7d4e8;border-bottom:1px solid #ffffff1a;font-size:12px;font-weight:700}
 nav summary:hover{background:#ffffff14;color:white}
 nav summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
@@ -42,7 +42,7 @@ summary > svg{width:10px;fill:currentColor;stroke:none}
 .dropdown a:hover,.dropdown button:hover{background:#e0ebf5}
 .dropdown form{border-top:1px solid #cddbe8;color:#bc241c}
 main{padding:14px 24px 45px}
-.notice{background:#eaf7f1;border:1px solid #afe2cb;color:#09574d;padding:9px 18px;margin-bottom:18px}
+.notice{background:#eaedf7;border:1px solid #afbbe2;color:#091b57;padding:9px 18px;margin-bottom:18px}
 .hero{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;background:white;padding:14px 17px 14px 24px;min-height:68px;border:1px solid var(--line);border-radius:var(--card-radius);box-shadow:var(--card-shadow)}
 .hero time{color:var(--muted);font-size:13px}
 h1,h2,h3,p{margin:0}

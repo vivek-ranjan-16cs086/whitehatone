@@ -18,7 +18,7 @@ function Button({ title, disabled, onPress, tone = 'primary' }) {
     onPress={onPress}
     style={({ pressed }) => [styles.button, tone === 'punch' && styles.punchButton,
       tone === 'secondary' && styles.secondaryButton, (pressed || disabled) && styles.dimmed]}>
-    <Text style={[styles.buttonText, tone === 'punch' && styles.punchText, tone === 'secondary' && styles.secondaryText]}>{title}</Text>
+    <Text style={[styles.buttonText, tone === 'secondary' && styles.secondaryText]}>{title}</Text>
   </Pressable>;
 }
 
@@ -277,23 +277,22 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#f4f5fc' },
+  page: { flex: 1, backgroundColor: '#f3f4f8' },
   form: { margin: 16, padding: 20, gap: 16, backgroundColor: '#fff', borderRadius: 0, borderWidth: 1, borderColor: '#e3e5ef', elevation: 2 },
-  heading: { fontSize: 24, fontWeight: '700', color: '#4052b6' },
+  heading: { fontSize: 24, fontWeight: '700', color: '#1531a9' },
   input: { borderRadius: 0, borderWidth: 1, borderColor: '#e3e5ef', color: '#20212b', padding: 12, minHeight: 48 },
-  button: { backgroundColor: '#ffd200', borderRadius: 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 12 },
-  punchButton: { backgroundColor: '#4a873e' },
-  secondaryButton: { backgroundColor: '#f4f5fc', borderWidth: 1, borderColor: '#e3e5ef' },
-  buttonText: { color: '#180145', fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  punchText: { color: '#fff' },
-  secondaryText: { color: '#4052b6' },
+  button: { backgroundColor: '#1531a9', borderRadius: 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 12 },
+  punchButton: { backgroundColor: '#0086d3' },
+  secondaryButton: { backgroundColor: '#f3f4f8', borderWidth: 1, borderColor: '#e3e5ef' },
+  buttonText: { color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  secondaryText: { color: '#1531a9' },
   dimmed: { opacity: 0.55 },
   cameraPage: { flex: 1, backgroundColor: '#090b0e', alignItems: 'center', justifyContent: 'center' },
-  faceGuide: { width: '76%', height: '54%', borderWidth: 3, borderStyle: 'dashed', borderColor: '#68ad5c', borderRadius: 240 },
+  faceGuide: { width: '76%', height: '54%', borderWidth: 3, borderStyle: 'dashed', borderColor: '#4fb3e8', borderRadius: 240 },
   cameraFooter: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 24, gap: 12, backgroundColor: '#090b0ed9' },
   cameraPrompt: { color: '#fff', fontSize: 18, fontWeight: '600', textAlign: 'center' },
   resultArea: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  resultCircle: { width: 110, height: 110, borderRadius: 55, backgroundColor: '#55a969', alignItems: 'center', justifyContent: 'center' },
+  resultCircle: { width: 110, height: 110, borderRadius: 55, backgroundColor: '#1531a9', alignItems: 'center', justifyContent: 'center' },
   failedCircle: { backgroundColor: '#c94040' },
   resultSymbol: { color: '#fff', fontSize: 65, fontWeight: '700' }
 });

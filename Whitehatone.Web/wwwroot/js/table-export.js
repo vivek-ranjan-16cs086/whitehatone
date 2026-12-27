@@ -113,7 +113,7 @@
         function begin() {
             draw.setTransform(scale, 0, 0, scale, 0, 0);
             draw.fillStyle = "white"; draw.fillRect(0, 0, width, height);
-            draw.fillStyle = "#4052b6"; draw.font = '600 14px "Segoe UI",Arial,sans-serif'; draw.fillText(title, margin, margin + 8);
+            draw.fillStyle = "#1531a9"; draw.font = '600 14px "Segoe UI",Arial,sans-serif'; draw.fillText(title, margin, margin + 8);
             y = margin + 20;
             row(rows[0], true);
         }

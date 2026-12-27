@@ -5,19 +5,23 @@
     --ink: #20212b;
     --muted: #646774;
     --line: #dde0ee;
-    --brand: #4052b6;
-    --brand-hover: #33429a;
-    --brand-dark: #180145;
-    --action: #ffd200;
-    --action-hover: #f0c000;
-    --action-ink: #180145;
-    --surface: #f4f5fc;
-    --surface-strong: #e2e6f7;
-    --green: #6bab59;
-    --green-ink: #28552a;
-    --green-action: #4a873e;
+    --brand: #1531a9;
+    --brand-hover: #102688;
+    --brand-dark: #0c1c66;
+    /* The gradient ends beyond the edge, so white text stays readable on all of it. */
+    --brand-gradient: linear-gradient(100deg,#1531a9 0%,#0086d3 135%);
+    --action: var(--brand-gradient);
+    --action-hover: linear-gradient(100deg,#102688 0%,#0071b8 135%);
+    --action-ink: #ffffff;
+    --red: #d71920;
+    --red-hover: #b3141a;
+    --surface: #f3f4f8;
+    --surface-strong: #dfe5f7;
+    /* Attendance: present is blue, waiting or partial is sky blue, absent is red. */
+    --present: #7f9bf0;
+    --present-ink: #102688;
     --absent: #efd6d9;
-    --pending: #f2c478;
+    --pending: #b9e3f8;
     --neutral: #e7e8ec;
     --card-shadow: 0 2px 6px #252c5412;
     --ui-font: "Segoe UI", Arial, Helvetica, sans-serif;
