@@ -1,50 +1,53 @@
-/* Sidebar: indigo dashboard palette. Loaded after dashboard.css, which owns the rail position and width. */
-:root { --rail:min(248px,82vw); }
-#rail { overflow:hidden; background:linear-gradient(180deg,#28369d 0%,#252e72 38%,#1d2560 100%); box-shadow:2px 0 12px #1a215826; }
+/* Sidebar: deep green with a gold accent and one tint per module. Loaded after dashboard.css, which owns the rail position and width. */
+:root { --rail:min(252px,82vw); }
+#rail { --gold:#f4c15d; --text:#d3e5df; overflow:hidden; background:radial-gradient(130% 42% at 0 0,#1d7a68 0%,transparent 72%),linear-gradient(180deg,#0f4a40 0%,#0b372f 45%,#072820 100%); box-shadow:2px 0 16px #04201a30; }
 
-#rail .identity { flex:none; gap:12px; min-height:56px; padding:8px 14px; background:#ffffff0f; border-bottom:1px solid #ffffff1c; }
-#rail .identity .avatar { width:40px; height:40px; box-shadow:0 0 0 2px #ffffff59; }
-#rail .identity-name { display:block; font-size:13px; line-height:1.35; font-weight:600; color:white; }
-#rail .online { margin-top:3px; font-size:11px; color:#c3cbf6; }
+#rail .identity { flex:none; gap:12px; min-height:72px; padding:12px 16px; background:transparent; border-bottom:1px solid #ffffff1a; }
+#rail .identity .avatar { width:44px; height:44px; flex:none; box-shadow:0 0 0 2px #0f4a40,0 0 0 4px var(--gold); }
+#rail .identity-name { display:block; font-size:14px; line-height:1.35; font-weight:600; color:white; }
+#rail .online { margin-top:3px; font-size:11px; color:#a9cfc3; }
 #rail .online i { flex:none; width:7px; height:7px; }
 
-#rail nav { flex:1; min-height:0; overflow-y:auto; padding:8px 0 12px; scrollbar-width:thin; scrollbar-color:#ffffff38 transparent; }
+#rail nav { flex:1; min-height:0; overflow-y:auto; padding:10px 0 14px; scrollbar-width:thin; scrollbar-color:#ffffff30 transparent; }
+#rail nav > * { --tint:#f4c15d; }
+#rail nav > :nth-child(6n+2) { --tint:#74dcb4; }
+#rail nav > :nth-child(6n+3) { --tint:#f7a58b; }
+#rail nav > :nth-child(6n+4) { --tint:#c3b1f7; }
+#rail nav > :nth-child(6n+5) { --tint:#8bd8ea; }
+#rail nav > :nth-child(6n) { --tint:#f2a7c3; }
+
+/* A group and a single page look the same: tinted icon tile, name, and a gold bar when they are current. */
 #rail nav details { margin:0 0 2px; }
-#rail nav summary { gap:11px; min-height:36px; padding:3px 14px; border:0; border-radius:0; color:#dfe3ff; font-size:12.5px; font-weight:600; transition:background .15s,color .15s; }
-#rail nav summary:hover { background:#ffffff14; color:white; }
+#rail nav :is(summary,.nav-direct) { position:relative; gap:12px; min-height:42px; margin:0 0 2px; padding:5px 16px; border:0; border-radius:0; color:var(--text); font-size:13px; font-weight:600; transition:background .15s,color .15s; }
+#rail nav :is(summary,.nav-direct):hover { background:#ffffff12; color:white; }
+#rail nav :is(summary,.nav-direct) .ui-icon { margin:0; width:32px; height:32px; flex:0 0 32px; padding:7px; border-radius:var(--radius); background:color-mix(in srgb,var(--tint) 17%,transparent); color:var(--tint); opacity:1; transition:background .15s,color .15s; }
 #rail nav details[open] > summary { color:white; }
-#rail nav summary .ui-icon { margin:0; width:30px; height:30px; flex:0 0 30px; padding:7px; border-radius:var(--radius); background:#ffffff17; color:#c0caff; transition:background .15s,color .15s; }
-#rail nav details[open] > summary .ui-icon { background:white; color:var(--blue); }
-#rail nav summary::after { flex:none; margin-left:auto; opacity:.7; transition:transform .15s; }
+#rail nav :is(details[open] > summary,.nav-direct.selected) .ui-icon { background:var(--tint); color:#0b372f; }
+#rail nav summary::after { flex:none; margin-left:auto; opacity:.6; transition:transform .15s; }
 #rail nav .nav-group-label, #rail nav .nav-link-label { display:block; flex:1; min-width:0; max-width:none; white-space:normal; overflow:visible; }
 
-/* Links fill the whole width with square corners; their icon and text line up with those of the group. */
-#rail nav a { position:relative; width:auto; min-height:36px; margin:0; padding:8px 14px 8px 21px; gap:18px; border-radius:0; color:#cbd2f8; font-size:12px; line-height:1.4; transition:background .15s,color .15s; }
-#rail nav a .ui-icon { width:16px; height:16px; flex:0 0 16px; opacity:.75; }
-#rail nav a:hover { background:#ffffff14; color:white; }
-#rail nav a.selected { background:#ffffff26; box-shadow:inset 3px 0 white; color:white; font-weight:600; }
-#rail nav a:is(:hover,.selected) .ui-icon { opacity:1; }
+/* Links fill the whole width with square corners; a thin line ties them to the icon of their group. */
+#rail nav details > a { position:relative; width:auto; min-height:36px; margin:0; padding:8px 16px 8px 47px; gap:11px; border-radius:0; color:#b4d0c7; font-size:12.5px; line-height:1.4; transition:background .15s,color .15s; }
+#rail nav details > a::before { content:""; position:absolute; left:31px; top:0; bottom:0; width:1px; background:#ffffff26; }
+#rail nav details > a:last-child::before { bottom:50%; }
+#rail nav details > a .ui-icon { width:15px; height:15px; flex:0 0 15px; opacity:.75; }
+#rail nav details > a:hover { background:#ffffff12; color:white; }
+#rail nav a.selected, #rail nav a.selected:hover { background:linear-gradient(90deg,#f4c15d33,#f4c15d0d); box-shadow:inset 3px 0 var(--gold); color:white; font-weight:600; }
+#rail nav details > a:is(:hover,.selected) .ui-icon { opacity:1; }
+#rail nav details > a.selected .ui-icon { color:var(--gold); }
 
-/* One page, or one tabbed section: a direct link that looks like a group heading. */
-#rail nav .nav-direct { min-height:36px; margin:0 0 2px; padding:3px 14px; gap:11px; color:#dfe3ff; font-size:12.5px; font-weight:600; }
-#rail nav .nav-direct .ui-icon { width:30px; height:30px; flex:0 0 30px; padding:7px; border-radius:var(--radius); background:#ffffff17; color:#c0caff; opacity:1; }
-#rail nav .nav-direct.selected { box-shadow:inset 3px 0 white; }
-#rail nav .nav-direct.selected .ui-icon { background:white; color:var(--blue); }
-
-#rail .bottom { flex:none; margin:0; padding:0; border-top:1px solid #ffffff1c; }
-#rail .bottom button { min-height:48px; margin:0; padding:8px 21px; gap:18px; border-radius:0; color:#dfe3ff; font-size:12.5px; font-weight:600; }
-#rail .bottom button:hover { background:#ffffff14; color:white; }
-#rail :is(a,button,summary):focus-visible { outline:2px solid white; outline-offset:-2px; }
+#rail .bottom { flex:none; margin:0; padding:0; border-top:1px solid #ffffff1a; }
+#rail .bottom button { min-height:50px; margin:0; padding:8px 23px; gap:19px; border-radius:0; color:var(--text); font-size:13px; font-weight:600; }
+#rail .bottom button:hover { background:#e2645c33; color:white; }
+#rail :is(a,button,summary):focus-visible { outline:2px solid var(--gold); outline-offset:-2px; }
 
 @media(min-width:901px) {
     body:not(.expanded) #rail nav { padding:10px 0; scrollbar-width:none; }
     body:not(.expanded) #rail nav :is(.nav-group-label,.nav-link-label) { display:none; }
-    body:not(.expanded) #rail nav summary { justify-content:center; padding:6px 0; }
+    body:not(.expanded) #rail nav :is(summary,.nav-direct) { justify-content:center; padding:5px 0; }
     body:not(.expanded) #rail nav summary::after { display:none; }
-    body:not(.expanded) #rail nav a { justify-content:center; min-height:38px; margin:0; padding:8px 0; }
-    body:not(.expanded) #rail nav .nav-direct { margin:0 0 2px; padding:3px 0; }
-    body:not(.expanded) #rail nav a.selected { box-shadow:inset 3px 0 white; }
-    body:not(.expanded) #rail .bottom { padding:0; }
+    body:not(.expanded) #rail nav details > a { justify-content:center; min-height:38px; padding:8px 0; }
+    body:not(.expanded) #rail nav details > a::before { content:none; }
     body:not(.expanded) #rail .bottom button { padding:6px 2px; gap:4px; font-size:10px; }
 }
 @media(prefers-reduced-motion:reduce) { #rail nav :is(a,summary,.ui-icon), #rail nav summary::after { transition:none; } }

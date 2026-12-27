@@ -243,7 +243,8 @@ static class HttpChecks
         }
         if (!(await http.GetStringAsync("/attendance/shifts")).Contains("id=\"shifts\""))
             throw new Exception("Shift navigation");
-        await Post("/attendance/office", new() { ["Name"]="HQ", ["Latitude"]="20", ["Longitude"]="80", ["RadiusMeters"]="100" });
+        var branch = new Dictionary<string,string> { ["Name"]="HQ", ["Address"]="12 Park Street", ["City"]="Kolkata", ["State"]="West Bengal", ["Latitude"]="20", ["Longitude"]="80", ["RadiusMeters"]="100", ["Active"]="true" };
+        await Post("/attendance/office", branch);
         await Post("/attendance/shift", new() { ["Name"]="Day", ["Start"]="10:30", ["GraceMinutes"]="10", ["HalfDayMinutes"]="240", ["FullDayMinutes"]="480", ["MultiplePunches"]="true" });
         const string directory = "/attendance/employees", rolesPath = "/attendance/roles";
         var defaults = await http.GetStringAsync(rolesPath);
@@ -256,11 +257,11 @@ static class HttpChecks
         await Post(rolesPath + "/add", new() { ["Name"] = "Operations" });
         await http.GetStringAsync(rolesPath + "/4/edit");
         if (!(await http.GetStringAsync(directory + "/add")).Contains("Operations")) throw new Exception("Role choices");
-        var input = new Dictionary<string,string> { ["Email"]="employee@example.org", ["Name"]="Tester", ["Code"]="EMP-19", ["Joined"]="2025-01-01",
+        var input = new Dictionary<string,string> { ["Email"]="employee@example.org", ["Name"]="Tester", ["Code"]="TYPED-19", ["Joined"]="2025-01-01",
             ["Department"]="IT", ["Designation"]="Dev", ["OfficeId"]="1", ["ShiftId"]="1", ["JobRoleId"]="3" };
         await Post(directory + "/add", input);
         var editor = await http.GetStringAsync(directory + "/1/edit");
-        if (!editor.Contains("Tester") || !editor.Contains("EMP-19") || !editor.Contains("2025-01-01")) throw new Exception("Edit form");
+        if (!editor.Contains("Tester") || !editor.Contains("EMP-00001") || editor.Contains("TYPED-19") || !editor.Contains("2025-01-01")) throw new Exception("Edit form");
         using (var scope = app.Services.CreateScope())
         {
             var data = scope.ServiceProvider.GetRequiredService<Accounts>();
@@ -279,6 +280,20 @@ static class HttpChecks
                     throw new Exception("Missing standalone form: " + route + suffix);
             }
         }
+        // A branch is stored as active true or false; an inactive one keeps its people but takes nobody new.
+        async Task<Office> SavedBranch()
+        {
+            using var scope = app.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<Accounts>().Set<Office>().AsNoTracking().SingleAsync(o => o.Id == 1);
+        }
+        if (await SavedBranch() is not { Active: true, City: "Kolkata" }) throw new Exception("Branch details were not saved.");
+        branch["Active"] = "false";
+        await Post("/attendance/offices/1/edit", branch);
+        if ((await SavedBranch()).Active) throw new Exception("The branch is still active.");
+        if ((await http.GetStringAsync(directory + "/add")).Contains(">HQ</option>")) throw new Exception("An inactive branch is offered for a new employee.");
+        if (!(await http.GetStringAsync(directory + "/1/edit")).Contains(">HQ</option>")) throw new Exception("An employee lost the inactive branch.");
+        branch["Active"] = "true";
+        await Post("/attendance/offices/1/edit", branch);
         foreach(var route in new[]{"/attendance/offices", "/attendance/shifts"})
             foreach(var suffix in new[]{"/add", "/1/edit"})
                 (await http.GetAsync(route+suffix)).EnsureSuccessStatusCode();
@@ -633,7 +648,7 @@ static class HttpChecks
             throw new Exception("Import validation: "+summary);
         var staffGrid=await http.GetFromJsonAsync<JsonElement>("/access/workforce/list?search=Staff%20Import");
         var hired=staffGrid.GetProperty("data")[0];var hiredId=hired.GetProperty("id").GetInt32();
-        if (hired.GetProperty("code").GetString() != "WHO-" + hiredId.ToString("D6")) throw new Exception("Employee code.");
+        if (hired.GetProperty("code").GetString() != "EMP-" + hiredId.ToString("D5")) throw new Exception("Employee ID.");
         foreach(var tab in new[]{"overview","employment","attendance","documents","responsibilities","assets","activity-history"})
             (await http.GetAsync($"/access/workforce/profile/{hiredId}/{tab}")).EnsureSuccessStatusCode();
         var personPage=await http.GetStringAsync($"/attendance/employees/{hiredId}/view");

@@ -79,18 +79,7 @@ public static class Workforce
             }
             var assignment=await db.Set<EmployeeCompany>().FindAsync(staff!.Id);
             if(assignment==null){assignment=new EmployeeCompany{EmployeeId=staff.Id,Company=input.Company};db.Add(assignment);}
-            var details=await db.Set<EmployeeDetails>().FindAsync(staff!.Id);
-            if(details==null){details=new EmployeeDetails{EmployeeId=staff.Id};db.Add(details);}
-            if(string.IsNullOrWhiteSpace(details.Code))
-            {
-                // Databases that already had a company list keep the code prefix chosen there.
-                var prefix=await policy.Live.Where(c=>c.Page=="companies" && c.Company==input.Company).Select(c=>c.Code).FirstOrDefaultAsync();
-                var basis=(string.IsNullOrEmpty(prefix)?input.Company=="WhitehatOne"?"WHO":"EMP":prefix)+"-"+staff.Id.ToString("D6");
-                var candidate=basis;
-                for(var suffix=1;await db.Set<EmployeeDetails>().AnyAsync(d=>d.EmployeeId!=staff.Id && d.Code==candidate);suffix++)
-                    candidate=basis+"-"+suffix;
-                details.Code=candidate;
-            }
+            var details=(await db.Set<EmployeeDetails>().FindAsync(staff.Id))!; // SaveEmployee created it with the employee ID.
             details.EmploymentType=input.Category;
             Require(!input.EffectiveDate.HasValue || !details.BirthDate.HasValue ||
                 DateOnly.FromDateTime(input.EffectiveDate.Value)>details.BirthDate,"Joining date must follow birth date.");
@@ -138,7 +127,7 @@ public static class Workforce
             Employee next;
             if(r.Page=="transfers")
             {
-                Require(await db.Set<Office>().AnyAsync(o=>o.Id==r.OfficeId),"Choose an office.");
+                Require(await db.Set<Office>().AnyAsync(o=>o.Id==r.OfficeId && (o.Active || o.Id==employee!.OfficeId)),"Choose an active branch.");
                 Require(!string.IsNullOrWhiteSpace(r.Department),"Enter the new department.");
                 next=employee! with{OfficeId=r.OfficeId!.Value,Department=r.Department!};
             }

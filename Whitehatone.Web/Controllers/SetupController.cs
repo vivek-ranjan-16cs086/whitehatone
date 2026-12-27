@@ -36,7 +36,7 @@ public sealed class SetupController(Accounts db) : Controller
         var id = item is Office office ? office.Id : item is Shift shift ? shift.Id : 0;
         ViewBag.Record = item;
         ViewBag.SaveUrl = id == 0 ? "/attendance/" + (kind == "Offices" ? "office" : "shift") : $"/attendance/{kind.ToLowerInvariant()}/{id}/edit";
-        ViewData["Title"] = (id == 0 ? "Add " : "Edit ") + (kind == "Offices" ? "branch or location" : "shift");
+        ViewData["Title"] = (id == 0 ? "Add " : "Edit ") + (kind == "Offices" ? "branch" : "shift");
         return View($"~/Views/Attendance/{kind}/{(id == 0 ? "Add" : "Edit")}.cshtml");
     }
 
@@ -45,7 +45,8 @@ public sealed class SetupController(Accounts db) : Controller
     {
         if (!ModelState.IsValid || string.IsNullOrWhiteSpace(input.Name) || input.Name.Length > 100 ||
             input.Latitude is not (>= -90 and <= 90) || input.Longitude is not (>= -180 and <= 180) || input.RadiusMeters is < 1 or > 10000)
-            return BadRequest("Enter a name, valid coordinates and a radius of 1–10000 metres.");
+            return BadRequest("Enter a branch name, set the location and use a radius of 1–10000 metres.");
+        if (!input.HasAddress) return BadRequest("Enter the address, city and state of the branch.");
         var item = await db.Set<Office>().FindAsync(id);
         if (item == null) return NotFound();
         db.Entry(item).CurrentValues.SetValues(input with { Id = id });

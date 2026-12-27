@@ -7,18 +7,18 @@ body {
   --bs-body-color: var(--ink);
   --bs-body-bg: var(--surface);
   --bs-border-color: var(--line);
-  --bs-link-color: var(--blue);
-  --bs-link-hover-color: var(--blue-hover);
+  --bs-link-color: var(--brand);
+  --bs-link-hover-color: var(--brand-hover);
   font-family: var(--ui-font);
   color: var(--ink);
   background: var(--surface);
 }
 
 .btn-primary {
-  --bs-btn-bg: var(--blue);
-  --bs-btn-border-color: var(--blue);
-  --bs-btn-hover-bg: var(--blue-hover);
-  --bs-btn-hover-border-color: var(--blue-hover);
+  --bs-btn-bg: var(--brand);
+  --bs-btn-border-color: var(--brand);
+  --bs-btn-hover-bg: var(--brand-hover);
+  --bs-btn-hover-border-color: var(--brand-hover);
 }
 
 @media (min-width: 768px) {
@@ -28,7 +28,7 @@ body {
 }
 
 .btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #5fae9d;
 }
 
 html {

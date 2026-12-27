@@ -488,7 +488,7 @@ internal static class AccessChecks
             throw new Exception("Employee form suggestions.");
         db.Add(new IdentityUser("new@example.test"){Email="new@example.test",NormalizedEmail="NEW@EXAMPLE.TEST"});await db.SaveChangesAsync();
         var hired=await changes.Apply("root","workforce","save",0,new AccessRecord{Name="New hire",Email="new@example.test",Department="Support",Designation="Technician",OfficeId=2,ShiftId=1,Category="Contract"});
-        if(hired.Code!="WHO-"+hired.Id.ToString("D6"))throw new Exception("Company prefix generation failed.");
+        if(hired.Code!="EMP-"+hired.Id.ToString("D5"))throw new Exception("Employee ID generation failed.");
         foreach(var wrong in new[]{new AccessRecord{EmployeeId=hired.Id,OfficeId=99,Department="Sales"},new AccessRecord{EmployeeId=hired.Id,OfficeId=1}})
         { wrong.Description="Move";wrong.EffectiveDate=DateTime.UtcNow.Date;await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","transfers","save",0,wrong)); }
         await changes.Apply("root","transfers","save",0,new AccessRecord{EmployeeId=hired.Id,OfficeId=1,Department="Field service",Description="Move",EffectiveDate=DateTime.UtcNow.Date});

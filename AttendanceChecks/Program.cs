@@ -345,14 +345,14 @@ static async Task RunChecks(string[] args)
         throw new Exception("Overnight");
     var faces = new Attendance(db, clock, new TestFaces());
     var staff = (await faces.Directory()).Employees.Single();
-    var info = new EmployeeInput { Code = "A-01", Mobile = "1234567890" };
+    var info = new EmployeeInput { Mobile = "1234567890" };
     await Reject(() => faces.SaveEmployee(staff.Id, staff, info, [1], "admin"));
     db.ChangeTracker.Clear();
     info.Consent = true;
     await faces.SaveEmployee(staff.Id, staff, info);
     await Reject(() => faces.EnrollSelf("one", [1], true));
     db.ChangeTracker.Clear();
-    if (!(await faces.Profile("one")).FaceRequired || (await faces.Details(staff.Id))?.Code != "A-01")
+    if (!(await faces.Profile("one")).FaceRequired || (await faces.Details(staff.Id))?.Code != "EMP-00001")
         throw new Exception("Face enrollment");
     var punch = new PunchRequest(true, 20, 80, Guid.NewGuid());
     await Reject(() => faces.Record("one", punch));

@@ -64,7 +64,7 @@
     });
     const lower = key => key[0].toLowerCase()+key.slice(1);
     const labels = {RoleId:"Assigned role",EmployeeId:"Employee",PermissionId:"Permission",ResponsibilityId:"Responsibility",
-        ManagerId:"Reporting manager",Active:"Status",Kpi:"KPI mapping",Outcome:"Expected outcome",EffectiveDate:"Effective date"};
+        ManagerId:"Reporting manager",Kpi:"KPI mapping",Outcome:"Expected outcome",EffectiveDate:"Effective date"};
     const references = {RoleId:"roles",ResponsibilityId:"responsibilities",PermissionId:"permissions",ManagerId:"employees",EmployeeId:"employees",
         OfficeId:"offices",ShiftId:"shifts",Department:"departments",Designation:"designations"};
     if(cfg.page==="workforce"){references.Category="employment-types";labels.Category="Employment type";labels.EffectiveDate="Joining date";}
@@ -73,7 +73,7 @@
     if(cfg.page==="roles") labels.Code="Slug";
     if(cfg.page==="modules") {labels.Name="Module name";labels.Category="Group";labels.Description="Short description";}
     if(cfg.page==="contacts"){labels.Description="Phone";labels.Category="Relationship";}
-    if(cfg.page==="companies") {labels.Name="Company name";labels.Code="Employee code prefix";}
+    if(cfg.page==="companies") {labels.Name="Company name";labels.Code="Company code";}
     if(cfg.page==="departments") labels.Name="Department name";
     if(cfg.page==="company-policies") {labels.Name="Policy title";labels.Category="Type";labels.EffectiveDate="Effective from";labels.Description="Policy text";}
     const slugOf=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+/,"").slice(0,64).replace(/-+$/,"");
@@ -91,15 +91,19 @@
         for (const key of fields) {
             const value=current[lower(key)];
             const own=readOnly?null:{Category:cfg.groups}[key];
-            const choices=own || {Company:readOnly || !cfg.companies ? null : [...new Set([...cfg.companies,...(id ? [value] : [])])],Active:readOnly?null:["true","false"],Frequency:cfg.frequencies,Module:Object.keys(cfg.modules),Action:cfg.page==="authorities"?["Approve","Reject"]:cfg.actions,Scope:cfg.scopes}[key];
+            const choices=own || {Company:readOnly || !cfg.companies ? null : [...new Set([...cfg.companies,...(id ? [value] : [])])],Frequency:cfg.frequencies,Module:Object.keys(cfg.modules),Action:cfg.page==="authorities"?["Approve","Reject"]:cfg.actions,Scope:cfg.scopes}[key];
             const label=document.createElement("label"); label.className="d-block mb-2";
             label.textContent=labels[key] || key.replace(/([a-z])([A-Z])/g,"$1 $2");
             const input=document.createElement(choices?"select":key==="Description" && wide?"textarea":"input"); input.name=key; input.disabled=readOnly;
             input.className=choices?"form-select":"form-control";
-            if(choices) for(const c of choices) input.add(new Option(key==="Module"?cfg.modules[c]:key==="Active"?(c==="true"?"Active":"Inactive"):c,c));
+            if(choices) for(const c of choices) input.add(new Option(key==="Module"?cfg.modules[c]:c,c));
             if(key.endsWith("Id") || key==="Priority") {input.type="number";input.min=key==="Priority"?0:1;}
             else if(key==="EffectiveDate") input.type="date";
             else if(key==="FileContent") {input.type="file";input.accept="image/png,image/jpeg";}
+            if(key==="Active") {
+                input.type="checkbox";input.className="";input.checked=value!==false;
+                label.className="form-check";label.prepend(input);wrapper.append(label);continue;
+            }
             if(value!=null) input.value=key==="EffectiveDate"?value.slice(0,10):value;
             label.append(input); wrapper.append(label);
             if(cfg.page==="modules") input.required=key==="Name";
@@ -204,7 +208,6 @@
                 body[lower(key)]=input.type==="checkbox"?input.checked:input.type==="number"?(input.value===""?null:Number(input.value)):(input.value||null);
             }
             if(cfg.fields.includes("Active")) {
-                body.active=body.active==="true";
                 if(current.id && current.active && !body.active && !await HrUI.confirm({title:"Deactivate?",label:"Yes, deactivate it!",
                     message:cfg.page==="modules"?turnedOff(current.name,"activate"):CompanyText[cfg.page] || "Employees with this role lose the access it gives until you activate it again."})) return;
             }

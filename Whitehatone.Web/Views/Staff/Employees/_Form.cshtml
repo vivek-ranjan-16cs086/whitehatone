@@ -23,7 +23,7 @@
             <input type="hidden" asp-for="Revision">
             <div class="admin-fields">
             <h2>Personal details</h2>
-            <label>Employee code<input name="Code" value="@(submitted == null ? details.Code : submitted.Code)" maxlength="40"></label>
+            <label>Employee ID<input value="@details.Code" placeholder="Generated when you save, for example EMP-00001" readonly></label>
             <label>Full name<input asp-for="Name" maxlength="100" required></label>
             <label>Login email<input asp-for="Email" type="email" readonly="@editing" maxlength="254" required></label>
             @if (!editing)
@@ -48,8 +48,8 @@
             <label>Job role<select asp-for="JobRoleId" asp-items="@(new SelectList(roles, "Id", "Name"))">
                 <option value="">Unassigned</option>
             </select></label>
-            <label>Office<select asp-for="OfficeId" asp-items="@(new SelectList(offices, "Id", "Name"))" required>
-                <option value="">Select office</option>
+            <label>Branch<select asp-for="OfficeId" asp-items="@(new SelectList(offices, "Id", "Name"))" required>
+                <option value="">Select branch</option>
             </select></label>
             <label>Shift<select asp-for="ShiftId" asp-items="@(new SelectList(shifts, "Id", "Name"))" required>
                 <option value="">Select shift</option>

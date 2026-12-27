@@ -1,9 +1,10 @@
 (() => {
     const node=document.getElementById("setup-grid"); if(!node)return;
     const kind=node.dataset.kind, offices=kind==="offices";
-    const fields=offices?["name","latitude","longitude","radiusMeters"]:["name","start","graceMinutes","halfDayMinutes","fullDayMinutes","multiplePunches"];
+    const fields=offices?["name","address","city","state","radiusMeters","active"]:["name","start","graceMinutes","halfDayMinutes","fullDayMinutes","multiplePunches"];
     const columns=fields.map(data=>({data}));
-    if(!offices)columns[5].render=value=>value?"Multiple":"Single";
+    if(offices)Object.assign(columns[5],{render:value=>value?"Active":"Inactive",createdCell:(cell,value)=>cell.replaceChildren(HrUI.status(value))});
+    else columns[5].render=value=>value?"Multiple":"Single";
     columns.push({data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{
         const link=document.createElement("a");link.href="/attendance/"+kind+"/"+row.id+"/edit";link.className="ui-action";link.textContent="Edit";
         if(HrUI.can("Edit"))cell.append(link);

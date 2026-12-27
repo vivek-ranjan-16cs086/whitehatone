@@ -65,14 +65,14 @@ Use the provided WhitehatRealty list screenshot as the layout reference for ever
 
 - Use the shared admin shell: sidebar, top bar, page background, content width, and header spacing.
 - Use one consistent page header with the module title on the left and Dashboard → Module → List breadcrumb buttons on the right. Its padding is `12px` top and bottom and `14px` left and right on every List, Add, Edit, and View page. New modules must use the shared `_PageHeader` partial (`.page-header` in `management-ui.css`) and must not set their own header padding.
-- Inputs, selects, and textareas have no box shadow and no outline, also when focused; the focused field only changes to a blue border.
+- Inputs, selects, and textareas have no box shadow and no outline, also when focused; the focused field only changes to a border in the brand colour.
 - Simple Add/Edit forms use the shared `admin-form admin-form-wide` classes: one field per line, centered at 70% width (full width on small screens), with a 3-line description.
 - Use one consistent content card below the header with the same padding and vertical spacing.
 - Use the same compact toolbar order: rows-per-page selector, Copy, Excel, PDF, Print, CSV, Column visibility, optional date/filter controls, search, then Add New aligned to the right.
 - Use the same search control dimensions, icon treatment, placeholder style, and spacing. The placeholder should identify the current module, for example `Search videos...`.
 - Use the same Add New button style, icon, height, padding, color, and position in every List page.
 - Use the same table style: responsive bordered table, consistent header height, cell padding, column alignment, sort indicators, row height, and action-column width.
-- Use consistent row actions: small `24px` icon buttons with a `12px` icon, blue for View/Edit and red for Delete, with no text buttons beside them except decisions such as Approve and Reject. Role permissions are opened from the Permissions page, not from the Roles list. Status and secondary labels use the same compact button/badge sizing throughout the application.
+- Use consistent row actions: small `24px` icon buttons with a `12px` icon, the brand colour for View/Edit and red for Delete, with no text buttons beside them except decisions such as Approve and Reject. Role permissions are opened from the Permissions page, not from the Roles list. Status and secondary labels use the same compact button/badge sizing throughout the application.
 - Use the same hover, focus, disabled, loading, empty, pagination, and confirmation behavior in every module.
 - Keep all cards, controls, table elements, buttons, inputs, dropdowns, badges, and modals at exactly `5px` border radius.
 - Do not create module-specific spacing, button variants, search styles, radius values, or table layouts unless an accessibility or data-format requirement makes it necessary.
@@ -84,7 +84,7 @@ Every Delete action must open the same shared confirmation popup shown in the pr
 - Dim the complete page behind the modal with a consistent overlay.
 - Center a white confirmation modal with the shared width, padding, spacing, shadow, and 5px border radius.
 - Show the question-mark icon, the title `Remove?`, and the message `Are you sure to delete this item?`.
-- Use the same two buttons in the same order: blue `Yes, delete it!` followed by red `Cancel`.
+- Use the same two buttons in the same order: brand-coloured `Yes, delete it!` followed by red `Cancel`.
 - Keep visible keyboard focus on the confirmation action and support Escape/clicking Cancel to close without changing data.
 - Only `Yes, delete it!` may submit the authorized, antiforgery-protected delete request.
 - Reuse the shared `HrUI.confirm` implementation and its styling in `Whitehatone.Web/wwwroot/js/management-ui.js`; do not use native browser `confirm()` or create module-specific confirmation dialogs.
@@ -145,6 +145,10 @@ Role management should follow the reference’s compact **Modules** and **Operat
 - Maintain a short module registry containing the display name, navigation group, URL, icon, and sort order. Do not expose technical controller or route names.
 - Provide one compact Operations/Permissions screen where an administrator selects a role and assigns module actions in a grouped matrix.
 - The permission matrix has only the columns **All**, **View**, **Create**, **Edit**, and **Delete**, in equal centered columns with one box per cell and a dash where an action does not exist. Do not add Approve or Export columns. Each heading has its box directly below it, each group row has a box per column, and module names are indented under their group. SuperAdmin is never listed in the role dropdown and is the only system role; no other role can be protected.
+- The brand colour is deep green (`--brand` in `radius.css`), with a gold accent and one tint per module in the sidebar. Do not bring back the former indigo or blue.
+- Active or inactive is always one `Active` checkbox on forms, stored as true or false, never a dropdown.
+- Employee IDs are generated on save as `EMP-` and five digits and are never typed in. Existing IDs are kept.
+- The latitude and longitude of a branch are read-only and come from Use my location or Google Maps. An inactive branch keeps its employees and their attendance but takes nobody new.
 - Sidebar links fill the full width: no outer gap and no rounded corners.
 - Provide Select all / Clear all per module/group and a concise summary of selected permissions.
 - Make role assignment simple from the employee/user record: choose one clear role from a searchable select, show the current role, and save explicitly.

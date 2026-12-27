@@ -125,11 +125,12 @@ internal sealed class AttendanceExamples : ISchemaFilter
         var type = context.Type;
         if (definition.Properties != null && type.Namespace == typeof(Attendance).Namespace)
             definition.Required = definition.Properties.Keys
-                .Where(name => name is not ("id" or "invite" or "valid" or "faceImage" or "jobRoleId")).ToHashSet();
+                .Where(name => name is not ("id" or "invite" or "valid" or "faceImage" or "jobRoleId"
+                    or "address" or "city" or "state" or "postalCode" or "active")).ToHashSet();
         if (type == typeof(PunchRequest))
             definition.Example = JsonNode.Parse("""{"checkIn":true,"latitude":22.5726,"longitude":88.3639,"requestId":"6b7117c7-4aa8-42b1-a901-c2418907e450"}""");
         else if (type == typeof(Office))
-            definition.Example = JsonNode.Parse("""{"name":"Main office","latitude":22.5726,"longitude":88.3639,"radiusMeters":100}""");
+            definition.Example = JsonNode.Parse("""{"name":"Main office","latitude":22.5726,"longitude":88.3639,"radiusMeters":100,"address":"12 Park Street","city":"Kolkata","state":"West Bengal","postalCode":"700016","active":true}""");
         else if (type == typeof(Shift))
             definition.Example = JsonNode.Parse("""{"name":"IT","start":"10:30:00","graceMinutes":10,"halfDayMinutes":240,"fullDayMinutes":480,"multiplePunches":true}""");
         else if (type == typeof(Employee))

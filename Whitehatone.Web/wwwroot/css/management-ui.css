@@ -1,4 +1,4 @@
-/* Shared management controls follow the existing indigo dashboard palette. */
+/* Shared management controls follow the shared brand palette of radius.css. */
 .ui-icon { width:17px; height:17px; flex:0 0 17px; fill:none; vertical-align:middle; }
 #overview main > .hr, #overview main > .staff, #access-manager {
     border:1px solid #e1e5f0; border-radius:var(--radius); background:white;
@@ -8,18 +8,18 @@
 #overview main .heading h2 { font-size:16px; font-weight:650; color:#232c4b; margin:0; }
 #overview main .heading .primary { border-radius:var(--radius); padding:9px 13px; font-weight:600; font-size:12px; text-decoration:none; }
 #overview main table td { vertical-align:middle; }
-#overview main table th { font-size:11px; font-weight:600; color:#56637f; background:#f7f9fd; }
+#overview main table th { font-size:11px; font-weight:600; color:#56637f; background:#f5f9f8; }
 #overview main table td small { color:#75809a; }
-#overview main table tr:hover td { background:#fafbff; }
+#overview main table tr:hover td { background:#f8fbfa; }
 #overview main table .ui-action, #overview main .ui-action {
     display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:500;
     text-decoration:none; white-space:nowrap; padding:6px 9px; border-radius:var(--radius);
 }
 #overview main table td .ui-action {
-    background:#f0f3ff; color:#3546a2; border:1px solid #e2e7fa; margin:2px;
+    background:#edf6f3; color:#0f6b5c; border:1px solid #d3e8e1; margin:2px;
     min-height:31px; box-shadow:none;
 }
-#overview main table td .ui-action:hover { background:#e2e8fc; border-color:#bac6ef; }
+#overview main table td .ui-action:hover { background:#dcefe9; border-color:#a5cfc4; }
 #overview main table .ui-icon { width:14px; height:14px; flex-basis:14px; }
 #overview main .table-responsive { padding:0 18px 14px; }
 #overview main .dt-container { font-size:12px; padding:14px 0 0; }
@@ -29,14 +29,14 @@
 .dt-info { color:#6a748d; }
 .dt-paging { display:flex; gap:4px; }
 .dt-paging-button { display:inline-flex; justify-content:center; min-width:30px; min-height:30px; border:1px solid #e0e5ef; padding:5px 9px; border-radius:var(--radius); }
-.dt-paging-button.current { color:white; background:var(--blue); }
+.dt-paging-button.current { color:white; background:var(--brand); }
 .dt-paging-button.disabled { opacity:.4; cursor:default; }
 .dt-column-order { margin-left:6px; color:#8a94ab; }
 .dt-column-order::before { content:"↕"; }
 .dt-ordering-asc .dt-column-order::before { content:"↑"; }
 .dt-ordering-desc .dt-column-order::before { content:"↓"; }
 .dt-column-header { display:flex; justify-content:space-between; align-items:center; gap:6px; }
-.dt-processing { padding:12px; color:var(--blue); background:#f3f6ff; border-radius:var(--radius); }
+.dt-processing { padding:12px; color:var(--brand); background:#edf6f3; border-radius:var(--radius); }
 .ui-badge { display:inline-flex; padding:4px 8px; border-radius:var(--radius); font-size:11px; font-weight:600; background:#eef6f2; color:#247453; }
 .ui-badge-pending { background:#fff6e8; color:#986719; }
 #overview main .btn { border-radius:var(--radius); font-size:12px; }
@@ -90,9 +90,9 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .page-breadcrumb ol { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
 .page-breadcrumb li { display:flex; align-items:center; gap:6px; }
 .page-breadcrumb li + li::before { content:""; width:5px; height:5px; border:solid #98a1b8; border-width:1.5px 1.5px 0 0; transform:rotate(45deg); margin-right:3px; }
-.page-breadcrumb :is(a,span) { display:inline-flex; align-items:center; min-height:30px; padding:5px 11px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--blue); font-size:12px; font-weight:600; }
-.page-breadcrumb a:hover { background:var(--surface-strong); color:var(--blue-hover); }
-.page-breadcrumb span { background:var(--blue); border-color:var(--blue); color:white; }
+.page-breadcrumb :is(a,span) { display:inline-flex; align-items:center; min-height:30px; padding:5px 11px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--brand); font-size:12px; font-weight:600; }
+.page-breadcrumb a:hover { background:var(--surface-strong); color:var(--brand-hover); }
+.page-breadcrumb span { background:var(--brand); border-color:var(--brand); color:white; }
 
 #overview main .module-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:14px 18px; font-size:12px; }
 .module-toolbar label { display:flex; align-items:center; gap:6px; margin:0; color:#56637f; font-size:12px; }
@@ -101,7 +101,7 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .module-tools,.module-filters { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
 .module-filters { gap:10px; }
 #overview main .module-tools > button, #overview main .module-tools summary { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 10px; border:1px solid #dce2ed; border-radius:var(--radius); background:#f6f8fc; color:#46536b; font-size:12px; font-weight:500; white-space:nowrap; }
-#overview main .module-tools > button:hover:enabled, #overview main .module-tools summary:hover { background:var(--surface-strong); color:var(--blue); }
+#overview main .module-tools > button:hover:enabled, #overview main .module-tools summary:hover { background:var(--surface-strong); color:var(--brand); }
 .module-toolbar .ui-icon { width:14px; height:14px; flex:0 0 14px; margin:0; fill:none; stroke:currentColor; }
 .ui-column-menu { position:relative; }
 .ui-column-menu > div { position:absolute; z-index:4; top:calc(100% + 4px); left:0; min-width:190px; max-height:320px; overflow:auto; padding:6px; border:1px solid #dce2ed; border-radius:var(--radius); background:white; box-shadow:0 8px 22px #24345d24; }
@@ -109,8 +109,8 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .module-toolbar .module-search { position:relative; flex:1 1 140px; max-width:230px; margin-left:auto; }
 .module-search .ui-icon { position:absolute; left:10px; color:#8a94ab; pointer-events:none; }
 #overview main .module-toolbar .module-search input { width:100%; padding-left:31px; }
-#overview main .module-toolbar .module-add { height:34px; min-height:34px; padding:0 14px; border:1px solid var(--blue); border-radius:var(--radius); background:var(--blue); color:white; font-size:12px; font-weight:600; }
-#overview main .module-toolbar .module-add:hover { background:var(--blue-hover); color:white; }
+#overview main .module-toolbar .module-add { height:34px; min-height:34px; padding:0 14px; border:1px solid var(--brand); border-radius:var(--radius); background:var(--brand); color:white; font-size:12px; font-weight:600; }
+#overview main .module-toolbar .module-add:hover { background:var(--brand-hover); color:white; }
 #overview main .admin-page .table-responsive { padding:0 18px 14px; }
 #overview main .admin-page .dt-container { padding-top:0; }
 
@@ -124,8 +124,8 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #overview main table td .ui-action-danger:hover { background:#fde7e6; }
 #overview main table td .ui-action-delete { background:#c9303b; border-color:#c9303b; color:white; }
 #overview main table td .ui-action-delete:hover { background:#a92530; border-color:#a92530; color:white; }
-.dt-paging-button { height:30px; align-items:center; font-size:12px; color:var(--blue); }
-.dt-paging-button.current, .dt-paging-button.current:hover { color:white; border-color:var(--blue); }
+.dt-paging-button { height:30px; align-items:center; font-size:12px; color:var(--brand); }
+.dt-paging-button.current, .dt-paging-button.current:hover { color:white; border-color:var(--brand); }
 
 .ui-confirm { width:min(420px,calc(100vw - 32px)); padding:30px 26px 26px; border:0; border-radius:var(--radius); background:white; color:var(--ink); text-align:center; box-shadow:0 24px 80px #14244750; }
 .ui-confirm::backdrop { background:#0b122480; }
@@ -134,10 +134,10 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .ui-confirm p { margin:0 0 24px; color:#59657c; font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
 .ui-confirm-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; }
 .ui-confirm-actions button { justify-content:center; min-width:104px; min-height:40px; padding:8px 18px; border-radius:var(--radius); color:white; font-size:14px; font-weight:600; }
-.ui-confirm-yes, .ui-confirm-yes:hover { background:#2468c9; color:white; }
+.ui-confirm-yes, .ui-confirm-yes:hover { background:#0f6b5c; color:white; }
 .ui-confirm-no, .ui-confirm-no:hover { background:#c9303b; color:white; }
 .ui-confirm-actions button:hover { filter:brightness(.9); }
-.ui-confirm-actions button:focus-visible { outline:3px solid #7199db; outline-offset:3px; }
+.ui-confirm-actions button:focus-visible { outline:3px solid #5fae9d; outline-offset:3px; }
 @media(max-width:660px) {
     #overview main .module-toolbar { padding:12px 10px; }
     .module-toolbar .module-search { flex:1 1 100%; max-width:none; order:1; }
@@ -145,27 +145,27 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
     #overview main .admin-page .table-responsive { padding-inline:10px; }
     .page-header { padding:10px 12px; }
 }
-#overview main .admin-form-actions .btn-primary { background:var(--blue); border-color:var(--blue); }
-#overview main .admin-form-actions .btn-primary:hover { background:var(--blue-hover); }
+#overview main .admin-form-actions .btn-primary { background:var(--brand); border-color:var(--brand); }
+#overview main .admin-form-actions .btn-primary:hover { background:var(--brand-hover); }
 
 /* Role permissions: pick a role, tick, save. */
 .role-access-bar { display:flex; align-items:center; flex-wrap:wrap; gap:8px 10px; padding:10px 14px; border-bottom:1px solid var(--line); }
 .role-access-bar label { display:flex; align-items:center; gap:8px; margin:0; font-size:12px; font-weight:600; }
 .role-access-bar select { min-width:220px; height:34px; padding:5px 10px; border:1px solid #dce2ed; border-radius:var(--radius); background:white; font-size:13px; }
 #role-access-summary { color:#63708a; font-size:12px; }
-#overview main .role-access-bar [type=submit] { margin-left:auto; background:var(--blue); border-color:var(--blue); color:white; }
+#overview main .role-access-bar [type=submit] { margin-left:auto; background:var(--brand); border-color:var(--brand); color:white; }
 .role-access fieldset { min-width:0; margin:0; padding:0; border:0; }
 .role-access fieldset:disabled { opacity:.6; }
 .role-access-scroll { overflow-x:auto; }
 #overview main .role-access table { width:100%; margin:0; border-collapse:separate; border-spacing:0; }
 #overview main .role-access :is(th,td) { height:30px; padding:3px 10px; border:0; border-bottom:1px solid #edf0f7; background:white; font-size:12.5px; text-align:left; }
 #overview main .role-access th:first-child { color:var(--ink); font-weight:500; }
-#overview main .role-access thead th { position:sticky; top:0; z-index:1; height:36px; background:#f7f9fd; color:#46536b; font-weight:600; }
-#overview main .role-access .role-access-group :is(th,td) { background:#f3f5fc; }
-#overview main .role-access .role-access-group th { color:var(--blue); font-weight:700; }
-#overview main .role-access tbody tr:hover :is(th,td) { background:#f6f8ff; }
+#overview main .role-access thead th { position:sticky; top:0; z-index:1; height:36px; background:#f5f9f8; color:#46536b; font-weight:600; }
+#overview main .role-access .role-access-group :is(th,td) { background:#eff6f3; }
+#overview main .role-access .role-access-group th { color:var(--brand); font-weight:700; }
+#overview main .role-access tbody tr:hover :is(th,td) { background:#f4faf8; }
 .role-access thead label { display:inline-flex; align-items:center; gap:5px; margin:0; cursor:pointer; }
-.role-access input[type=checkbox] { width:17px; height:17px; min-height:0; margin:0; vertical-align:middle; accent-color:var(--blue); cursor:pointer; }
+.role-access input[type=checkbox] { width:17px; height:17px; min-height:0; margin:0; vertical-align:middle; accent-color:var(--brand); cursor:pointer; }
 .role-access fieldset:disabled input { cursor:default; }
 /* Equal, centred columns, so every box stands exactly under its heading. */
 #overview main .role-access table { table-layout:fixed; min-width:520px; }
@@ -207,7 +207,7 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 @media(min-width:900px) { .admin-form-wide > * { width:70%; margin-inline:auto; } }
 /* Inputs never get a shadow or an outline; the focused one has a blue border. */
 #overview main :is(input:not([type=checkbox],[type=radio]),select,textarea) { box-shadow:none!important; outline:0!important; }
-#overview main :is(input:not([type=checkbox],[type=radio]),select,textarea):focus { border-color:var(--blue)!important; }
+#overview main :is(input:not([type=checkbox],[type=radio]),select,textarea):focus { border-color:var(--brand)!important; }
 #overview .admin-form-wide textarea { min-height:0; resize:vertical; }
 
 /* Everything about one employee on one page. */
@@ -215,11 +215,11 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .employee-view-bar, .employee-view-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
 .employee-view-actions { display:flex; flex-wrap:wrap; gap:8px; }
 #overview main .employee-view h2 { margin:20px 0 8px; font-size:15px; font-weight:600; }
-.employee-view-head a { margin-top:12px; font-size:13px; font-weight:600; color:var(--blue); }
+.employee-view-head a { margin-top:12px; font-size:13px; font-weight:600; color:var(--brand); }
 .employee-view dl { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px 20px; margin:0; padding:14px; border:1px solid var(--line); border-radius:var(--radius); }
 .employee-view dt { color:#63708a; font-size:12px; font-weight:500; }
 .employee-view dd { margin:2px 0 0; font-size:13px; overflow-wrap:anywhere; }
-#overview main .employee-view .btn-primary { background:var(--blue); border-color:var(--blue); }
+#overview main .employee-view .btn-primary { background:var(--brand); border-color:var(--brand); }
 #overview main .employee-view p { margin:0; padding:0; color:#63708a; font-size:13px; }
 #overview main .employee-view .table-responsive { padding:0; }
 #overview main .employee-view table { width:100%; margin:0; border-collapse:collapse; }
@@ -229,16 +229,16 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 /* Tabs of a sidebar entry that has several pages. */
 .module-tabs { display:flex; gap:4px; margin:0 0 10px; overflow-x:auto; background:white; border:1px solid var(--line); border-radius:var(--radius); padding:5px; }
 .module-tabs a { flex:none; padding:7px 16px; border-radius:var(--radius); color:#46536b; font-size:13px; font-weight:600; }
-.module-tabs a:hover { background:var(--surface-strong); color:var(--blue); }
-.module-tabs a[aria-current] { background:var(--blue); color:white; }
+.module-tabs a:hover { background:var(--surface-strong); color:var(--brand); }
+.module-tabs a[aria-current] { background:var(--brand); color:white; }
 
 /* My leave: one tile per leave type, then the requests and the next holidays. */
 #overview main .admin-form-wide .admin-fields > p { padding:0; }
 .leave-balances { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:0 0 10px; }
-.leave-balances > div { padding:12px 16px; background:white; border:1px solid var(--line); border-left:3px solid var(--blue); border-radius:var(--radius); }
+.leave-balances > div { padding:12px 16px; background:white; border:1px solid var(--line); border-left:3px solid var(--brand); border-radius:var(--radius); }
 .leave-balances :is(span,strong,small) { display:block; }
 .leave-balances span { color:#46536b; font-size:13px; }
-.leave-balances strong { margin:2px 0; color:var(--blue); font-size:22px; line-height:1.3; }
+.leave-balances strong { margin:2px 0; color:var(--brand); font-size:22px; line-height:1.3; }
 .leave-balances small { color:#63708a; font-size:12px; }
 #overview main .leave-holidays { margin-top:10px; padding:14px 18px; }
 #overview main .leave-holidays h2 { margin:0 0 8px; font-size:15px; font-weight:600; }
@@ -250,16 +250,16 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .page-breadcrumb li { gap:0; }
 .page-breadcrumb li + li { margin-left:-5px; }
 .page-breadcrumb li + li::before { content:none; }
-.page-breadcrumb :is(a,span) { min-height:30px; padding:4px 20px 4px 24px; border:0; border-radius:0; background:var(--blue); color:white; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%,10px 50%); }
+.page-breadcrumb :is(a,span) { min-height:30px; padding:4px 20px 4px 24px; border:0; border-radius:0; background:var(--brand); color:white; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%,10px 50%); }
 .page-breadcrumb li:first-child > * { padding-left:14px; border-radius:var(--radius) 0 0 var(--radius); clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%); }
-.page-breadcrumb li:last-child > * { padding-right:14px; border-radius:0 var(--radius) var(--radius) 0; background:#5b6bd6; clip-path:polygon(0 0,100% 0,100% 100%,0 100%,10px 50%); }
-.page-breadcrumb a:hover { background:var(--blue-hover); color:white; }
+.page-breadcrumb li:last-child > * { padding-right:14px; border-radius:0 var(--radius) var(--radius) 0; background:#2f8d7b; clip-path:polygon(0 0,100% 0,100% 100%,0 100%,10px 50%); }
+.page-breadcrumb a:hover { background:var(--brand-hover); color:white; }
 .page-breadcrumb a:focus-visible { outline:2px solid white; outline-offset:-4px; }
 .module-tools { gap:0; }
-#overview main .module-tools > button, #overview main .module-tools summary { padding:0 11px; border:0; border-radius:0; background:var(--blue); color:white; }
+#overview main .module-tools > button, #overview main .module-tools summary { padding:0 11px; border:0; border-radius:0; background:var(--brand); color:white; }
 #overview main .module-tools > button:first-child { border-radius:var(--radius) 0 0 var(--radius); }
 #overview main .module-tools > :last-child summary { border-radius:0 var(--radius) var(--radius) 0; }
-#overview main .module-tools > button:hover:enabled, #overview main .module-tools summary:hover { background:var(--blue-hover); color:white; }
+#overview main .module-tools > button:hover:enabled, #overview main .module-tools summary:hover { background:var(--brand-hover); color:white; }
 #overview main .module-tools > :is(button,.ui-column-menu) :focus-visible, #overview main .module-tools > button:focus-visible { outline:2px solid white; outline-offset:-4px; }
 #overview main .module-tools summary::after { content:"▾"; }
 .module-filters { margin-left:auto; }
@@ -272,14 +272,17 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #overview main .module-toolbar .module-search input { padding:5px 32px 5px 10px; }
 .module-search input::-webkit-search-cancel-button { display:none; }
 #overview main table .sl-no { width:1%; white-space:nowrap; }
-.ui-status { display:inline-flex; align-items:center; min-height:26px; padding:3px 10px; border:0; border-radius:var(--radius); background:var(--blue); color:white; font-size:12px; font-weight:500; white-space:nowrap; }
-button.ui-status:hover { background:var(--blue-hover); color:white; }
+.ui-status { display:inline-flex; align-items:center; min-height:26px; padding:3px 10px; border:0; border-radius:var(--radius); background:var(--brand); color:white; font-size:12px; font-weight:500; white-space:nowrap; }
+button.ui-status:hover { background:var(--brand-hover); color:white; }
 .ui-status-off, button.ui-status-off:hover { background:#69718a; }
 .ui-status-wait { background:#9a5b00; }
-button.ui-status:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+button.ui-status:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
 #overview main table td .ui-action-icon { position:relative; justify-content:center; width:24px; height:24px; min-height:24px; padding:0; }
 #overview main table td .ui-action-icon .ui-icon { width:12px; height:12px; flex:0 0 12px; margin:0; }
-#overview main table td .ui-action-icon:not(.ui-action-delete) { background:var(--blue); border-color:var(--blue); color:white; }
-#overview main table td .ui-action-icon:not(.ui-action-delete):hover { background:var(--blue-hover); color:white; }
+#overview main table td .ui-action-icon:not(.ui-action-delete) { background:var(--brand); border-color:var(--brand); color:white; }
+#overview main table td .ui-action-icon:not(.ui-action-delete):hover { background:var(--brand-hover); color:white; }
 #overview main table.dataTable tbody td:last-child:has(.ui-action) { padding-right:6px; }
 @media(max-width:660px) { .module-filters { margin-left:0; } .module-tools { width:100%; } #overview main .module-tools > button, #overview main .module-tools summary { padding:0 8px; } }
+/* Fields that the system fills in. */
+#overview .admin-fields input:read-only:not([type=checkbox]) { background:var(--surface); color:#46536b; cursor:default; }
+.admin-fields input[type=checkbox] { accent-color:var(--brand); cursor:pointer; }

@@ -182,6 +182,11 @@ CREATE TABLE `hr_offices` (
     `Latitude` double NOT NULL,
     `Longitude` double NOT NULL,
     `RadiusMeters` int NOT NULL,
+    `Address` varchar(300) NULL,
+    `City` varchar(100) NULL,
+    `State` varchar(100) NULL,
+    `PostalCode` varchar(12) NULL,
+    `Active` tinyint(1) NOT NULL DEFAULT 1,
     PRIMARY KEY (`Id`)
 );
 CREATE TABLE `hr_shifts` (

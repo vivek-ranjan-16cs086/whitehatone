@@ -286,7 +286,8 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         }, nameof(Index), "Your face was registered successfully.");
 
     [HttpPost("office"), Permit("attendance-setup", "Create")]
-    public Task<IActionResult> Office([FromForm] Office office) => Submit(() => service.AddOffice(office));
+    public Task<IActionResult> Office([FromForm] Office office) => Submit(() => office.HasAddress ? service.AddOffice(office)
+        : throw new AttendanceError("Enter the address, city and state of the branch."));
 
     [HttpPost("manual"), Permit("attendance", "Create")]
     public async Task<IActionResult> Manual(int employeeId, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] bool checkIn,

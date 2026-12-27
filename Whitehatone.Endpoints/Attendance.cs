@@ -8,6 +8,14 @@ namespace Whitehatone.Endpoints;
 public sealed record Office(string Name, double Latitude, double Longitude, int RadiusMeters)
 {
     public int Id { get; init; }
+    [MaxLength(300)] public string? Address { get; init; }
+    [MaxLength(100)] public string? City { get; init; }
+    [MaxLength(100)] public string? State { get; init; }
+    [MaxLength(12)] public string? PostalCode { get; init; }
+    /// <summary>An inactive branch keeps its people and their attendance, but nobody new can be assigned to it.</summary>
+    public bool Active { get; init; } = true;
+    [System.Text.Json.Serialization.JsonIgnore] public bool HasAddress =>
+        !string.IsNullOrWhiteSpace(Address) && !string.IsNullOrWhiteSpace(City) && !string.IsNullOrWhiteSpace(State);
 }
 
 public sealed record Shift(string Name, TimeOnly Start, int GraceMinutes, int HalfDayMinutes,
@@ -192,8 +200,9 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         Require(Text(employee.Name) && Text(employee.Department) && Text(employee.Designation)
             && new EmailAddressAttribute().IsValid(employee.Email) && !string.IsNullOrWhiteSpace(employee.Email),
             "Enter the employee's account email, name, department and designation.");
-        Require(await db.Set<Office>().AnyAsync(o => o.Id == employee.OfficeId)
-            && await db.Set<Shift>().AnyAsync(s => s.Id == employee.ShiftId), "Select an office and shift.");
+        Require(await db.Set<Office>().AnyAsync(o => o.Id == employee.OfficeId
+                && (o.Active || db.Set<Employee>().Any(e => e.Id == id && e.OfficeId == o.Id)))
+            && await db.Set<Shift>().AnyAsync(s => s.Id == employee.ShiftId), "Select an active branch and a shift.");
         Require(employee.JobRoleId == null || await db.Set<JobRole>().AnyAsync(r => r.Id == employee.JobRoleId),
             "Choose an existing job role.");
         var values = employee with { Name = employee.Name.Trim(), Department = employee.Department.Trim(),
@@ -227,12 +236,31 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
                 db.Add(details);
             }
             db.Entry(details).CurrentValues.SetValues(profile);
-            details.Code = string.IsNullOrWhiteSpace(profile.Code) ? null : profile.Code.Trim().ToUpperInvariant();
             Require(photo == null && !profile.RemoveFace, "Use employee enrollment or the approved reset workflow.");
         }
 
         if (id != null) db.Entry(saved).CurrentValues.SetValues(values with { Id = saved.Id, UserId = saved.UserId,
             Revision = saved.Revision + 1 });
+        await Save();
+        await AssignCode(saved.Id);
+    }
+
+    /// <summary>Employee IDs are generated once (EMP-00001) and never typed in; an existing one is kept.</summary>
+    private async Task AssignCode(int employeeId)
+    {
+        var details = await db.Set<EmployeeDetails>().FindAsync(employeeId);
+        if (!string.IsNullOrWhiteSpace(details?.Code)) return;
+        if (details == null)
+        {
+            details = new EmployeeDetails { EmployeeId = employeeId };
+            db.Add(details);
+        }
+        var number = employeeId;
+        string code;
+        // Skips numbers that were typed in before IDs were generated.
+        do code = $"EMP-{number++:D5}";
+        while (await db.Set<EmployeeDetails>().AnyAsync(d => d.Code == code));
+        details.Code = code;
         await Save();
     }
 

@@ -2,17 +2,17 @@
 body{margin:0;background:var(--surface);color:var(--ink);font:14px/1.45 var(--ui-font)}
 header,.brand,main,section{display:flex;align-items:center}
 header{background:white;border-bottom:1px solid var(--line);height:60px;padding:0 6%;justify-content:space-between}
-.brand{color:var(--blue);gap:11px;font-size:19px;font-weight:700}
+.brand{color:var(--brand);gap:11px;font-size:19px;font-weight:700}
 main{justify-content:center;min-height:calc(100svh - 60px);padding:28px 5% 9vh}
 section{width:min(920px,100%);border:1px solid var(--line);background:white;overflow:hidden;border-radius:var(--card-radius);box-shadow:var(--card-shadow)}
 h1{margin:0;font-size:21px;line-height:1.4;font-weight:400}
 p{color:#50617b;margin:10px 0 30px}
 label{display:block;font-weight:700;margin:20px 0 7px;font-size:14px}
 input,button{font:inherit;width:100%;padding:13px 16px;border:1px solid var(--line);color:inherit}
-button{background:var(--blue);color:white;cursor:pointer;font-weight:700;border-color:transparent}
+button{background:var(--brand);color:white;cursor:pointer;font-weight:700;border-color:transparent}
 
-button:hover{background:var(--blue-hover)}
-:focus-visible{outline:3px solid #7199db;outline-offset:2px}
+button:hover{background:var(--brand-hover)}
+:focus-visible{outline:3px solid #5fae9d;outline-offset:2px}
 :disabled{cursor:not-allowed;opacity:.65}
 .notice,.validation-summary-errors,.field-validation-error{font-size:14px;color:#903d20}
 .notice{padding:12px;background:#fff5eb;}
@@ -41,7 +41,7 @@ button:hover{background:var(--blue-hover)}
     margin-bottom: clamp(24px, 6vh, 36px);
     font: 700 25px/1 Arial, sans-serif;
     letter-spacing: -1.2px;
-    color: var(--blue);
+    color: var(--brand);
 }
 .login-brand svg { width: 30px; height: 30px; }
 .login-brand span span { color: #008bd3; }
@@ -58,7 +58,7 @@ button:hover{background:var(--blue-hover)}
 }
 .login h1 { font-size: 16px; font-weight: 700; margin-bottom: 40px; }
 .login input { height: 44px; padding: 8px; font-size: 13px; border-color: #bbc1ce; }
-.login input:focus { outline: 2px solid var(--blue); outline-offset: -2px; }
+.login input:focus { outline: 2px solid var(--brand); outline-offset: -2px; }
 .login input[aria-invalid=true], .login input.input-validation-error {
     outline: 2px solid #ed443a;
     outline-offset: -2px;
@@ -72,8 +72,8 @@ button:hover{background:var(--blue-hover)}
     font-size: 12px;
     text-align: left;
 }
-.login button { background: var(--blue); padding: 6px; font-size: 14px; }
-.login button:hover:enabled { background: var(--blue-hover); }
+.login button { background: var(--brand); padding: 6px; font-size: 14px; }
+.login button:hover:enabled { background: var(--brand-hover); }
 .login details { margin-top: 40px; font-size: 13px; }
 .login summary { cursor: pointer; color: #576580; list-style: none; }
 .login summary::-webkit-details-marker { display: none; }

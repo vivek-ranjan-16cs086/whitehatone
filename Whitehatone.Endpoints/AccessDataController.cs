@@ -123,7 +123,7 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
         if (!await policy.Administrator(Actor) && !await policy.HasGrant(Actor,"workforce","Create") && !await policy.HasGrant(Actor,"workforce","Edit") &&
             !await policy.HasGrant(Actor,"transfers","Create") && !await policy.HasGrant(Actor,"promotions","Create")) return StatusCode(403);
         search = search?.Trim() ?? "";
-        if (kind=="offices") return Json(await db.Set<Office>().Where(o=>o.Name.Contains(search)).OrderBy(o=>o.Name).Take(100).Select(o=>new {o.Id,o.Name}).ToArrayAsync());
+        if (kind=="offices") return Json(await db.Set<Office>().Where(o=>o.Active && o.Name.Contains(search)).OrderBy(o=>o.Name).Take(100).Select(o=>new {o.Id,o.Name}).ToArrayAsync());
         if (kind=="shifts") return Json(await db.Set<Shift>().Where(s=>s.Name.Contains(search)).OrderBy(s=>s.Name).Take(100).Select(s=>new {s.Id,s.Name}).ToArrayAsync());
         var staff = await policy.Allowed(Actor,"workforce","View");
         var names = kind switch {

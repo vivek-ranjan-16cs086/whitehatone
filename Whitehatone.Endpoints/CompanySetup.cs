@@ -23,7 +23,7 @@ public sealed partial class AccessChanges
         {
             Demand(r.Name.Length <= 100, "Use at most 100 characters for the company name.");
             Demand(previous == null || previous == r.Name, "The company name cannot be changed, because employees and roles refer to it.");
-            Demand(Regex.IsMatch(r.Code ?? "", "^[A-Za-z0-9-]{1,20}$"), "The employee code prefix needs 1 to 20 letters, digits or hyphens.");
+            Demand(Regex.IsMatch(r.Code ?? "", "^[A-Za-z0-9-]{1,20}$"), "The company code needs 1 to 20 letters, digits or hyphens.");
             if (r.Id == 0)
             {
                 r.Company = r.Name;

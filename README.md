@@ -78,14 +78,18 @@ Remove or rotate the invitation after onboarding. Never embed it in client code.
 
 ## Office location picker
 
-In Operations → Offices, enter an office name and choose Open Google Maps.
-Copy the coordinates from Google Maps and paste the pair into either field.
-Use my location fills both fields after browser permission on HTTPS or localhost.
+In Company Management → Branches & Locations, enter the branch name and address.
+Latitude and longitude are read-only. Use my location fills them after browser
+permission on HTTPS or localhost. Without the embedded map, open the branch in
+Google Maps and paste the full link from the address bar.
+
+Run `WhitehatOne.update.sql` before deploying this version: the application needs
+the address and active columns of `hr_offices`.
 
 To enable the embedded picker, enable the Maps JavaScript API in Google Cloud
 and set `GoogleMaps__BrowserKey` on the web host. Use a browser key restricted
 to the Maps JavaScript API and your approved website origins. The browser
-receives this key. Restart the host and select Choose on map to load Google Maps.
+receives this key. Restart the host and select Choose on Google Maps to load Google Maps.
 Click a point to set both coordinates and preview the attendance radius.
 
 ## Attendance v1

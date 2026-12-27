@@ -115,7 +115,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     private async Task<IActionResult> Editor(Employee employee, Roster? roster = null)
     {
         roster ??= await service.Directory();
-        ViewBag.Offices = roster.Offices;
+        ViewBag.Offices = roster.Offices.Where(o => o.Active || o.Id == employee.OfficeId).ToArray();
         ViewBag.Shifts = roster.Shifts;
         ViewBag.Departments = await policy.Live.Where(r => r.Page == "departments").Select(r => r.Name).Distinct().OrderBy(n => n).ToArrayAsync();
         ViewBag.JobRoles = await service.JobRoles();

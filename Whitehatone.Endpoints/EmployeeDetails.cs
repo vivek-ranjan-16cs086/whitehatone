@@ -27,7 +27,6 @@ public sealed class EmployeeDetails
 
 public sealed class EmployeeInput
 {
-    [MaxLength(40)] public string? Code { get; set; }
     [MaxLength(32), Phone] public string? Mobile { get; set; }
     [MaxLength(100)] public string? Manager { get; set; }
     [MaxLength(50)] public string? EmploymentType { get; set; }
