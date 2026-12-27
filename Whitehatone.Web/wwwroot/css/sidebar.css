@@ -1,23 +1,24 @@
 /* Sidebar. Loaded after dashboard.css, which owns the rail position and width. */
-/* The profile and the top bar share one height, so their lower edges form one line. */
+/* --top is the height of the top bar. The profile above the menu is taller. */
 :root { --rail:min(252px,82vw); --top:52px; }
 #rail { --accent:#ff4d52; --text:#dfe2f0; overflow:hidden; background:var(--brand); box-shadow:2px 0 16px #00254730; }
 
-#rail .identity { flex:none; gap:12px; box-sizing:border-box; height:var(--top); min-height:0; padding:0 16px; background:transparent; border-bottom:1px solid #ffffff1a; }
-#rail .identity .avatar { width:32px; height:32px; flex:none; box-shadow:0 0 0 2px #0c1c66,0 0 0 4px white; }
-#rail .identity-name { display:block; font-size:13px; line-height:1.3; font-weight:600; color:white; }
-#rail .online { margin-top:1px; font-size:11px; color:#bdc3e0; }
+#rail .identity { flex:none; gap:12px; box-sizing:border-box; height:80px; min-height:0; padding:0 16px; background:transparent; border-bottom:1px solid #ffffff1a; }
+#rail .identity .avatar { width:46px; height:46px; flex:none; box-shadow:0 0 0 2px #0c1c66,0 0 0 4px white; }
+#rail .identity-name { display:block; font-size:15px; line-height:1.35; font-weight:600; color:white; }
+#rail .online { margin-top:3px; font-size:12px; color:#bdc3e0; }
 #rail .online i { flex:none; width:7px; height:7px; }
 
 #rail nav { flex:1; min-height:0; overflow-y:auto; padding:10px 0 14px; scrollbar-width:thin; scrollbar-color:#ffffff30 transparent; }
 
 /* A group and a single page look the same: icon tile, name, and a red bar when they are current. */
-#rail nav details { margin:0 0 2px; }
-#rail nav :is(summary,.nav-direct) { position:relative; gap:12px; min-height:38px; margin:0 0 2px; padding:5px 16px; border:0; border-radius:0; color:var(--text); font-size:13px; font-weight:600; transition:background .15s,color .15s; }
+#rail nav :is(summary,.nav-direct) { position:relative; gap:12px; min-height:42px; margin:0; padding:5px 16px; border:0; border-radius:0; color:var(--text); font-size:13px; font-weight:600; transition:background .15s,color .15s; }
 #rail nav :is(summary,.nav-direct):hover { background:#ffffff12; color:white; }
 #rail nav :is(summary,.nav-direct) .ui-icon { margin:0; width:26px; height:26px; flex:0 0 26px; padding:6px; border-radius:var(--radius); background:#ffffff1c; color:white; opacity:1; transition:background .15s,color .15s; }
 #rail nav details[open] > summary { color:white; }
 #rail nav :is(details[open] > summary,.nav-direct.selected) .ui-icon { background:white; color:var(--brand); }
+/* A very light line closes every group and single page. */
+#rail nav :is(details,.nav-direct) { margin:0; border-bottom:1px solid #ffffff1a; }
 #rail nav summary::after { flex:none; margin-left:auto; opacity:.6; transition:transform .15s; }
 #rail nav .nav-group-label, #rail nav .nav-link-label { display:block; flex:1; min-width:0; max-width:none; white-space:normal; overflow:visible; }
 

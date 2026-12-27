@@ -22,6 +22,13 @@ $("#toggle").onclick = () => {
 };
 $(".shade").onclick = () => navigation();
 employeeMore?.addEventListener("click", () => navigation(true));
+// Both Sign out buttons submit this form. submit() below does not raise this event again.
+$("#logout").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (document.querySelector("dialog.ui-confirm")) return;
+    const form = event.currentTarget;
+    if (await HrUI.confirm({title:"Sign out?", message:"Are you sure you want to sign out?", label:"Yes, sign out"})) form.submit();
+});
 document.addEventListener("click", event => {
     if (!menu.contains(event.target)) menu.open = false;
 });
