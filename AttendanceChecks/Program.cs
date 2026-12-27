@@ -220,7 +220,7 @@ static async Task RunChecks(string[] args)
             new IdentityUser { Id = "other", NormalizedEmail = "B@EXAMPLE.ORG" });
         await auditDb.SaveChangesAsync();
         await attendance.AddOffice(new("Audit", 20, 80, 100));
-        await attendance.AddShift(new("Day", new TimeOnly(10,0), 0, 240, 480, true));
+        await attendance.AddShift(new("Day", new TimeOnly(10,0), 0, 240, 480, true) { ClockInFrom = new(0, 0), ClockInUntil = new(23, 59) });
         await attendance.AddEmployee(new("a@example.org","A","Audit","Employee",1,1));
         await attendance.AddEmployee(new("b@example.org","B","Audit","Employee",1,1));
         await attendance.EnrollSelf("sample", firstPhoto, true);
@@ -272,7 +272,7 @@ static async Task RunChecks(string[] args)
     db.Users.Add(new IdentityUser { Id = "one", NormalizedEmail = "ONE@EXAMPLE.COM" });
     await db.SaveChangesAsync();
     await service.AddOffice(new("Office", 20, 80, 100));
-    await service.AddShift(new("Day", new TimeOnly(10,30), 10, 240, 480, true));
+    await service.AddShift(new("Day", new TimeOnly(10,30), 10, 240, 480, true) { ClockInFrom = new(0, 0), ClockInUntil = new(23, 59) });
     await service.AddEmployee(new("one@example.com","One","IT","Dev",1,1));
     if (args.Contains("--face-only-check"))
     {
@@ -313,7 +313,24 @@ static async Task RunChecks(string[] args)
                 catch (AttendanceError e) when (e.Message.Contains(text)) { }
             if ((await enrolled.Profile("one")).ClockInNotice?.Contains(text) != true) throw new Exception("The employee is not told about the clock-in time.");
         }
-        await Reject(() => service.AddShift(new("Half", new TimeOnly(9, 0), 0, 1, 2, true) { ClockInFrom = new(8, 0) }));
+        // Without clock-in times a shift opens at its start and closes 30 minutes later.
+        async Task Starts(string start)
+        {
+            db.ChangeTracker.Clear();
+            var id = (await db.Set<Shift>().AsNoTracking().SingleAsync()).Id;
+            db.Update(new Shift("Day", TimeOnly.Parse(start), 10, 240, 480, true) { Id = id });
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+        }
+        await Starts("10:42"); await Refused("opens at 10:42 AM");
+        await Starts("10:10"); await Refused("closed at 10:40 AM");
+        foreach (var start in new[] { "10:11", "10:41" })
+        {
+            await Starts(start);
+            await enrolled.CheckPunchTime("one", Guid.NewGuid(), true);
+        }
+        var late = new Shift("Night", new TimeOnly(23, 45), 0, 1, 2, true);
+        if (late.ClockInUntil != new TimeOnly(23, 59) || !late.ValidClockIn) throw new Exception("A late shift has no clock-in time.");
         await Reject(() => service.AddShift(new("Outside", new TimeOnly(9, 0), 0, 1, 2, true) { ClockInFrom = new(9, 30), ClockInUntil = new(10, 0) }));
         await Window("10:45", "11:00"); await Refused("opens at 10:45 AM");
         await Window("09:30", "10:40"); await Refused("closed at 10:40 AM");

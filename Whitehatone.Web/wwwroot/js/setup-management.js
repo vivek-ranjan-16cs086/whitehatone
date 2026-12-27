@@ -5,7 +5,7 @@
     const columns=fields.map(data=>({data}));
     if(offices)Object.assign(columns[5],{render:value=>value?"Active":"Inactive",createdCell:(cell,value)=>cell.replaceChildren(HrUI.status(value))});
     else {
-        columns[2].render=(value,_,row)=>value?value.slice(0,5)+" – "+row.clockInUntil.slice(0,5):"Any time";
+        columns[2].render=(value,_,row)=>value.slice(0,5)+" – "+row.clockInUntil.slice(0,5);
         columns[6].render=value=>value?"Multiple":"Single";
     }
     columns.push({data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{

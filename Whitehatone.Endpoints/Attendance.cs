@@ -22,11 +22,11 @@ public sealed record Shift(string Name, TimeOnly Start, int GraceMinutes, int Ha
     int FullDayMinutes, bool MultiplePunches)
 {
     public int Id { get; init; }
-    /// <summary>The first clock-in of a day is accepted only between these times (IST). Without them it is accepted at any time.</summary>
-    public TimeOnly? ClockInFrom { get; init; }
-    public TimeOnly? ClockInUntil { get; init; }
-    [System.Text.Json.Serialization.JsonIgnore] public bool ValidClockIn => ClockInFrom == null && ClockInUntil == null ||
-        ClockInFrom <= Start && Start <= ClockInUntil;
+    /// <summary>The first clock-in of a day is accepted only between these times (IST).
+    /// A shift saved without them opens at its start and closes 30 minutes later, never after midnight.</summary>
+    public TimeOnly? ClockInFrom { get => field ?? Start; init; }
+    public TimeOnly? ClockInUntil { get => field ?? (Start < new TimeOnly(23, 30) ? Start.AddMinutes(30) : new TimeOnly(23, 59)); init; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool ValidClockIn => ClockInFrom <= Start && Start <= ClockInUntil;
 
     /// <summary>Why an employee cannot clock in at this time, or null. The last minute counts in full.</summary>
     public string? ClockInProblem(TimeOnly time)
@@ -119,7 +119,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         await Save();
     }
 
-    public const string ClockInRule = "Enter both clock-in times. The shift must start between them.";
+    public const string ClockInRule = "The shift must start between the two clock-in times.";
 
     public async Task AddShift(Shift shift)
     {

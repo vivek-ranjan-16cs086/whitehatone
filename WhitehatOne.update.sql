@@ -82,7 +82,7 @@ SET @change=IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHE
  'ALTER TABLE hr_offices ADD COLUMN Active BOOLEAN NOT NULL DEFAULT 1','DO 0');
 PREPARE change_branch FROM @change; EXECUTE change_branch; DEALLOCATE PREPARE change_branch;
 -- ===== Shifts: the time in which employees may clock in =====
--- Existing shifts accept clock-in at any time until these two times are entered.
+-- Until these two times are entered, a shift accepts clock-in from its start until 30 minutes later.
 SET @change=IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='hr_shifts' AND COLUMN_NAME='ClockInFrom')=0,
  'ALTER TABLE hr_shifts ADD COLUMN ClockInFrom TIME NULL','DO 0');
 PREPARE change_shift FROM @change; EXECUTE change_shift; DEALLOCATE PREPARE change_shift;

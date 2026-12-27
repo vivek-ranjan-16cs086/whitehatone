@@ -27,7 +27,7 @@ static class HttpChecks
     {
         await attendance.AddOffice(new("Sample office, Pune", 18.5, 73.8, 100));
         // This shift has always begun, so the sample does not depend on the time of day.
-        await attendance.AddShift(new("Early", new TimeOnly(0, 0), 0, 240, 480, true));
+        await attendance.AddShift(new("Early", new TimeOnly(0, 0), 0, 240, 480, true) { ClockInFrom = new(0, 0), ClockInUntil = new(23, 59) });
         var today = attendance.Today;
         string[] names = ["Asha Rao","Vikram Shah","Neha Gupta","Imran Khan","Priya Nair","Rahul Das","Sara Thomas","Kabir Mehta","Leela Iyer","Dev Patel","Mina Roy","Omar Sheikh"];
         string[] departments = ["Operations","Sales","Technology"];
@@ -107,7 +107,7 @@ static class HttpChecks
             {
                 var attendance = scope.ServiceProvider.GetRequiredService<Attendance>();
                 await attendance.AddOffice(new("Sample office, Noida", 28.5, 77.4, 100));
-                await attendance.AddShift(new("Day", new TimeOnly(10, 0), 10, 240, 480, true));
+                await attendance.AddShift(new("Day", new TimeOnly(10, 0), 10, 240, 480, true) { ClockInFrom = new(0, 0), ClockInUntil = new(23, 59) });
                 await attendance.AddEmployee(new("employee@example.org", "Demo Employee", "Operations", "Associate", 1, 1));
                 var employee = await users.FindByEmailAsync("employee@example.org");
                 await attendance.EnrollSelf(employee!.Id, [1], true);
@@ -245,7 +245,7 @@ static class HttpChecks
             throw new Exception("Shift navigation");
         var branch = new Dictionary<string,string> { ["Name"]="HQ", ["Address"]="12 Park Street", ["City"]="Kolkata", ["State"]="West Bengal", ["Latitude"]="20", ["Longitude"]="80", ["RadiusMeters"]="100", ["Active"]="true" };
         await Post("/attendance/office", branch);
-        await Post("/attendance/shift", new() { ["Name"]="Day", ["Start"]="10:30", ["GraceMinutes"]="10", ["HalfDayMinutes"]="240", ["FullDayMinutes"]="480", ["MultiplePunches"]="true" });
+        await Post("/attendance/shift", new() { ["Name"]="Day", ["Start"]="10:30", ["ClockInFrom"]="00:00", ["ClockInUntil"]="23:59", ["GraceMinutes"]="10", ["HalfDayMinutes"]="240", ["FullDayMinutes"]="480", ["MultiplePunches"]="true" });
         const string directory = "/attendance/employees", rolesPath = "/attendance/roles";
         var defaults = await http.GetStringAsync(rolesPath);
         if (!defaults.Contains("Developer") || !defaults.Contains("Sales") || !defaults.Contains("HR"))
