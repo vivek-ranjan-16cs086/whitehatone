@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ namespace Whitehatone.Web.Controllers;
 [Authorize(AuthenticationSchemes = "Web")]
 [AutoValidateAntiforgeryToken]
 [Route("attendance")]
-public sealed class SetupController(Accounts db) : Controller
+public sealed class SetupController(Accounts db, AccessChanges changes) : Controller
 {
     [HttpGet("offices/add"), Permit("attendance-setup", "Create")]
     public IActionResult AddOffice() => Editor("Offices", null);
@@ -36,7 +37,7 @@ public sealed class SetupController(Accounts db) : Controller
         var id = item is Office office ? office.Id : item is Shift shift ? shift.Id : 0;
         ViewBag.Record = item;
         ViewBag.SaveUrl = id == 0 ? "/attendance/" + (kind == "Offices" ? "office" : "shift") : $"/attendance/{kind.ToLowerInvariant()}/{id}/edit";
-        ViewData["Title"] = (id == 0 ? "Add " : "Edit ") + (kind == "Offices" ? "branch" : "shift");
+        ViewData["Title"] = (id == 0 ? "Add " : "Edit ") + (kind == "Offices" ? "company" : "shift");
         return View($"~/Views/Attendance/{kind}/{(id == 0 ? "Add" : "Edit")}.cshtml");
     }
 
@@ -45,12 +46,21 @@ public sealed class SetupController(Accounts db) : Controller
     {
         if (!ModelState.IsValid || string.IsNullOrWhiteSpace(input.Name) || input.Name.Length > 100 ||
             input.Latitude is not (>= -90 and <= 90) || input.Longitude is not (>= -180 and <= 180) || input.RadiusMeters is < 1 or > 10000)
-            return BadRequest("Enter a branch name, set the location and use a radius of 1–10000 metres.");
-        if (!input.HasAddress) return BadRequest("Enter the address, city and state of the branch.");
+            return BadRequest("Enter a company name, set the location and use a radius of 1–10000 metres.");
+        if (!input.HasAddress) return BadRequest("Enter the address, city and state of the company.");
         var item = await db.Set<Office>().FindAsync(id);
         if (item == null) return NotFound();
-        db.Entry(item).CurrentValues.SetValues(input with { Id = id });
-        await db.SaveChangesAsync();
+        var (former, name) = (item.Name, input.Name.Trim());
+        if (former != name && await db.Set<Office>().AnyAsync(x => x.Id != id && x.Name == name)) return Conflict("This company already exists.");
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        db.Entry(item).CurrentValues.SetValues(input with { Id = id, Name = name });
+        try
+        {
+            await db.SaveChangesAsync();
+            if (former != name) await changes.RenameCompany(User.FindFirstValue(ClaimTypes.NameIdentifier)!, former, name);
+            await transaction.CommitAsync();
+        }
+        catch (DbUpdateException) { return Conflict("A department or policy with this company name already exists. Choose another name."); }
         return Ok(new { id });
     }
 
@@ -60,10 +70,13 @@ public sealed class SetupController(Accounts db) : Controller
         if (!ModelState.IsValid || string.IsNullOrWhiteSpace(input.Name) || input.Name.Length > 100 ||
             input.GraceMinutes is < 0 or > 240 || input.HalfDayMinutes <= 0 || input.FullDayMinutes <= input.HalfDayMinutes || input.FullDayMinutes > 1440)
             return BadRequest("Enter a valid name and shift duration. Half day must be shorter than full day.");
+        if (!input.ValidClockIn) return BadRequest(Attendance.ClockInRule);
         var item = await db.Set<Shift>().FindAsync(id);
         if (item == null) return NotFound();
-        if (await db.Set<Punch>().AnyAsync(p => p.ShiftId == id))
-            return Conflict("This shift is used in attendance history. Add a new shift to preserve past calculations.");
+        // The clock-in time does not affect past results, so it can always be changed.
+        if (item with { ClockInFrom = input.ClockInFrom, ClockInUntil = input.ClockInUntil } != input with { Id = id } &&
+            await db.Set<Punch>().AnyAsync(p => p.ShiftId == id))
+            return Conflict("This shift is used in attendance history, so only its clock-in time can change. Add a new shift to preserve past calculations.");
         db.Entry(item).CurrentValues.SetValues(input with { Id = id });
         await db.SaveChangesAsync();
         return Ok(new { id });

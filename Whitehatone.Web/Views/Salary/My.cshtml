@@ -1,0 +1,16 @@
+@using Whitehatone.Endpoints
+@model AdvanceBalance[]
+@{ ViewData["Title"] = "My payslips"; }
+<partial name="_PageHeader" model='new PageHeader("My payslips", "My payslips", "/salary/my")' />
+@if (Model.Length > 0)
+{
+    <section class="leave-balances" aria-label="My advances">
+        @foreach (var item in Model) { <div><span>Advance of @item.GivenOn.ToString("dd MMM yyyy")</span><strong>₹@item.Left.ToString("N2")</strong><small>left of ₹@item.Amount.ToString("N2") · ₹@item.Instalment.ToString("N2") per month</small></div> }
+    </section>
+}
+<section class="hr admin-page">
+    @if (!ViewBag.Linked) { <p class="admin-summary">No employee record is linked to your account, so there are no payslips to show.</p> }
+    <div class="module-toolbar" data-module-toolbar data-search="Search payslips..."></div>
+    <div class="table-responsive"><table data-salary-grid="/salary/my/data" class="table table-striped"><thead><tr><th>Month</th><th>Earned</th><th>Deductions</th><th>Net pay</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/salary.js" asp-append-version="true"></script>

@@ -477,6 +477,10 @@
           },
           "today": {
             "$ref": "#/components/schemas/DayReport"
+          },
+          "clockInNotice": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -718,6 +722,16 @@
           },
           "multiplePunches": {
             "type": "boolean"
+          },
+          "clockInFrom": {
+            "type": "string",
+            "format": "time",
+            "nullable": true
+          },
+          "clockInUntil": {
+            "type": "string",
+            "format": "time",
+            "nullable": true
           },
           "id": {
             "type": "integer",

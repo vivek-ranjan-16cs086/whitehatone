@@ -84,15 +84,15 @@ public static class DashboardNavigation
         NavigationLink[] Pages(params (string Page, string Title)[] pages) =>
             [..pages.Where(p => visible.Contains(p.Page)).Select(p => new NavigationLink(p.Title, "/access/" + p.Page, ""))];
 
-        Tabbed("Company Management", "Companies", "building", null, Pages(("companies", "Companies"), ("departments", "Departments")));
-        if (await context.Can("attendance-setup", "View")) links.Add(("Company Management", new("Branches & Locations", "/attendance/manage", "location", "attendance-setup")));
+        if (await context.Can("attendance-setup", "View")) links.Add(("Company Management", new("Companies", "/attendance/manage", "building", "attendance-setup")));
+        Tabbed("Company Management", "Departments", "hierarchy", null, Pages(("departments", "Departments")));
         Tabbed("Company Management", "Company Policies", "file", null, Pages(("company-policies", "Company Policies")));
         foreach (var (page, title, icon) in new[] { ("modules", "Modules", "columns"), ("roles", "Roles", "team"), ("role-permissions", "Permissions", "key") })
             if (visible.Contains(page)) links.Add(("Access Management", new(title, "/access/" + page, icon)));
-        await Module("employees", "View", ("Employee Directory", "/attendance/employees", "team"), ("Job Roles & Responsibilities", "/attendance/roles", "briefcase"));
+        await Module("employees", "View", ("Employee Directory", "/attendance/employees", "team"), ("Job Responsibilities", "/attendance/roles", "briefcase"));
         Records(("workforce", "Profiles", "person"), ("hierarchy", "Hierarchy", "hierarchy"), ("documents", "Documents", "file"), ("contacts", "Contacts", "question"),
             ("transfers", "Transfers", "arrow"), ("promotions", "Promotions", "chart"), ("employee-devices", "Devices", "shield"), ("asset-records", "Assets", "briefcase"));
-        if (visible.Contains("employee-roles") && !OnEmployee("employee-roles")) links.Add(("Employees", new("Access roles", "/access/employee-roles", "shield")));
+        if (visible.Contains("employee-roles") && !OnEmployee("employee-roles")) links.Add(("Employees", new("Employee roles", "/access/employee-roles", "shield")));
         var attendance = await context.Can("attendance", "View");
         NavigationLink[] records = attendance ? [new("Daily attendance", "/attendance/reports", ""), new("Calendar", "/attendance/calendar", "")] : [];
         if (await context.Can("attendance", "Create")) records = [..records, new("Manual entry", "/attendance/manual", "")];
@@ -103,10 +103,14 @@ public static class DashboardNavigation
             new("Requests", "/leave/requests", ""), new("Balances", "/leave/balances", ""));
         await Module("leave-policies", "View", ("Leave Policies", "/leave/policies", "file"));
         await Module("holiday-calendar", "View", ("Holiday Calendar", "/leave/holidays", "calendar"));
+        if (await context.Can("salary-structures", "View")) Tabbed(GroupOf("salary-structures"), "Salary Structures", "wallet", "salary-structures",
+            new("Employee salaries", "/salary/employees", ""), new("Salary rules", "/salary/rules", ""));
+        await Module("payroll-processing", "View", ("Payroll Processing", "/salary/runs", "calendar"));
+        await Module("reimbursements-adjustments", "View", ("Salary Advances", "/salary/advances", "history"), ("Reimbursements & Adjustments", "/salary/adjustments", "file"));
         NavigationLink[] own =
         [
             new("Record attendance", "/attendance/punch", "camera"), new("Attendance history", "/attendance/history", "history"),
-            new("My shift", "/attendance/my-shift", "clock"), new("My leave", "/leave/my", "calendar")
+            new("My shift", "/attendance/my-shift", "clock"), new("My leave", "/leave/my", "calendar"), new("My payslips", "/salary/my", "wallet")
         ];
         if (manager) Tabbed("My account", "My attendance", "camera", null, own);
         links.AddRange([("My account", new("Profile", "/account/profile", "person")), ("My account", new("Photo", "/account/photo", "camera")),

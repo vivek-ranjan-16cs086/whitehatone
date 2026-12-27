@@ -1,0 +1,10 @@
+@{ ViewData["Title"] = "Payroll Processing"; }
+<partial name="_PageHeader" model='new PageHeader("Payroll Processing", "Payroll Processing", "/salary/runs")' />
+@foreach (var problem in (string[])ViewBag.Problems) { <p class="notice error" role="alert">Salaries were not generated. @problem</p> }
+<p class="salary-note">Salaries are generated automatically on the last day of the month, or on Saturday when that day is a Sunday. Next: <strong>@(((DateOnly)ViewBag.PayDay).ToString("dddd, dd MMMM yyyy"))</strong></p>
+<section class="hr admin-page">
+    @Html.AntiForgeryToken()
+    <div class="module-toolbar" data-module-toolbar data-search="Search payrolls..."><a class="btn btn-primary module-add" href="/salary/runs/add">Add New</a></div>
+    <div class="table-responsive"><table data-salary-grid="/salary/runs/data" class="table table-striped"><thead><tr><th>Company</th><th>Month</th><th>Pay day</th><th>Employees</th><th>Earned</th><th>Deductions</th><th>Net pay</th><th>Status</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/salary.js" asp-append-version="true"></script>

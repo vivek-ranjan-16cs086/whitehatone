@@ -28,7 +28,6 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
         ["transfers"] = ["EmployeeId","OfficeId","Department","EffectiveDate","Description"],
         ["promotions"] = ["EmployeeId","Designation","EffectiveDate","Description"],
         ["employee-devices"] = ["Name","EmployeeId","Category","Description","EffectiveDate"],
-        ["companies"] = ["Name","Code","Description","Active"],
         ["departments"] = ["Name","Company","Description","Active"],
         ["company-policies"] = ["Name","Company","Category","EffectiveDate","Description","Active"],
         ["asset-records"] = ["Name","EmployeeId","Category","Description","EffectiveDate"],
@@ -91,7 +90,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
                 record = deleted;
                 id = deleted.Id;
             }
-            if (id != 0 && db.Entry(record).OriginalValues.GetValue<string>("Company") != record.Company)
+            if (id != 0 && db.Entry(record).OriginalValues.GetValue<string>("Company") is var former && former != record.Company && !await MayMove(page, former))
                 throw new ValidationException("Company cannot be changed on an existing record.");
         }
         else if (operation == "archive")
@@ -148,7 +147,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
             companies.Add(await db.Set<EmployeeCompany>().Where(c => c.EmployeeId == id).Select(c => c.Company).SingleOrDefaultAsync() ?? "WhitehatOne");
             names.Add(employee!.Name);
         }
-        if (fields.Contains("Company") || r.Page is "modules" or "roles" or "companies") companies.Add(r.Company);
+        if (fields.Contains("Company") || r.Page is "modules" or "roles") companies.Add(r.Company);
         Require(companies.Count > 0 && companies.All(c => !string.IsNullOrWhiteSpace(c) && c == companies[0]),"All selections must belong to one company.");
         r.Company = companies[0];
         if (fields.Contains("Module")) Require(r.Module != null && (await policy.ModuleTitles()).ContainsKey(r.Module),"Choose a module.");

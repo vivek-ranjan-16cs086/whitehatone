@@ -3,11 +3,13 @@
 @{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Shifts & Rosters", "/attendance/shifts")' />
 <section class="hr admin-page">
- <form  class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/attendance/shifts">
+ <form  class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/attendance/shifts">
  @Html.AntiForgeryToken()
  <div class="admin-fields">
         <label>Shift name<input name="Name" maxlength="100" required></label>
         <label>Start (IST)<input name="Start" type="time" required></label>
+        <label>Clock-in allowed from (IST)<input name="ClockInFrom" type="time" required></label>
+        <label>Clock-in allowed until (IST)<input name="ClockInUntil" type="time" required></label>
         <label>Grace (minutes)<input name="GraceMinutes" type="number" min="0" max="240" value="10" required></label>
         <label>Half day (minutes)<input name="HalfDayMinutes" type="number" min="1" value="240" required></label>
         <label>Full day (minutes)<input name="FullDayMinutes" type="number" min="2" max="1440" value="480" required></label>

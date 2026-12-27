@@ -1,0 +1,15 @@
+@using System.Text.Json
+@using Whitehatone.Endpoints
+@{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var slip = (Payslip)ViewBag.Slip; }
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Payroll Processing", ("/salary/runs/" + slip.RunId))' />
+<section class="hr admin-page">
+    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/salary/runs/" + slip.RunId)">
+        @Html.AntiForgeryToken()
+        <div class="admin-fields">
+            <p><strong>@slip.Name</strong> · @slip.Month.ToString("MMMM yyyy") · @slip.UnpaidDays.ToString("0.#") of @slip.MonthDays days unpaid</p>
+            <label>Unpaid days (empty to calculate them from attendance and leave)<input name="Days" type="number" min="0" max="@slip.MonthDays" step="0.5"></label>
+        </div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="@("/salary/runs/" + slip.RunId)">Back to List</a></div>
+    </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>

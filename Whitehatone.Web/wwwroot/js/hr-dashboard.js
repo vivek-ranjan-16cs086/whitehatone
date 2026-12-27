@@ -50,10 +50,16 @@
             link.href = "/attendance/timecard?employeeId=" + person.id + "&day=" + today();
             const state = el("span", "dash-state", person.state === "In" ? "Clocked in" : person.state === "Out" ? "Clocked out" : person.state);
             state.dataset.state = person.state;
+            // Somebody who missed the clock-in time is entered by HR.
+            const entry = host.dataset.record && !person.firstIn && person.state === "Absent" && el("a", "ui-action", "Add entry");
+            if (entry) {
+                entry.href = "/attendance/manual?employeeId=" + person.id;
+                entry.setAttribute("aria-label", "Add attendance entry for " + person.name);
+            }
             return el("tr", "", el("td", "", link, el("small", "", person.department)),
                 el("td", "", state, person.late && el("span", "dash-late", "Late")),
                 el("td", "", time(person.firstIn)), el("td", "", person.state === "In" ? "–" : time(person.lastOut)),
-                el("td", "", person.firstIn ? hours(worked(person)) : "–"));
+                el("td", "", person.firstIn ? hours(worked(person)) : entry ? el("div", "dash-actions", entry) : "–"));
         });
         if (!rows.length) {
             const cell = el("td", "dash-empty", wanted ? "No employees with this status." : "No active employees match these filters.");

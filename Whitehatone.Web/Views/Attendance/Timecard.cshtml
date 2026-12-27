@@ -62,7 +62,7 @@
                 <div><dt>Late arrival</dt><dd>@(firstIn == null ? "—" : day.Late ? "Yes" : "No")</dd></div>
                 <div><dt>Shift</dt><dd>@Model.Shift.Name · @Model.Shift.Start.ToString("hh:mm tt")</dd></div>
                 <div><dt>Job</dt><dd>@Model.Employee.Designation · @Model.Employee.Department</dd></div>
-                <div><dt>Office</dt><dd>@Model.Office.Name</dd></div>
+                <div><dt>Company</dt><dd>@Model.Office.Name</dd></div>
                 <div><dt>Manual punches</dt><dd>@Model.ManualEntries.Length</dd></div>
             </dl>
         </details>

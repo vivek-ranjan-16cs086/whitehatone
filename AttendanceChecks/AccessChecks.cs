@@ -39,7 +39,7 @@ internal static class AccessChecks
         Require(Rows(await access.List("asset-records",sort:"createdAt",date:day)),2,"access records");
         var csv=System.Text.Encoding.UTF8.GetString(((Microsoft.AspNetCore.Mvc.FileContentResult)await access.Output("asset-records","csv",null,"name,createdAt",false,day)).FileContents);
         if(!csv.Contains("10 Mar 2026, 23:59") || csv.Contains("After")) throw new Exception("List dates: export "+csv);
-        var staff=new Whitehatone.Web.Controllers.StaffController(null!,db,null!,policy){ControllerContext=context};
+        var staff=new Whitehatone.Web.Controllers.StaffController(null!,db,null!,policy,changes){ControllerContext=context};
         Require(Rows(await staff.EmployeeData(sort:"joined",descending:true,date:day)),1,"employees");
         await db.Set<EmployeeDetails>().Where(d=>d.EmployeeId==890).ToListAsync().ContinueWith(t=>db.RemoveRange(t.Result));
         db.Remove(await db.Set<Employee>().SingleAsync(e=>e.Id==890));
@@ -146,7 +146,8 @@ internal static class AccessChecks
         var now=new DateTimeOffset(2026,6,12,11,0,0,zone);
         var today=new DateOnly(2026,6,12);
         var clock=new FixedClock(now.ToUniversalTime());
-        for(var i=1;i<=6;i++) db.Add(new Employee($"d{i}@example.test",$"Dash {i}",i<=4?"Dash team":"Dash other","Staff",1,1){Id=900+i,UserId=$"d{i}"});
+        db.Add(new Office("Dash Co",0,0,100){Id=900});
+        for(var i=1;i<=6;i++) db.Add(new Employee($"d{i}@example.test",$"Dash {i}",i<=4?"Dash team":"Dash other","Staff",900,1){Id=900+i,UserId=$"d{i}"});
         foreach(var type in new[]{"whitehatone:removed-employee","whitehatone:inactive-employee"}) db.Add(new IdentityUserClaim<string>{UserId="d5",ClaimType=type,ClaimValue="root"});
         db.Add(new IdentityUserClaim<string>{UserId="d6",ClaimType="whitehatone:removed-employee",ClaimValue="root"});
         if(!db.Users.Any(u=>u.Id=="d5")) db.AddRange(new IdentityUser("d5"){Id="d5"},new IdentityUser("d6"){Id="d6"});
@@ -201,55 +202,59 @@ internal static class AccessChecks
         Task<AccessRecord> Add(string page,AccessRecord r)=>changes.Apply("root",page,"save",0,r);
         async Task<AccessRecord> Row(string page,string name){db.ChangeTracker.Clear();return await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page==page && r.Name==name && !r.Archived);}
         db.ChangeTracker.Clear();
-        await changes.RegisterCompanies("u3");
-        Require(!await db.Set<AccessRecord>().AnyAsync(r=>r.Page=="companies"),"only an administrator registers companies");
-        var used=await Workforce.Directory(db).Where(e=>!e.Archived && e.Department!="").Select(e=>new{e.Company,e.Department}).Distinct().ToListAsync();
-        await changes.RegisterCompanies("root");await changes.RegisterCompanies("root");db.ChangeTracker.Clear();
-        Require((await Row("companies","WhitehatOne")).Code=="WHO","the first company is listed");
+        await changes.RegisterDepartments("u3");
+        Require(!await db.Set<AccessRecord>().AnyAsync(r=>r.Page=="departments"),"only an administrator registers departments");
+        var used=await (from e in db.Set<Employee>() join o in db.Set<Office>() on e.OfficeId equals o.Id where e.Department!="" &&
+            !db.UserClaims.Any(c=>c.UserId==e.UserId && c.ClaimType=="whitehatone:removed-employee") select new{Company=o.Name,e.Department}).Distinct().ToListAsync();
+        // A department and a policy stored under the former company name.
+        var formerly=new AccessRecord{Page="departments",Name=used[0].Department,Code=used[0].Department.ToLowerInvariant().Replace(' ','-'),Company="WhitehatOne",Revision=1};
+        var oldRules=new AccessRecord{Page="company-policies",Name="Old rules",Code="old-rules",Category="General",Description="Text",Company="WhitehatOne",Revision=1};
+        db.AddRange(formerly,oldRules);await db.SaveChangesAsync();db.ChangeTracker.Clear();
+        await changes.RegisterDepartments("root");await changes.RegisterDepartments("root");db.ChangeTracker.Clear();
+        Require((await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Id==formerly.Id)).Company!="WhitehatOne","a department moves to its company");
+        db.Add(new Office("Acme",0,0,100){Id=950});await db.SaveChangesAsync();db.ChangeTracker.Clear();
+        oldRules=await changes.Apply("root","company-policies","save",oldRules.Id,new(){Name="Old rules",Category="General",Description="Text",Company="Acme",Revision=1});
+        Require(oldRules.Company=="Acme","a policy of a former company can be moved");
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","company-policies","save",oldRules.Id,new(){Name="Old rules",Category="General",Description="Text",Company=used[0].Company,Revision=oldRules.Revision}));
+        await changes.Apply("root","company-policies","archive",oldRules.Id,new(){Revision=oldRules.Revision});
         foreach(var item in used)Require(await db.Set<AccessRecord>().CountAsync(r=>r.Page=="departments" && r.Company==item.Company && r.Name==item.Department)==1,"departments in use are listed once");
 
-        var acme=await Add("companies",new(){Name="Acme",Code="ACM",Company="Ignored"});
-        Require(acme.Company=="Acme","a company is its own company");
-        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Add("companies",new(){Name="Acme",Code="AC2"}));
-        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Add("companies",new(){Name="Beta",Code="not valid!"}));
-        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","companies","save",acme.Id,new(){Name="Renamed",Code="ACM",Revision=acme.Revision}));
         var sales=await Add("departments",new(){Name="Field Sales",Company="Acme"});
         Require(sales is {Code:"field-sales",Company:"Acme"},"a department gets its code from the name");
         await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Add("departments",new(){Name="Field sales",Company="Acme"}));
         await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Add("departments",new(){Name="Ops",Company="Nowhere"}));
-        await Reject<AccessConflict>(()=>changes.Apply("root","companies","archive",acme.Id,new(){Revision=acme.Revision}));
         sales=await changes.Apply("root","departments","save",sales.Id,new(){Name="Sales team",Company="Acme",Revision=sales.Revision});
         Require(sales.Code=="sales-team","an unused department can be renamed");
         await changes.Apply("root","departments","archive",sales.Id,new(){Revision=sales.Revision});db.ChangeTracker.Clear();
-        await changes.Apply("root","companies","archive",acme.Id,new(){Revision=(await Row("companies","Acme")).Revision});db.ChangeTracker.Clear();
-        Require((await Add("companies",new(){Name="Acme",Code="ACM"})).Id==acme.Id,"adding a deleted company brings it back");
 
-        var busy=used[0];var department=await Row("departments",busy.Department!);
+        var busy=used[0];var department=await db.Set<AccessRecord>().AsNoTracking().FirstAsync(r=>r.Page=="departments" && r.Name==busy.Department && r.Company==busy.Company);
         await Reject<AccessConflict>(()=>changes.Apply("root","departments","archive",department.Id,new(){Revision=department.Revision}));
         await Reject<AccessConflict>(()=>changes.Apply("root","departments","save",department.Id,new(){Name="Other",Company=department.Company,Revision=department.Revision}));
         // The former cleanup archived such rows; they return because employees use them.
         (await db.Set<AccessRecord>().SingleAsync(r=>r.Id==department.Id)).Archived=true;await db.SaveChangesAsync();db.ChangeTracker.Clear();
-        await changes.RegisterCompanies("root");
-        Require((await Row("departments",busy.Department!)).Id==department.Id,"a department in use is restored");
+        await changes.RegisterDepartments("root");
+        Require(await db.Set<AccessRecord>().AnyAsync(r=>r.Id==department.Id && !r.Archived),"a department in use is restored");
 
         await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Add("company-policies",new(){Name="Leave rules",Category="Leave"}));
-        var rules=await Add("company-policies",new(){Name="Leave rules",Category="Leave",Description="Ask two weeks ahead.",EffectiveDate=new DateTime(2026,12,1),Active=false});
+        var rules=await Add("company-policies",new(){Name="Leave rules",Category="Leave",Company="Acme",Description="Ask two weeks ahead.",EffectiveDate=new DateTime(2026,12,1),Active=false});
         Require(rules is {Code:"leave-rules",Active:false},"policy saved");
         await Reject<AccessDenied>(()=>changes.Apply("u3","company-policies","save",0,new(){Name="No",Category="Leave",Description="x"}));
         // A ticked role may do exactly what is ticked, inside its own company.
         var role=await db.Set<AccessRecord>().AsNoTracking().SingleAsync(r=>r.Page=="roles" && r.Code=="CLERK");
         await changes.SaveRoleAccess("root",role.Id,new((await changes.RoleAccess("root",role.Id))!.Version,["company-policies/Create"]));
         await changes.SaveEmployeeRole("root",3,new(role.Id,[]));
-        var own=await changes.Apply("u3","company-policies","save",0,new(){Name="Desk rules",Category="General",Description="Keep it tidy."});
+        var site=await (from e in db.Set<Employee>() join o in db.Set<Office>() on e.OfficeId equals o.Id where e.Id==3 select o.Name).SingleAsync();
+        await Reject<AccessDenied>(()=>changes.Apply("u3","company-policies","save",0,new(){Name="Elsewhere rules",Category="General",Company="Acme",Description="x"}));db.ChangeTracker.Clear();
+        var own=await changes.Apply("u3","company-policies","save",0,new(){Name="Desk rules",Category="General",Company=site,Description="Keep it tidy."});
         await Reject<AccessDenied>(()=>changes.Apply("u3","company-policies","archive",own.Id,new(){Revision=own.Revision}));
-        await Reject<AccessDenied>(()=>changes.Apply("u3","companies","save",0,new(){Name="Mine",Code="MN"}));
+        await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>changes.Apply("root","companies","save",0,new(){Name="Mine",Code="MN"}));
         await changes.SaveEmployeeRole("root",3,new(null,[role.Id]));
         await changes.SaveRoleAccess("root",role.Id,new((await changes.RoleAccess("root",role.Id))!.Version,[]));
 
         // Module rows of the earlier version move to the new group, once.
-        db.Add(new AccessRecord{Page="modules",Name="Companies",Code="companies",Category="Organisation",Archived=true,Revision=1});await db.SaveChangesAsync();
+        db.Add(new AccessRecord{Page="modules",Name="Departments",Code="departments",Category="Organisation",Archived=true,Revision=1});await db.SaveChangesAsync();
         await changes.RegisterModules("root");
-        Require((await policy.Modules()).Single(m=>m.Key=="companies").Group=="Company Management","the companies module returns");
+        Require((await policy.Modules()).Single(m=>m.Key=="departments").Group=="Company Management","the departments module returns");
         db.RemoveRange(await db.Set<AccessRecord>().Where(r=>r.Page=="modules").ToListAsync());await db.SaveChangesAsync();db.ChangeTracker.Clear();
     }
 
@@ -266,7 +271,7 @@ internal static class AccessChecks
             catch(AttendanceError e) when(e.Message.Contains(part,StringComparison.OrdinalIgnoreCase)) { db.ChangeTracker.Clear(); return; }
             throw new Exception("Leave: expected a message with "+part);
         }
-        db.AddRange(new Employee("l1@example.test","Leave One","L","S",1,1){Id=951,UserId="l1"},new Employee("l2@example.test","Leave Two","L","S",1,1){Id=952,UserId="l2"});
+        db.Add(new Office("Leave Co",0,0,100){Id=960});db.AddRange(new Employee("l1@example.test","Leave One","L","S",960,1){Id=951,UserId="l1"},new Employee("l2@example.test","Leave Two","L","S",960,1){Id=952,UserId="l2"});
         await db.SaveChangesAsync();
         db.AddRange(new EmployeeCompany{EmployeeId=951,Company="Leave Co"},new EmployeeCompany{EmployeeId=952,Company="Leave Co"},new EmployeeDetails{EmployeeId=952,Code="LV-2",Joined=new(2026,4,10)});
         await db.SaveChangesAsync();
@@ -323,6 +328,17 @@ internal static class AccessChecks
         await service.Adjust("root",951,casual,2026,-1,"Correction");
         Require((await Balance(951)).Left==5.5m,"adjusted");
         Require(await Balance(951,2027) is {Carried:5,Entitled:12,Left:17},"carried over");
+        // A company's own rules replace the shared ones, and days already used stay used.
+        var shared=new Employee("l3@example.test","Leave Three","L","S",960,1){Id=953,UserId="l3"};db.Add(shared);await db.SaveChangesAsync();
+        await service.SavePolicy(0,new(){Company=LeaveService.Shared,Name="Sick",DaysPerYear=6});
+        var sick=(await db.Set<LeavePolicy>().SingleAsync(p=>p.Name=="Sick")).Id;
+        await service.Save("l3",0,Ask(953,sick,new(2026,7,6),new(2026,7,7)));
+        Require((await service.Balances(2026,953)).Single(b=>b.Policy=="Sick") is {Left:4,Company:"Leave Co"},"shared leave applies to every company");
+        await service.SavePolicy(0,new(){Company="Leave Co",Name="Sick",DaysPerYear=10});
+        Require((await service.Balances(2026,953)).Single(b=>b.Policy=="Sick") is {Entitled:10,Pending:2,Left:8},"own rules replace the shared ones and keep the used days");
+        await Reject("company",()=>service.Save("l3",0,Ask(953,sick,new(2026,7,8),new(2026,7,8))));
+        await service.Decide("root",true,(await db.Set<LeaveRequest>().SingleAsync(r=>r.EmployeeId==953)).Id,"Approved");
+        await Salary(db);
         await Reject("paid leave type",()=>service.Adjust("root",951,unpaid,2026,1,"No"));
         await Reject("but only",()=>service.Save("l1",0,Ask(951,casual,new(2026,8,3),new(2026,8,7))).ContinueWith(async t=>{ await t; await service.Save("l1",0,Ask(951,casual,new(2026,9,7),new(2026,9,8))); }).Unwrap());
         // Cancelling approved leave gives the days back.
@@ -336,7 +352,86 @@ internal static class AccessChecks
         db.ChangeTracker.Clear();
         db.RemoveRange(await db.Set<LeaveRequest>().ToListAsync());db.RemoveRange(await db.Set<LeaveAdjustment>().ToListAsync());db.RemoveRange(await db.Set<Holiday>().ToListAsync());await db.SaveChangesAsync();
         db.RemoveRange(await db.Set<LeavePolicy>().ToListAsync());db.RemoveRange(await db.Set<EmployeeCompany>().Where(c=>c.Company=="Leave Co").ToListAsync());db.RemoveRange(await db.Set<EmployeeDetails>().Where(d=>d.EmployeeId==952).ToListAsync());await db.SaveChangesAsync();
-        db.RemoveRange(await db.Set<Employee>().Where(e=>e.Id==951 || e.Id==952).ToListAsync());await db.SaveChangesAsync();db.ChangeTracker.Clear();
+        db.RemoveRange(await db.Set<Employee>().Where(e=>e.Id==951 || e.Id==952 || e.Id==953).ToListAsync());await db.SaveChangesAsync();db.ChangeTracker.Clear();
+    }
+
+    // The Leave Co staff: weekly off on Sunday, a holiday on 17 June, and unpaid leave.
+    private static async Task Salary(Accounts db)
+    {
+        static void Require(bool valid,string message) { if(!valid) throw new Exception("Salary: "+message); }
+        var zone=TimeSpan.FromMinutes(330);
+        SalaryService At(int year,int month,int day)=>new(db,new FixedClock(new DateTimeOffset(year,month,day,12,0,0,zone).ToUniversalTime()));
+        async Task Reject(string part,Func<Task> change)
+        {
+            try { await change(); }
+            catch(AttendanceError e) when(e.Message.Contains(part,StringComparison.OrdinalIgnoreCase)) { db.ChangeTracker.Clear(); return; }
+            throw new Exception("Salary: expected a message with "+part);
+        }
+        Require(SalaryService.PayDay(new(2026,5,1))==new DateOnly(2026,5,30) && SalaryService.PayDay(new(2026,6,9))==new DateOnly(2026,6,30) && SalaryService.PayDay(new(2027,2,1))==new DateOnly(2027,2,27),"pay day is the last day, or Saturday before a Sunday");
+        var june=new DateOnly(2026,6,1);
+        SalaryRule rule=new(){Company="Leave Co",BasicPercent=50,HraPercent=40,PfPercent=12,PfCeiling=15000,EsiPercent=0.75m,EsiLimit=21000,ProfessionalTax=200};
+        var early=At(2026,6,29);
+        await early.SaveSalary("root",true,951,june,60000,1000,null);
+        await early.SaveSalary("root",true,953,new(2026,1,1),20000,0,null);
+        await early.SaveSalary("root",true,953,new(2026,7,1),25000,0,"Increment");
+        await Reject("your own",()=>early.SaveSalary("l1",false,951,june,90000,0,null));
+        await Reject("generated on Tuesday, 30 June 2026",()=>early.Start("root","Leave Co",june));
+        Require((await early.GenerateDue()).Length==0 && !await db.Set<SalaryRun>().AnyAsync(),"nothing is generated before pay day");
+        var service=At(2026,6,30);
+        Require((await service.GenerateDue()) is [var problem] && problem.Contains("salary rules"),"a company without rules is reported");
+        await Reject("more than the whole",()=>service.SaveRule(0,new(){Company="Leave Co",BasicPercent=80,HraPercent=50}));
+        await service.SaveRule(0,rule);
+        // 951 worked every working day but 2 June (absent) and a half day on 3 June; somebody was at work on all of them.
+        var shift=await db.Set<Shift>().AsNoTracking().FirstAsync(s=>s.Id==1);
+        void Day(int employee,DateOnly day,int minutes)
+        {
+            var start=new DateTimeOffset(day.ToDateTime(shift.Start),zone);
+            db.AddRange(new Punch(employee,day,true,start,5,Guid.NewGuid(),960,1){Photo=[1]},new Punch(employee,day,false,start.AddMinutes(minutes),5,Guid.NewGuid(),960,1){Photo=[1]});
+        }
+        for(var day=june;day<new DateOnly(2026,6,30);day=day.AddDays(1))
+        {
+            if(day.DayOfWeek==DayOfWeek.Sunday || day.Day is 17) continue;
+            if(day.Day!=2 && day.Day is not (>=16 and <=22)) Day(951,day,day.Day==3?shift.HalfDayMinutes:shift.FullDayMinutes);
+            Day(953,day,shift.FullDayMinutes);
+            await db.SaveChangesAsync();
+        }
+        await early.SaveAdvance("root",true,0,new(){EmployeeId=953,GivenOn=new(2026,6,10),Amount=25000,Instalment=15000,FromMonth=june,Reason="Family"});
+        await Reject("before the advance",()=>early.SaveAdvance("root",true,0,new(){EmployeeId=953,GivenOn=new(2026,6,10),Amount=100,Instalment=100,FromMonth=new(2026,5,1),Reason="Family"}));
+        await early.SaveAdjustment("root",true,0,951,june,SalaryAdjustment.Bonus,1500,"Target");
+        Require((await service.GenerateDue()).Length==0 && (await service.GenerateDue()).Length==0 && await db.Set<SalaryRun>().CountAsync()==1,"generated once on pay day");
+        var run=await db.Set<SalaryRun>().AsNoTracking().SingleAsync();
+        async Task<Payslip> Slip(int employee,DateOnly month) { db.ChangeTracker.Clear();return await db.Set<Payslip>().AsNoTracking().SingleAsync(s=>s.EmployeeId==employee && s.Month==month); }
+        var one=await Slip(951,june);
+        Require(one is {UnpaidDays:1.5m,MonthDays:30,Earned:57000,Basic:28500,Hra:11400,Special:17100,Bonus:1500,Pf:1800,Esi:0,ProfessionalTax:200,IncomeTax:1000,Net:55500},"payslip "+System.Text.Json.JsonSerializer.Serialize(one));
+        var three=await Slip(953,june);
+        Require(three is {UnpaidDays:0,Monthly:20000,Earned:20000,Pf:1200,Esi:150,ProfessionalTax:200,Advance:15000,Net:3450},"the raise starts in July, and the advance is recovered "+System.Text.Json.JsonSerializer.Serialize(three));
+        Require((await service.WithoutSalary(run)).SequenceEqual(["Leave Two"]),"employees without a salary are named");
+        await service.SetUnpaid("root",true,one.Id,0);
+        Require((await Slip(951,june)) is {UnpaidDays:0,Earned:60000},"unpaid days entered by hand");
+        await service.SetUnpaid("root",true,one.Id,null);
+        Require((await Slip(951,june)).UnpaidDays==1.5m,"back to the calculated days");
+        await early.SaveAdjustment("root",true,0,951,june,SalaryAdjustment.Deduction,500,"Damage");
+        await Reject("figures changed",()=>service.Finish("root",run.Id));
+        await service.Finish("root",run.Id);db.ChangeTracker.Clear();
+        await Reject("final",()=>service.Recalculate(run.Id));
+        await Reject("final",()=>service.SaveAdjustment("root",true,0,951,june,SalaryAdjustment.Bonus,1,"Late"));
+        await Reject("final",()=>service.SaveSalary("root",true,951,june,1000,0,null));
+        await Reject("Super Admin",()=>service.Reopen(false,run.Id));
+        Require((await service.Advances(953)).Single() is {Recovered:15000,Left:10000},"what is left of the advance");
+        await Reject("already recovers",()=>service.DeleteAdvance("root",true,(service.Advances(953).Result).Single().Id));
+        // August without attendance: closed days are not deducted, and only the rest of the advance is taken.
+        var august=await At(2026,8,31).Start("root","Leave Co",new(2026,8,1));
+        Require((await Slip(953,new(2026,8,1))) is {UnpaidDays:0,Monthly:25000,Advance:10000},"the last instalment is what is left");
+        // An instalment is never more than the salary; the rest stays for later.
+        await service.SaveAdvance("root",true,0,new(){EmployeeId=951,GivenOn=new(2026,6,1),Amount=200000,Instalment=200000,FromMonth=june,Reason="House"});
+        await At(2026,8,31).Recalculate(august.Id);
+        Require((await Slip(951,new(2026,8,1))) is {Net:0,Advance:57000},"an advance never makes the salary negative "+(await Slip(951,new(2026,8,1))).Advance);
+        await service.Delete(august.Id);
+        await service.Reopen(true,run.Id);await service.Delete(run.Id);
+        db.ChangeTracker.Clear();
+        db.RemoveRange(await db.Set<SalaryAdvance>().ToListAsync());db.RemoveRange(await db.Set<SalaryAdjustment>().ToListAsync());db.RemoveRange(await db.Set<EmployeeSalary>().ToListAsync());db.RemoveRange(await db.Set<SalaryRule>().ToListAsync());
+        db.RemoveRange(await db.Set<Punch>().Where(p=>p.EmployeeId==951 || p.EmployeeId==953).ToListAsync());
+        await db.SaveChangesAsync();db.ChangeTracker.Clear();
     }
 
     private static async Task RoleScreen(Accounts db, AccessPolicy policy, AccessChanges changes)

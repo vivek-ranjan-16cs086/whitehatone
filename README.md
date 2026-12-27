@@ -78,13 +78,23 @@ Remove or rotate the invitation after onboarding. Never embed it in client code.
 
 ## Office location picker
 
-In Company Management → Branches & Locations, enter the branch name and address.
+In Company Management → Companies, enter the company name and address.
 Latitude and longitude are read-only. Use my location fills them after browser
-permission on HTTPS or localhost. Without the embedded map, open the branch in
+permission on HTTPS or localhost. Without the embedded map, open the company in
 Google Maps and paste the full link from the address bar.
 
 Run `WhitehatOne.update.sql` before deploying this version: the application needs
-the address and active columns of `hr_offices`.
+the address and active columns of `hr_offices` and the payroll tables.
+
+## Payroll
+
+Before the first pay day, for each company: add its weekly off in the Holiday
+Calendar, its salary rules, and the salary of every employee (Payroll > Salary
+Structures). The web host then generates a draft on the last day of the month, or
+on Saturday when that day is a Sunday. HR checks and finalises the draft; then
+employees see their payslips. The site must be running for this: a sleeping host
+generates the draft when it next starts or when Payroll Processing is opened,
+within seven days. Later, use Add New. Advances are recovered by monthly instalments.
 
 To enable the embedded picker, enable the Maps JavaScript API in Google Cloud
 and set `GoogleMaps__BrowserKey` on the web host. Use a browser key restricted
@@ -96,16 +106,16 @@ Click a point to set both coordinates and preview the attendance radius.
 
 Back up the database before deployment. Run [attendance.sql](attendance.sql) in the
 application's Identity database for both first-time attendance setup and upgrades.
-It preserves existing employees and job roles. Employees upgraded from the original
-schema have no role assigned until you choose one. New development databases
+It preserves existing employees and job responsibilities. Employees upgraded from the original
+schema have no job responsibility assigned until you choose one. New development databases
 initialized by registration already include these tables.
 
 1. Assign the existing Identity role `HR` or `SuperAdmin` to a trusted administrator
    through your Identity provisioning process. Sign in again after a role change.
 2. Under Operations, create an office and shift. Open Employees and choose Add employee.
    Use a registered email address. Edit an employee from the directory to change their
-   name, job role, department, designation, office or shift. The linked account stays fixed.
-   Use Job roles to add or rename roles. These labels do not grant Identity permissions.
+   name, role, job responsibility, department, designation, office or shift. The linked account stays fixed.
+   Use Job Responsibilities to add or rename them. They are labels; access follows the Role.
 3. Employees can use `/attendance` with browser location permission over HTTPS
    or localhost. HR can filter `/attendance/reports` by employee and an inclusive
    date range of up to 31 days. No punches does not establish absence.

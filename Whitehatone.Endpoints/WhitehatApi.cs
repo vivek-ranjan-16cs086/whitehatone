@@ -69,6 +69,10 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
         model.Entity<Shift>().ToTable("hr_shifts").Property(s => s.Start)
             .HasConversion(value => value.ToTimeSpan(), value => TimeOnly.FromTimeSpan(value))
             .HasColumnType("time");
+        var clockIn = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<TimeOnly, TimeSpan>(
+            value => value.ToTimeSpan(), value => TimeOnly.FromTimeSpan(value));
+        model.Entity<Shift>().Property(s => s.ClockInFrom).HasConversion(clockIn).HasColumnType("time");
+        model.Entity<Shift>().Property(s => s.ClockInUntil).HasConversion(clockIn).HasColumnType("time");
         var roles = model.Entity<JobRole>().ToTable("hr_job_roles");
         roles.HasIndex(r => r.Name).IsUnique();
         roles.HasData(new JobRole { Id = 1, Name = "HR" }, new JobRole { Id = 2, Name = "Sales" },
@@ -91,6 +95,29 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
         adjustments.HasOne<Employee>().WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         adjustments.HasOne<LeavePolicy>().WithMany().HasForeignKey(a => a.PolicyId).OnDelete(DeleteBehavior.Restrict);
         model.Entity<Holiday>().ToTable("hr_holiday_calendar").Property(h => h.Day).HasConversion(date).HasColumnType("date");
+        model.Entity<SalaryRule>().ToTable("hr_salary_rules").HasIndex(r => r.Company).IsUnique();
+        var salaries = model.Entity<EmployeeSalary>().ToTable("hr_salary_rates");
+        salaries.Property(s => s.FromMonth).HasConversion(date).HasColumnType("date");
+        salaries.HasIndex(s => new { s.EmployeeId, s.FromMonth }).IsUnique();
+        salaries.HasOne<Employee>().WithMany().HasForeignKey(s => s.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        var extras = model.Entity<SalaryAdjustment>().ToTable("hr_salary_adjustments");
+        extras.Property(a => a.Month).HasConversion(date).HasColumnType("date");
+        extras.HasOne<Employee>().WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        var advances = model.Entity<SalaryAdvance>().ToTable("hr_salary_advances");
+        advances.Property(a => a.GivenOn).HasConversion(date).HasColumnType("date");
+        advances.Property(a => a.FromMonth).HasConversion(date).HasColumnType("date");
+        advances.HasOne<Employee>().WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        var recoveries = model.Entity<SalaryRecovery>().ToTable("hr_salary_recoveries");
+        recoveries.HasOne<SalaryAdvance>().WithMany().HasForeignKey(r => r.AdvanceId).OnDelete(DeleteBehavior.Restrict);
+        recoveries.HasOne<Payslip>().WithMany().HasForeignKey(r => r.PayslipId).OnDelete(DeleteBehavior.Restrict);
+        var runs = model.Entity<SalaryRun>().ToTable("hr_salary_runs");
+        runs.Property(r => r.Month).HasConversion(date).HasColumnType("date");
+        runs.HasIndex(r => new { r.Company, r.Month }).IsUnique();
+        var slips = model.Entity<Payslip>().ToTable("hr_payslips");
+        slips.Property(s => s.Month).HasConversion(date).HasColumnType("date");
+        slips.HasIndex(s => new { s.EmployeeId, s.Month }).IsUnique();
+        slips.HasOne<Employee>().WithMany().HasForeignKey(s => s.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        slips.HasOne<SalaryRun>().WithMany().HasForeignKey(s => s.RunId).OnDelete(DeleteBehavior.Restrict);
         details.Property(d => d.ProtectedFace).HasColumnType("longblob");
         details.HasOne(d => d.Employee).WithOne().HasForeignKey<EmployeeDetails>(d => d.EmployeeId);
         var staff = model.Entity<Employee>().ToTable("hr_employees");
@@ -233,6 +260,7 @@ public static class WhitehatApi
         services.AddScoped<Attendance>();
         services.AddScoped<DashboardService>();
         services.AddScoped<LeaveService>();
+        services.AddScoped<SalaryService>();
         services.AddDbContext<Accounts>(o => o.UseMySQL(connection));
         services.AddIdentityCore<IdentityUser>(o =>
         {

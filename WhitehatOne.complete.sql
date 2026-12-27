@@ -109,6 +109,13 @@ BEGIN
     DROP TABLE IF EXISTS hr_punches;
     DROP TABLE IF EXISTS hr_employee_companies;
     DROP TABLE IF EXISTS hr_employee_details;
+    DROP TABLE IF EXISTS hr_salary_recoveries;
+    DROP TABLE IF EXISTS hr_payslips;
+    DROP TABLE IF EXISTS hr_salary_runs;
+    DROP TABLE IF EXISTS hr_salary_advances;
+    DROP TABLE IF EXISTS hr_salary_adjustments;
+    DROP TABLE IF EXISTS hr_salary_rates;
+    DROP TABLE IF EXISTS hr_salary_rules;
     DROP TABLE IF EXISTS hr_leave_requests;
     DROP TABLE IF EXISTS hr_leave_adjustments;
     DROP TABLE IF EXISTS hr_leave_rules;
@@ -197,6 +204,8 @@ CREATE TABLE `hr_shifts` (
     `HalfDayMinutes` int NOT NULL,
     `FullDayMinutes` int NOT NULL,
     `MultiplePunches` tinyint(1) NOT NULL,
+    `ClockInFrom` time NULL,
+    `ClockInUntil` time NULL,
     PRIMARY KEY (`Id`)
 );
 CREATE TABLE `hr_employees` (
@@ -371,6 +380,44 @@ CREATE TABLE hr_holiday_calendar (
  Id INT AUTO_INCREMENT PRIMARY KEY, Company VARCHAR(100) NOT NULL, Name VARCHAR(120) NOT NULL, Kind VARCHAR(20) NOT NULL,
  Day DATE NULL, Weekday INT NULL, INDEX ix_holiday(Company,Day)
 ) ENGINE=InnoDB;
+-- Payroll: salary rules per company, salaries, advances, one-time amounts, monthly payrolls and payslips
+CREATE TABLE hr_salary_rules (
+ Id INT AUTO_INCREMENT PRIMARY KEY, Company VARCHAR(100) NOT NULL UNIQUE, BasicPercent DECIMAL(5,2) NOT NULL, HraPercent DECIMAL(5,2) NOT NULL,
+ PfPercent DECIMAL(5,2) NOT NULL, PfCeiling DECIMAL(12,2) NULL, EsiPercent DECIMAL(5,2) NOT NULL, EsiLimit DECIMAL(12,2) NULL,
+ ProfessionalTax DECIMAL(12,2) NOT NULL, DeductAbsence BOOLEAN NOT NULL
+) ENGINE=InnoDB;
+CREATE TABLE hr_salary_rates (
+ Id INT AUTO_INCREMENT PRIMARY KEY, EmployeeId INT NOT NULL, FromMonth DATE NOT NULL, Monthly DECIMAL(12,2) NOT NULL,
+ IncomeTax DECIMAL(12,2) NOT NULL, Note VARCHAR(300) NULL, UNIQUE KEY uq_salary_rate(EmployeeId,FromMonth),
+ FOREIGN KEY(EmployeeId) REFERENCES hr_employees(Id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE TABLE hr_salary_adjustments (
+ Id INT AUTO_INCREMENT PRIMARY KEY, EmployeeId INT NOT NULL, Month DATE NOT NULL, Kind VARCHAR(30) NOT NULL, Amount DECIMAL(12,2) NOT NULL,
+ Reason VARCHAR(300) NOT NULL, Actor VARCHAR(255) NOT NULL, AtUtc DATETIME(6) NOT NULL, INDEX ix_salary_adjustment(Month,EmployeeId),
+ FOREIGN KEY(EmployeeId) REFERENCES hr_employees(Id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE TABLE hr_salary_advances (
+ Id INT AUTO_INCREMENT PRIMARY KEY, EmployeeId INT NOT NULL, GivenOn DATE NOT NULL, Amount DECIMAL(12,2) NOT NULL, Instalment DECIMAL(12,2) NOT NULL,
+ FromMonth DATE NOT NULL, Reason VARCHAR(300) NOT NULL, Actor VARCHAR(255) NOT NULL, AtUtc DATETIME(6) NOT NULL,
+ FOREIGN KEY(EmployeeId) REFERENCES hr_employees(Id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE TABLE hr_salary_runs (
+ Id INT AUTO_INCREMENT PRIMARY KEY, Company VARCHAR(100) NOT NULL, Month DATE NOT NULL, Status VARCHAR(20) NOT NULL,
+ Actor VARCHAR(255) NOT NULL, AtUtc DATETIME(6) NOT NULL, UNIQUE KEY uq_salary_run(Company,Month)
+) ENGINE=InnoDB;
+CREATE TABLE hr_payslips (
+ Id INT AUTO_INCREMENT PRIMARY KEY, RunId INT NOT NULL, EmployeeId INT NOT NULL, Month DATE NOT NULL, Name VARCHAR(100) NOT NULL,
+ Department VARCHAR(100) NOT NULL, Designation VARCHAR(100) NOT NULL, MonthDays INT NOT NULL, UnpaidDays DECIMAL(6,1) NOT NULL,
+ UnpaidManual DECIMAL(6,1) NULL, Monthly DECIMAL(12,2) NOT NULL, Basic DECIMAL(12,2) NOT NULL, Hra DECIMAL(12,2) NOT NULL,
+ Special DECIMAL(12,2) NOT NULL, Reimbursed DECIMAL(12,2) NOT NULL, Bonus DECIMAL(12,2) NOT NULL, Pf DECIMAL(12,2) NOT NULL,
+ Esi DECIMAL(12,2) NOT NULL, ProfessionalTax DECIMAL(12,2) NOT NULL, IncomeTax DECIMAL(12,2) NOT NULL, Other DECIMAL(12,2) NOT NULL,
+ Advance DECIMAL(12,2) NOT NULL, Net DECIMAL(12,2) NOT NULL, UNIQUE KEY uq_payslip(EmployeeId,Month),
+ FOREIGN KEY(RunId) REFERENCES hr_salary_runs(Id) ON DELETE RESTRICT, FOREIGN KEY(EmployeeId) REFERENCES hr_employees(Id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE TABLE hr_salary_recoveries (
+ Id INT AUTO_INCREMENT PRIMARY KEY, AdvanceId INT NOT NULL, PayslipId INT NOT NULL, Amount DECIMAL(12,2) NOT NULL,
+ FOREIGN KEY(AdvanceId) REFERENCES hr_salary_advances(Id) ON DELETE RESTRICT, FOREIGN KEY(PayslipId) REFERENCES hr_payslips(Id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
 
 -- ===== 4. History cannot be changed, and every job change is recorded =====
 CREATE TRIGGER hr_access_audit_no_update BEFORE UPDATE ON hr_access_audit FOR EACH ROW
@@ -398,10 +445,9 @@ INSERT INTO hr_access_records (Page,Name,Code,Description,Company,IsSystem,Revis
 -- Dashboard, Modules, Roles and Permissions are always present, so they need no row here.
 INSERT INTO hr_access_records (Page,Code,Name,Category,Priority,Company,Revision,CreatedBy,UpdatedBy,CreatedAt,UpdatedAt)
 SELECT 'modules',d.Code,d.Name,d.Category,d.Priority,'WhitehatOne',1,'setup','setup',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6) FROM (
- SELECT 'companies' AS Code,'Companies' AS Name,'Company Management' AS Category,1 AS Priority
- UNION ALL SELECT 'departments','Departments','Company Management',2
+ SELECT 'departments' AS Code,'Departments' AS Name,'Company Management' AS Category,2 AS Priority
  UNION ALL SELECT 'company-policies','Company policies','Company Management',3
- UNION ALL SELECT 'employees','Employees & job roles','Employees',4
+ UNION ALL SELECT 'employees','Employees & job responsibilities','Employees',4
  UNION ALL SELECT 'workforce','Employee profiles','Employees',5
  UNION ALL SELECT 'hierarchy','Reporting hierarchy','Employees',6
  UNION ALL SELECT 'documents','Documents','Employees',7
@@ -413,7 +459,7 @@ SELECT 'modules',d.Code,d.Name,d.Category,d.Priority,'WhitehatOne',1,'setup','se
  UNION ALL SELECT 'onboarding','Onboarding','Employees',13
  UNION ALL SELECT 'offboarding','Offboarding','Employees',14
  UNION ALL SELECT 'attendance','Attendance','Attendance',15
- UNION ALL SELECT 'attendance-setup','Shifts & branches','Attendance',16
+ UNION ALL SELECT 'attendance-setup','Shifts & companies','Attendance',16
  UNION ALL SELECT 'attendance-settings','Attendance Settings','Attendance',17
  UNION ALL SELECT 'leave-management','Leave Management','Leave & Holidays',18
  UNION ALL SELECT 'leave-policies','Leave Policies','Leave & Holidays',19

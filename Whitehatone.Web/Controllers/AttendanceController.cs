@@ -287,16 +287,16 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
 
     [HttpPost("office"), Permit("attendance-setup", "Create")]
     public Task<IActionResult> Office([FromForm] Office office) => Submit(() => office.HasAddress ? service.AddOffice(office)
-        : throw new AttendanceError("Enter the address, city and state of the branch."));
+        : throw new AttendanceError("Enter the address, city and state of the company."));
 
     [HttpPost("manual"), Permit("attendance", "Create")]
     public async Task<IActionResult> Manual(int employeeId, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] bool checkIn,
-        Guid requestId, string reason)
+        Guid requestId, string reason, TimeOnly? time)
     {
         try
         {
-            if (!ModelState.IsValid) throw new AttendanceError("Select an employee and enter a reason.");
-            await service.RecordManual(employeeId, checkIn, requestId, Account, reason);
+            if (!ModelState.IsValid) throw new AttendanceError("Select an employee, enter a reason and check the time.");
+            await service.RecordManual(employeeId, checkIn, requestId, Account, reason, time);
             TempData["Saved"] = checkIn ? "Manual clock-in recorded successfully." : "Manual clock-out recorded successfully.";
         }
         catch (AttendanceError error) { TempData["Error"] = error.Message; }

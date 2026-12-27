@@ -28,9 +28,11 @@
                     <input type="hidden" name="employeeId" value="@selected.Id">
                     <input type="hidden" name="requestId" value="@Guid.NewGuid()">
                     <input type="hidden" name="checkIn" value="@(Model.NextIn ? "true" : "false")">
+                    <label for="manual-time">Time of @(Model.NextIn ? "clock-in" : "clock-out") (IST)</label>
+                    <input id="manual-time" name="time" type="time">
                     <label for="manual-reason">Reason for @(Model.NextIn ? "clock-in" : "clock-out")</label>
-                    <textarea id="manual-reason" name="reason" maxlength="300" rows="3" required placeholder="For example, employee is present but face verification failed."></textarea>
-                    <p>Attendance will be recorded at the current server time (IST), with your approval and reason.</p>
+                    <textarea id="manual-reason" name="reason" maxlength="300" rows="3" required placeholder="For example, employee arrived on time but missed the clock-in time."></textarea>
+                    <p>Enter the actual time today, or leave it empty for the current time. The entry is saved with your name and reason.</p>
                     <button type="submit" class="primary manual-record-button">Record @(Model.NextIn ? "clock-in" : "clock-out")</button>
                 </form>
             }

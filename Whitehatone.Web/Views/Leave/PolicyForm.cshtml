@@ -7,7 +7,8 @@
         @Html.AntiForgeryToken()
         <div class="admin-fields">
             <label>Leave type<input name="Name" maxlength="100" placeholder="For example Casual leave" required></label>
-            <label>Company<select name="Company">@foreach (var name in (string[])ViewBag.Companies) { <option>@name</option> }</select></label>
+            <label>Company<select name="Company">@foreach (var name in (string[])ViewBag.Companies) { <option value="@name">@LeaveService.Label(name)</option> }</select></label>
+            <p>A leave type of one company replaces the one for all companies with the same name. Days that were already taken stay counted.</p>
             <label>Paid<select name="Paid"><option value="true">Paid, with a yearly number of days</option><option value="false">Unpaid, without a limit</option></select></label>
             <label data-paid>Days per year<input name="DaysPerYear" type="number" min="0" max="366" step="0.5" value="12" required></label>
             <label data-paid>Unused days carried to the next year, at most<input name="CarryForward" type="number" min="0" max="366" step="0.5" value="0" required></label>

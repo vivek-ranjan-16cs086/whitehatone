@@ -5,10 +5,13 @@
     --ink: #20212b;
     --muted: #646774;
     --line: #dde5ed;
-    --brand: #004c8f;
-    --brand-hover: #003a6e;
-    --surface: #f2f6fa;
-    --surface-strong: #e0ebf5;
+    --brand: #1b5577;
+    --brand-hover: #214162;
+    --brand-dark: #15283c;
+    --brand-red: #ff0000;
+    --brand-orange: #ff9800;
+    --surface: #f1f5f9;
+    --surface-strong: #dfeaf0;
     --green: #6bab59;
     --green-ink: #28552a;
     --green-action: #4a873e;

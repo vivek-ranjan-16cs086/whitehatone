@@ -1,0 +1,28 @@
+@using System.Text.Json
+@using Whitehatone.Endpoints
+@{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var companies = (string[])ViewBag.Companies; }
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Salary Rules", "/salary/rules")' />
+<section class="hr admin-page">
+    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/salary/rules")">
+        @Html.AntiForgeryToken()
+        <div class="admin-fields">
+            <label>Company<select name="Company" required>@foreach (var name in companies) { <option>@name</option> }</select></label>
+            @if (companies.Length == 0) { <p>Every active company already has salary rules.</p> }
+            <h2>Salary split</h2>
+            <label>Basic pay, % of the monthly salary<input name="BasicPercent" type="number" min="0" max="100" step="0.01" value="50" required></label>
+            <label>HRA, % of the basic pay<input name="HraPercent" type="number" min="0" max="100" step="0.01" value="40" required></label>
+            <p>The rest of the salary is the special allowance.</p>
+            <h2>Deductions</h2>
+            <p>Enter 0 for a deduction this company does not use. Check the current rates with your accountant.</p>
+            <label>Provident fund (PF), % of the basic pay<input name="PfPercent" type="number" min="0" max="100" step="0.01" value="0" required></label>
+            <label>Highest basic pay for PF (₹, empty for no limit)<input name="PfCeiling" type="number" min="0" max="99999999" step="0.01"></label>
+            <label>ESI, % of the earned salary<input name="EsiPercent" type="number" min="0" max="100" step="0.01" value="0" required></label>
+            <label>ESI only up to this monthly salary (₹, empty for no limit)<input name="EsiLimit" type="number" min="0" max="99999999" step="0.01"></label>
+            <label>Professional tax per month (₹)<input name="ProfessionalTax" type="number" min="0" max="99999999" step="0.01" value="0" required></label>
+            <label class="form-check"><input name="DeductAbsence" type="checkbox" value="true" checked>Deduct absent days</label>
+            <p>Days without attendance, leave or holiday are then unpaid, and half days count as half. Unpaid leave is always deducted.</p>
+        </div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="@("/salary/rules")">Back to List</a></div>
+    </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>

@@ -13,7 +13,7 @@ else
     var lastIn = punches.LastOrDefault(p => p.CheckIn);
     var lastOut = punches.LastOrDefault(p => !p.CheckIn);
     var nextIn = punches.LastOrDefault()?.CheckIn != true;
-    var canPunch = !nextIn || punches.Length == 0 || Model.Shift.MultiplePunches;
+    var canPunch = Model.ClockInNotice == null && (!nextIn || punches.Length == 0 || Model.Shift.MultiplePunches);
     var cameraAvailable = ViewBag.FaceEnabled == true && FaceConfig.GetValue<bool>("Face:LivenessValidated");
     var account = await AccountDisplay.Load(Accounts, Model.Employee.UserId);
     var weekStart = day.Day.AddDays(-(((int)day.Day.DayOfWeek + 6) % 7));
@@ -55,6 +55,7 @@ else
                             <figure><img src="@Url.Action("PunchPhoto", "Attendance", new { punchId = lastOut.Id })" alt="Latest clock-out capture"><figcaption>Clock out · @ClockTime(lastOut)</figcaption></figure>
                         }
                     </div>
+                    @if (Model.ClockInNotice != null) { <p class="attendance-home-feedback" role="status">@Model.ClockInNotice</p> }
                     @if (!cameraAvailable)
                     {
                         <p class="attendance-home-feedback" role="status">Face verification is unavailable. Contact your administrator to restore attendance access.</p>

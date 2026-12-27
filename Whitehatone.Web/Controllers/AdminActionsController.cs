@@ -17,7 +17,13 @@ public sealed class AdminActionsController(Accounts db, TimeProvider clock) : Co
     {
         if (await db.Set<Employee>().AnyAsync(x => x.OfficeId == id) || await db.Set<Punch>().AnyAsync(x => x.OfficeId == id) ||
             await db.Set<AccessRecord>().AnyAsync(x => x.OfficeId == id && x.Page != "locations"))
-            return "This office is used by employees, attendance or transfers and cannot be deleted.";
+            return "This company is used by employees, attendance or transfers and cannot be deleted. Set it to Inactive instead.";
+        var name = await db.Set<Office>().Where(x => x.Id == id).Select(x => x.Name).SingleAsync();
+        if (await db.Set<AccessRecord>().AnyAsync(x => x.Company == name && !x.Archived && (x.Page == "departments" || x.Page == "company-policies")))
+            return "This company still has departments or policies. Delete them first or set the company to Inactive.";
+        if (await db.Set<LeavePolicy>().AnyAsync(x => x.Company == name) || await db.Set<Holiday>().AnyAsync(x => x.Company == name) ||
+            await db.Set<SalaryRule>().AnyAsync(x => x.Company == name) || await db.Set<SalaryRun>().AnyAsync(x => x.Company == name))
+            return "This company still has leave rules, holidays or salary records. Delete them first or set the company to Inactive.";
         // The former office location list left one linked row per office, which can no longer be opened.
         foreach (var row in await db.Set<AccessRecord>().Where(x => x.OfficeId == id).ToListAsync()) row.OfficeId = null;
         await db.SaveChangesAsync();
@@ -32,7 +38,7 @@ public sealed class AdminActionsController(Accounts db, TimeProvider clock) : Co
     [HttpPost("job-roles/{id:int}/delete"), Permit("employees", "Delete")]
     public Task<IActionResult> JobRole(int id) => Remove<JobRole>(id, async _ =>
         await db.Set<Employee>().AnyAsync(x => x.JobRoleId == id)
-            ? "This job role is assigned to active or archived employees and cannot be deleted." : null);
+            ? "This job responsibility is assigned to active or archived employees and cannot be deleted." : null);
 
     [HttpPost("attendance-requests/{id:int}/delete"), Permit("attendance", "Delete")]
     public Task<IActionResult> AttendanceRequest(int id) => Remove<AttendanceRequest>(id, item =>

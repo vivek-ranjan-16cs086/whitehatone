@@ -44,7 +44,7 @@ button:hover{background:var(--brand-hover)}
     color: var(--brand);
 }
 .login-brand svg { width: 30px; height: 30px; }
-.login-brand span span { color: #008bd3; }
+.login-brand span span { color: #ff0000; }
 .login-page section {
     width: min(378px, 100%);
     border: 0;

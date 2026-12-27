@@ -1,0 +1,24 @@
+@using Whitehatone.Endpoints
+@model SalaryRun
+@{
+    var month = Model.Month.ToString("MMMM yyyy");
+    ViewData["Title"] = "Payroll " + month;
+    var slips = (Payslip[])ViewBag.Slips;
+    var missing = (string[])ViewBag.Missing;
+    var draft = Model.Status == SalaryRun.Draft;
+}
+<partial name="_PageHeader" model='new PageHeader(Model.Company + " · " + month, "Payroll Processing", "/salary/runs", "View")' />
+<section class="leave-balances" aria-label="Totals">
+    <div><span>Employees</span><strong>@slips.Length</strong><small>Pay day @SalaryService.PayDay(Model.Month).ToString("ddd, dd MMM yyyy")</small></div>
+    <div><span>Earned</span><strong>₹@slips.Sum(s => s.Earned + s.Additions).ToString("N2")</strong></div>
+    <div><span>Deductions</span><strong>₹@slips.Sum(s => s.Deductions).ToString("N2")</strong></div>
+    <div><span>Net pay</span><strong>₹@slips.Sum(s => s.Net).ToString("N2")</strong><small>@Model.Status</small></div>
+</section>
+@if (missing.Length > 0) { <p class="notice error" role="alert">No salary is entered for @string.Join(", ", missing). They are not in this payroll. <a href="/salary/employees">Enter salaries</a></p> }
+<section class="hr admin-page" id="salary-run" data-id="@Model.Id" data-draft="@(draft ? "true" : null)" data-reopen="@(!draft && User.IsInRole("SuperAdmin") ? "true" : null)">
+    @Html.AntiForgeryToken()
+    <div class="employee-view-bar"><span class="ui-status @(draft ? "ui-status-wait" : null)">@Model.Status</span><span class="employee-view-actions" data-steps><a class="btn btn-secondary" href="/salary/runs">Back to List</a></span></div>
+    <div class="module-toolbar" data-module-toolbar data-search="Search employees..."></div>
+    <div class="table-responsive"><table data-salary-grid="/salary/runs/@Model.Id/data" class="table table-striped"><thead><tr><th>Employee</th><th>Department</th><th>Monthly salary</th><th>Unpaid days</th><th>Earned</th><th>Additions</th><th>Advance</th><th>All deductions</th><th>Net pay</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/salary.js" asp-append-version="true"></script>

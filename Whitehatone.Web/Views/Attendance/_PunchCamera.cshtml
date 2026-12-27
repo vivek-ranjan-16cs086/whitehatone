@@ -2,7 +2,7 @@
 @{
     var faceOnlyTest = ViewBag.FaceOnlyTest == true;
     var nextIn = Model.Today.Punches.LastOrDefault()?.CheckIn != true;
-    var canPunch = !nextIn || Model.Today.Punches.Length == 0 || Model.Shift.MultiplePunches;
+    var canPunch = Model.ClockInNotice == null && (!nextIn || Model.Today.Punches.Length == 0 || Model.Shift.MultiplePunches);
 }
 <form asp-action="Punch" method="post" id="gps" class="filters" hidden data-dashboard="true" data-multiple="@Model.Shift.MultiplePunches.ToString().ToLowerInvariant()"
       data-face-only="@(faceOnlyTest ? "true" : "false")" data-frame-url="@Url.Action("PunchCamera", "Attendance")" data-time-url="@Url.Action("PunchTime", "Attendance")" data-location-url="@Url.Action("PunchLocation", "Attendance")" data-retry-after="@Model.RetryAfterSeconds">
@@ -23,8 +23,8 @@
         </div>
         <div class="attendance-capture-details">
             <div class="camera-instructions" role="status" aria-live="polite">
-                <strong id="camera-step">@(canPunch ? $"Ready for {(nextIn ? "clock-in" : "clock-out")}" : "Shift completed")</strong>
-                <span id="camera-status">@(!canPunch ? "Your shift attendance is complete." : faceOnlyTest ? "Local face-only test. Look at the camera to record attendance." : $"Look at the camera and allow location access within {Model.Office.RadiusMeters} metres of this office.")</span>
+                <strong id="camera-step">@(canPunch ? $"Ready for {(nextIn ? "clock-in" : "clock-out")}" : Model.ClockInNotice != null ? "Clock-in is closed" : "Shift completed")</strong>
+                <span id="camera-status">@(Model.ClockInNotice ?? (!canPunch ? "Your shift attendance is complete." : faceOnlyTest ? "Local face-only test. Look at the camera to record attendance." : $"Look at the camera and allow location access within {Model.Office.RadiusMeters} metres of this office."))</span>
             </div>
             <div class="camera-actions">
                 <button id="cancel-camera" type="button" hidden>Cancel</button>

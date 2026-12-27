@@ -11,7 +11,7 @@ namespace Whitehatone.Web.Controllers;
 [AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("attendance")]
-public class StaffController(Attendance service, Accounts accounts, UserManager<IdentityUser> users, AccessPolicy policy) : Controller
+public class StaffController(Attendance service, Accounts accounts, UserManager<IdentityUser> users, AccessPolicy policy, AccessChanges changes) : Controller
 {
     private bool Ajax => Request.Headers["X-Requested-With"] == "XMLHttpRequest";
     private IActionResult ValidationErrors() => BadRequest(new
@@ -23,6 +23,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
     [HttpGet("employees/data"), Permit("employees", "View")]
     public async Task<IActionResult> EmployeeData(int draw=0,int start=0,int length=25,string? search=null,string? sort=null,bool descending=false,bool export=false,DateOnly? date=null)
     {
+        var showRoles = await ShowRoles();
         var query = from employee in accounts.Set<Employee>().AsNoTracking()
                     join office in accounts.Set<Office>() on employee.OfficeId equals office.Id
                     join shift in accounts.Set<Shift>() on employee.ShiftId equals shift.Id
@@ -33,14 +34,17 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
                     where !off || accounts.UserClaims.Any(c=>c.UserId==employee.UserId && c.ClaimType=="whitehatone:inactive-employee")
                     select new {
                         employee.Id,employee.Name,employee.Email,employee.Department,employee.Designation,employee.Revision,Active=!off,
-                        JobRole=role==null ? "Unassigned" : role.Name,Office=office.Name,Shift=shift.Name,
+                        JobRole=role==null ? "Unassigned" : role.Name,
+                        Role=!showRoles ? null : (from held in policy.Live join r in policy.Live on held.RoleId equals (int?)r.Id
+                            where held.Page=="employee-roles" && held.EmployeeId==employee.Id orderby r.Name select r.Name).FirstOrDefault(),
+                        Office=office.Name,Shift=shift.Name,
                         Registered=accounts.Set<EmployeeDetails>().Any(d=>d.EmployeeId==employee.Id && d.ProtectedFace!=null),
                         Joined=accounts.Set<EmployeeDetails>().Where(d=>d.EmployeeId==employee.Id).Select(d=>d.Joined).FirstOrDefault()
                     };
         var total = await query.CountAsync();
         if(!string.IsNullOrWhiteSpace(search))
             query=query.Where(e=>e.Name.Contains(search) || e.Email.Contains(search) || e.Department.Contains(search) ||
-                e.Designation.Contains(search) || e.Office.Contains(search) || e.JobRole.Contains(search) || e.Shift.Contains(search));
+                e.Designation.Contains(search) || e.Office.Contains(search) || e.JobRole.Contains(search) || (e.Role!=null && e.Role.Contains(search)) || e.Shift.Contains(search));
         if(date!=null) query=query.Where(e=>accounts.Set<EmployeeDetails>().Any(d=>d.EmployeeId==e.Id && d.Joined==date));
         var filtered = await query.CountAsync();
         var ordered=sort switch {
@@ -49,6 +53,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
             "office"=>descending?query.OrderByDescending(e=>e.Office):query.OrderBy(e=>e.Office),
             "shift"=>descending?query.OrderByDescending(e=>e.Shift):query.OrderBy(e=>e.Shift),
             "jobRole"=>descending?query.OrderByDescending(e=>e.JobRole):query.OrderBy(e=>e.JobRole),
+            "role"=>descending?query.OrderByDescending(e=>e.Role):query.OrderBy(e=>e.Role),
             "active"=>descending?query.OrderByDescending(e=>e.Active):query.OrderBy(e=>e.Active),
             "joined"=>descending?query.OrderByDescending(e=>e.Joined):query.OrderBy(e=>e.Joined),
             "registered"=>descending?query.OrderByDescending(e=>e.Registered):query.OrderBy(e=>e.Registered),
@@ -59,6 +64,9 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
             data=await page.ToArrayAsync(),
             canRemove=await HttpContext.Can("employees","Delete")});
     }
+
+    // The same people who see the role on the page of an employee.
+    private Task<bool> ShowRoles() => HttpContext.Can("employees", "Edit");
 
     [HttpGet("roles/data"), Permit("employees", "View")]
     public async Task<IActionResult> RoleData()
@@ -74,7 +82,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
         ViewBag.RegisteredIds = (await accounts.Set<EmployeeDetails>().Where(d => d.ProtectedFace != null)
             .Select(d => d.EmployeeId).ToArrayAsync()).ToHashSet();
         if (roles == null)
-            ViewBag.Error = "Employees are read-only until the database administrator runs attendance.sql to enable job roles.";
+            ViewBag.Error = "Employees are read-only until the database administrator runs attendance.sql to enable job responsibilities.";
         return View("Employees/List", staff);
     }
 
@@ -124,7 +132,7 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
             await policy.HasGrant(users.GetUserId(User)!, "workforce", "Import") && await policy.HasGrant(users.GetUserId(User)!, "workforce", "Create"));
         var details = employee.Id > 0 ? await service.Details(employee.Id) : null;
         ViewBag.Details = details;
-        if (employee.Id > 0 && await policy.MayAdminister(users.GetUserId(User)!, "employee-roles"))
+        if (await policy.MayAdminister(users.GetUserId(User)!, "employee-roles"))
         {
             var company = await accounts.Set<EmployeeCompany>().Where(c => c.EmployeeId == employee.Id)
                 .Select(c => c.Company).SingleOrDefaultAsync() ?? "WhitehatOne";
@@ -138,15 +146,16 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
 
     [HttpPost("employees/add"), Permit("employees", "Create")]
     public Task<IActionResult> CreateEmployee([FromForm] Employee input, [FromForm] EmployeeInput profile,
-        [FromForm] string? initialPassword)
-        => SaveEmployee(null, input, profile, initialPassword);
+        [FromForm] string? initialPassword, [FromForm] int? roleId, [FromForm] int[]? currentRoles)
+        => SaveEmployee(null, input, profile, roleId, currentRoles, initialPassword);
 
     [HttpPost("employees/{id:int}/edit"), Permit("employees", "Edit")]
-    public Task<IActionResult> UpdateEmployee([FromRoute] int id, [FromForm] Employee input, [FromForm] EmployeeInput profile)
-        => SaveEmployee(id, input, profile);
+    public Task<IActionResult> UpdateEmployee([FromRoute] int id, [FromForm] Employee input, [FromForm] EmployeeInput profile,
+        [FromForm] int? roleId, [FromForm] int[]? currentRoles)
+        => SaveEmployee(id, input, profile, roleId, currentRoles);
 
     private async Task<IActionResult> SaveEmployee(int? id, Employee input, EmployeeInput profile,
-        string? initialPassword = null)
+        int? roleId, int[]? currentRoles, string? initialPassword = null)
     {
         if (id is <= 0) return NotFound();
         if (ModelState.IsValid)
@@ -170,12 +179,23 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
                         throw new AttendanceError("This account already exists. Leave the initial password blank to link it.");
                 }
                 await service.SaveEmployee(id, input, profile);
+                // The role select is only on the form of people who may assign roles; SaveEmployeeRole checks that again.
+                var held = currentRoles ?? [];
+                if (Request.Form.ContainsKey("roleId") && !(roleId is { } chosen ? held.SequenceEqual([chosen]) : held.Length == 0))
+                {
+                    var email = input.Email.Trim().ToUpperInvariant();
+                    var saved = id ?? await (from e in accounts.Set<Employee>() join u in accounts.Users on e.UserId equals u.Id
+                        where u.NormalizedEmail == email select e.Id).SingleAsync();
+                    await changes.SaveEmployeeRole(users.GetUserId(User)!, saved, new EmployeeRoleInput(roleId, held));
+                }
                 await transaction.CommitAsync();
                 if(Ajax)return Json(new {message=id==null ? "Employee added." : "Employee updated."});
                 TempData["Saved"] = id == null ? "Employee added." : "Employee updated.";
                 return RedirectToAction(nameof(Employees));
             }
-            catch (AttendanceError ex) { ModelState.AddModelError("", ex.Message); }
+            catch (AccessDenied) { ModelState.AddModelError("", "You may not assign this role."); }
+            catch (Exception ex) when (ex is AttendanceError or AccessConflict or System.ComponentModel.DataAnnotations.ValidationException)
+            { ModelState.AddModelError("", ex.Message); }
         }
         ViewBag.Submitted = profile;
         if(Ajax)return ValidationErrors();
@@ -235,8 +255,8 @@ public class StaffController(Attendance service, Accounts accounts, UserManager<
             try
             {
                 await service.SaveRole(id, name, originalName);
-                if(Ajax)return Json(new{message=id==null ? "Job role added." : "Job role updated."});
-                TempData["Saved"] = id == null ? "Role added." : "Role updated.";
+                if(Ajax)return Json(new{message=id==null ? "Job responsibility added." : "Job responsibility updated."});
+                TempData["Saved"] = id == null ? "Job responsibility added." : "Job responsibility updated.";
                 return RedirectToAction(nameof(Roles));
             }
             catch (AttendanceError ex) { ModelState.AddModelError("", ex.Message); }

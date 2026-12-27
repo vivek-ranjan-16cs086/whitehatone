@@ -11,40 +11,30 @@
             form.addEventListener("submit",event=>{
                 event.preventDefault();
                 if(!form.reportValidity())return;
+                const role=form.elements.namedItem("roleId"),roleChanged=role && role.value!==role.dataset.current;
                 ui.perform(form,async()=>{
                     const result=await ui.request(destination,{method:"POST",body:ui.formData(form)});
                     ui.toast(result.message || "Changes saved.");
                     if(reset) location.reload();
                     else location.assign(destination.includes("/roles/") ? "/attendance/roles" : "/attendance/employees");
                 },updating?{title:reset?"Reset face enrollment?":"Update this record?",message:reset?
-                    "The employee will need to enroll their face again. The reset reason will be recorded.":"Review the changes before saving this record.",
+                    "The employee will need to enroll their face again. The reset reason will be recorded.":roleChanged?"The role changed too. What this employee can open will follow the new role.":"Review the changes before saving this record.",
                     label:reset?"Approve reset":"Save changes"}:null);
             });
         });
     }
-    const access=document.getElementById("employee-access-role");
-    access?.addEventListener("submit",event=>{
-        event.preventDefault();
-        ui.perform(access,async()=>{
-            const roleId=Number(access.elements.roleId.value)||null;
-            await ui.request(access.dataset.url,{method:"POST",headers:{"Content-Type":"application/json"},
-                body:JSON.stringify({roleId,current:JSON.parse(access.dataset.current)})});
-            access.dataset.current=JSON.stringify(roleId?[roleId]:[]);
-            access.querySelector("[data-role-note]")?.remove();
-            ui.toast("Access role saved.");
-        },{title:"Change access role?",message:"This employee's admin access will follow the selected role.",label:"Yes, change it"});
-    });
     if(kind) {
-        const fields=kind==="employees"?["name","jobRole","department","designation","office","shift","registered","joined","active"]:["name","employees"];
+        const fields=kind==="employees"?["name","role","jobRole","department","designation","office","shift","registered","joined","active"]:["name","employees"];
         const text=DataTable.render.text();
         const columns=fields.map(data=>({data,render:text}));
         if(kind==="employees"){
             columns[0].render=(value,type,row)=>type==="display"?"<strong>"+text.display(value)+"</strong><br><small>"+text.display(row.email)+"</small>":value;
-            columns[6].render=(value,type)=>type==="display"?'<span class="ui-status'+(value?'':' ui-status-wait')+'">'+(value?"Registered":"Pending")+'</span>':value;
-            columns[7].render=ui.when;
-            columns[8]={data:"active",render:value=>value?"Active":"Inactive",createdCell:(cell,_,row)=>cell.replaceChildren(ui.status(row.active))};
+            columns[7].render=(value,type)=>type==="display"?'<span class="ui-status'+(value?'':' ui-status-wait')+'">'+(value?"Registered":"Pending")+'</span>':value;
+            columns[8].render=ui.when;
+            columns[1].render=(value,type)=>text.display(value || (type==="display"?"—":""));
+            columns[9]={data:"active",render:value=>value?"Active":"Inactive",createdCell:(cell,_,row)=>cell.replaceChildren(ui.status(row.active))};
             // The rest is on the page of the employee; Column visibility can still switch these on.
-            for(const index of [3,4,5,6,7])columns[index].visible=false;
+            for(const index of [4,5,6,7,8])columns[index].visible=false;
         }
         columns.push({data:null,orderable:false,searchable:false,render:()=>"",createdCell:(cell,_,row)=>{
             if(kind==="employees"){const view=document.createElement("a");view.href="/attendance/employees/"+row.id+"/view";view.className="ui-action";view.textContent="View";cell.append(view);}

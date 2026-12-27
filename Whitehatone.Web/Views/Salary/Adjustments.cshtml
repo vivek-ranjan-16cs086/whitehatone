@@ -1,0 +1,8 @@
+@{ ViewData["Title"] = "Reimbursements & Adjustments"; }
+<partial name="_PageHeader" model='new PageHeader("Reimbursements & Adjustments", "Reimbursements & Adjustments", "/salary/adjustments")' />
+<section class="hr admin-page">
+    @Html.AntiForgeryToken()
+    <div class="module-toolbar" data-module-toolbar data-search="Search entries..."><a class="btn btn-primary module-add" href="/salary/adjustments/add">Add New</a></div>
+    <div class="table-responsive"><table data-salary-grid="/salary/adjustments/data" class="table table-striped"><thead><tr><th>Employee</th><th>Company</th><th>Month</th><th>Type</th><th>Amount</th><th>Reason</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/salary.js" asp-append-version="true"></script>

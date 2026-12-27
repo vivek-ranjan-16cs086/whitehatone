@@ -6,6 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews().AddApplicationPart(typeof(EnrollmentCameraController).Assembly);
 builder.Services.AddMemoryCache();
 builder.AddWhitehatApi();
+builder.Services.AddHostedService<Whitehatone.Web.Models.SalaryDay>();
 builder.Services.AddAuthentication().AddCookie("Web", options =>
 {
     options.Events.OnValidatePrincipal = Whitehatone.Web.Models.WebSession.Validate;

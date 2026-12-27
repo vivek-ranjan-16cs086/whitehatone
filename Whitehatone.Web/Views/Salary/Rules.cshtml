@@ -1,0 +1,8 @@
+@{ ViewData["Title"] = "Salary Rules"; }
+<partial name="_PageHeader" model='new PageHeader("Salary Rules", "Salary Rules", "/salary/rules")' />
+<section class="hr admin-page">
+    @Html.AntiForgeryToken()
+    <div class="module-toolbar" data-module-toolbar data-search="Search companies..."><a class="btn btn-primary module-add" href="/salary/rules/add">Add New</a></div>
+    <div class="table-responsive"><table data-salary-grid="/salary/rules/data" class="table table-striped"><thead><tr><th>Company</th><th>Basic pay %</th><th>HRA %</th><th>PF %</th><th>ESI %</th><th>Professional tax</th><th>Absence deducted</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/salary.js" asp-append-version="true"></script>

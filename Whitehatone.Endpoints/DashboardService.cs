@@ -9,7 +9,7 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
     private static readonly TimeSpan Offset = TimeSpan.FromMinutes(330);
 
     private sealed record Person(int Id, string UserId, string Name, string Department, int OfficeId, int ShiftId,
-        string Company, DateOnly? Joined, DateOnly? BirthDate, DateTime? Enrolled);
+        string Site, DateOnly? Joined, DateOnly? BirthDate, DateTime? Enrolled);
 
     private static DateOnly Local(DateTimeOffset time) => DateOnly.FromDateTime(time.ToOffset(Offset).DateTime);
     private static DateTimeOffset Utc(DateTime time) => new(DateTime.SpecifyKind(time, DateTimeKind.Utc));
@@ -18,16 +18,15 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
     {
         var now = clock.GetUtcNow();
         var today = Local(now);
+        var offices = await db.Set<Office>().AsNoTracking().ToDictionaryAsync(o => o.Id, o => o.Name);
         var everyone = await (from e in db.Set<Employee>().AsNoTracking()
                               join d in db.Set<EmployeeDetails>() on e.Id equals d.EmployeeId into details
                               from d in details.DefaultIfEmpty()
-                              join c in db.Set<EmployeeCompany>() on e.Id equals c.EmployeeId into companies
-                              from c in companies.DefaultIfEmpty()
-                              select new { e.Id, e.UserId, e.Name, e.Department, e.OfficeId, e.ShiftId, Company = c == null ? null : c.Company,
+                              select new { e.Id, e.UserId, e.Name, e.Department, e.OfficeId, e.ShiftId,
                                   Joined = d == null ? null : d.Joined, BirthDate = d == null ? null : d.BirthDate,
                                   Enrolled = d == null ? null : d.EnrolledUtc }).ToListAsync();
         var people = everyone.Select(e => new Person(e.Id, e.UserId, e.Name, e.Department.Trim(), e.OfficeId, e.ShiftId,
-            e.Company ?? "WhitehatOne", e.Joined, e.BirthDate, e.Enrolled)).ToArray();
+            offices.GetValueOrDefault(e.OfficeId, "Not set"), e.Joined, e.BirthDate, e.Enrolled)).ToArray();
         var claims = await db.UserClaims.Where(c => c.ClaimType == "whitehatone:removed-employee" ||
             c.ClaimType == "whitehatone:inactive-employee").Select(c => new { c.UserId, c.ClaimType }).ToListAsync();
         var removed = claims.Where(c => c.ClaimType == "whitehatone:removed-employee").Select(c => c.UserId).ToHashSet();
@@ -37,9 +36,9 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
 
         company = string.IsNullOrWhiteSpace(company) ? null : company.Trim();
         department = string.IsNullOrWhiteSpace(department) ? null : department.Trim();
-        bool InCompany(Person p) => company == null || Same(p.Company, company);
+        bool InCompany(Person p) => company == null || Same(p.Site, company);
         bool InScope(Person p) => InCompany(p) && (department == null || Same(p.Department, department));
-        var filters = new DashboardFilters(Names(current.Select(p => p.Company)), Names(current.Where(InCompany).Select(p => p.Department)));
+        var filters = new DashboardFilters(Names(current.Select(p => p.Site)), Names(current.Where(InCompany).Select(p => p.Department)));
         var scoped = current.Where(InScope).ToArray();
         var active = scoped.Where(p => !removed.Contains(p.UserId)).ToArray();
         var filtered = company != null || department != null;
@@ -56,9 +55,8 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
         DashboardGroup[]? departments = null, branches = null;
         if (access.Employees)
         {
-            var offices = await db.Set<Office>().AsNoTracking().ToDictionaryAsync(o => o.Id, o => o.Name);
             departments = Groups(p => p.Department.Length == 0 ? "Not set" : p.Department);
-            branches = Groups(p => offices.GetValueOrDefault(p.OfficeId, "Not set"));
+            branches = Groups(p => p.Site);
         }
         var (approvals, waiting) = await Approvals(access, inScope);
         return new(now, filters,
@@ -83,7 +81,7 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
         var logs = rows.Select(p => new Punch(p.EmployeeId, p.Day, p.CheckIn, p.At, p.DistanceMeters, Guid.Empty, p.OfficeId, p.ShiftId) { Id = p.Id })
             .ToLookup(p => (p.EmployeeId, p.Day));
         var starts = await StartDates(staff, today);
-        var companies = everyone.ToDictionary(p => p.Id, p => p.Company);
+        var companies = everyone.ToDictionary(p => p.Id, p => p.Site);
         var off = await LeaveService.DaysOff(db, from, today);
         var working = rows.Where(p => companies.ContainsKey(p.EmployeeId)).Select(p => (companies[p.EmployeeId].ToUpperInvariant(), p.Day)).ToHashSet();
 
@@ -96,7 +94,7 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
                 date < starts[person.Id] ? "Not started" :
                 off(person.Id, date) is { } reason ? reason == "Half-day leave" ? "On leave" : reason :
                 date == today && now.ToOffset(Offset).DateTime <= date.ToDateTime(shift.Start).AddMinutes(shift.GraceMinutes) ? "Not due yet" :
-                date < today && !working.Contains((person.Company.ToUpperInvariant(), date)) ? "Not recorded" : "Absent";
+                date < today && !working.Contains((person.Site.ToUpperInvariant(), date)) ? "Not recorded" : "Absent";
             return (state, report);
         }
 

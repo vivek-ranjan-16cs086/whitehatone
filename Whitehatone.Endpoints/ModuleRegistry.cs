@@ -47,8 +47,8 @@ public sealed partial class AccessChanges
     {
         if (!await policy.MayAdminister(actor, "modules")) return;
         foreach (var row in await db.Set<AccessRecord>().Where(r => r.Page == "modules" && r.Category == "People").ToListAsync()) row.Category = "Employees";
-        // Companies and departments return under their new group, also where an earlier cleanup had put them away.
-        foreach (var row in await db.Set<AccessRecord>().Where(r => r.Page == "modules" && r.Category == "Organisation" && (r.Code == "companies" || r.Code == "departments")).ToListAsync())
+        // Departments return under their new group, also where an earlier cleanup had put them away.
+        foreach (var row in await db.Set<AccessRecord>().Where(r => r.Page == "modules" && r.Category == "Organisation" && r.Code == "departments").ToListAsync())
             (row.Category, row.Archived, row.Active) = ("Company Management", false, true);
         await db.SaveChangesAsync();
         var known = await db.Set<AccessRecord>().Where(r => r.Page == "modules").Select(r => r.Code).ToListAsync();

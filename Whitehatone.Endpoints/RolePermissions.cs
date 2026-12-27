@@ -34,10 +34,9 @@ public static class PermissionCatalog
     // Roles, permissions and approval authority are deliberately absent: they stay with Super Admin.
     public static readonly PermissionModule[] Modules =
     [
-        new("companies", "Companies", "Company Management", Lists),
         new("departments", "Departments", "Company Management", Lists),
         new("company-policies", "Company policies", "Company Management", Lists),
-        new("employees", "Employees & job roles", "Employees", Lists, true),
+        new("employees", "Employees & job responsibilities", "Employees", Lists, true),
         new("workforce", "Employee profiles", "Employees", Lists),
         new("hierarchy", "Reporting hierarchy", "Employees", Lists),
         new("documents", "Documents", "Employees", Lists),
@@ -47,17 +46,20 @@ public static class PermissionCatalog
         new("employee-devices", "Devices", "Employees", Lists),
         new("asset-records", "Assets", "Employees", Lists),
         new("attendance", "Attendance", "Attendance", Lists, true),
-        new("attendance-setup", "Shifts & branches", "Attendance", Lists, true),
+        new("attendance-setup", "Shifts & companies", "Attendance", Lists, true),
         new("leave-management", "Leave Management", "Leave & Holidays", Lists, true),
         new("leave-policies", "Leave Policies", "Leave & Holidays", Lists, true),
         new("holiday-calendar", "Holiday Calendar", "Leave & Holidays", Lists, true),
+        new("salary-structures", "Salary Structures", "Payroll", Lists, true),
+        new("payroll-processing", "Payroll Processing", "Payroll", Lists, true),
+        new("reimbursements-adjustments", "Reimbursements & Adjustments", "Payroll", Lists, true),
     ];
 
     /// <summary>Keys of modules that were removed. Databases may still hold their list rows and permissions.</summary>
     public static readonly string[] Retired =
     [
         "leave", "leave-records", "payroll", "salary-records", "performance", "performance-records", "tasks", "recruitment", "hr-requests",
-        "organisation", "branches", "locations", "designations", "teams", "employment-types", "grades"
+        "organisation", "companies", "branches", "locations", "designations", "teams", "employment-types", "grades"
     ];
 
     public static bool BuiltIn(string key) => Modules.Any(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
@@ -184,11 +186,12 @@ public sealed partial class AccessChanges
     /// <summary>Gives one employee exactly one access role, or none.</summary>
     public async Task SaveEmployeeRole(string actor, int employeeId, EmployeeRoleInput input)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        // The employee form saves the person and the role together, in its own transaction.
+        await using var transaction = db.Database.CurrentTransaction == null ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;
         if (!await policy.MayAdminister(actor, "employee-roles")) throw new AccessDenied();
         var held = await policy.Live.Where(r => r.Page == "employee-roles" && r.EmployeeId == employeeId).ToListAsync();
         if (!held.Select(r => r.RoleId ?? 0).Order().SequenceEqual((input.Current ?? []).Order()))
-            throw new AccessConflict("This employee's access role changed. Reload the page.");
+            throw new AccessConflict("This employee's role changed. Reload the page.");
         foreach (var row in held.Where(r => r.RoleId != input.RoleId)) await Revoke(actor, row);
         if (input.RoleId is { } roleId && held.All(r => r.RoleId != roleId))
         {
@@ -197,7 +200,7 @@ public sealed partial class AccessChanges
             await Store(actor, previous ?? new AccessRecord { Page = "employee-roles" }, r =>
                 { r.EmployeeId = employeeId; r.RoleId = roleId; });
         }
-        await transaction.CommitAsync();
+        if (transaction != null) await transaction.CommitAsync();
     }
 
     private Task Revoke(string actor, AccessRecord row) => Write(actor, row, "archive", r => r.Archived = true);

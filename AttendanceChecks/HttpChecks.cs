@@ -204,7 +204,7 @@ static class HttpChecks
             "/access/locations", "/access/branches", "/access/salary-records", "/access/leave-records", "/access/performance-records", "/access/grades/list" })
             if ((await http.GetAsync(path)).StatusCode != System.Net.HttpStatusCode.NotFound) throw new Exception("Removed module still answers: " + path);
         if (Regex.IsMatch(rail, "href=\"/(payroll|performance|work|enterprise|organization|dashboard/activity)")) throw new Exception("Removed module in the sidebar.");
-        if (!Regex.Matches(rail, "data-nav-group=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual(["Company Management", "Access Management", "Employees", "Attendance", "Leave &amp; Holidays", "My account"]))
+        if (!Regex.Matches(rail, "data-nav-group=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual(["Company Management", "Access Management", "Employees", "Attendance", "Leave &amp; Holidays", "Payroll", "My account"]))
             throw new Exception("Sidebar modules: " + string.Join(", ", Regex.Matches(rail, "data-nav-group=\"([^\"]+)\"").Select(m => m.Groups[1].Value)));
         // The modules that the SQL file adds by default complete the agreed menu.
         var setup = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "WhitehatOne.complete.sql"));
@@ -219,9 +219,9 @@ static class HttpChecks
             store.AddRange(pending);
             await store.SaveChangesAsync();
             var full = await http.GetStringAsync("/dashboard");
-            string[] agreed = ["Company Management: Companies, Branches & Locations, Company Policies", "Access Management: Modules, Roles, Permissions",
-                "Employees: Employee Directory, Job Roles & Responsibilities, Onboarding, Offboarding", "Attendance: Attendance Records, Shifts & Rosters, Attendance Requests, Attendance Settings",
-                "Leave & Holidays: Leave Management, Leave Policies, Holiday Calendar", "Payroll: Salary Structures, Payroll Processing, Reimbursements & Adjustments",
+            string[] agreed = ["Company Management: Companies, Departments, Company Policies", "Access Management: Modules, Roles, Permissions",
+                "Employees: Employee Directory, Job Responsibilities, Onboarding, Offboarding", "Attendance: Attendance Records, Shifts & Rosters, Attendance Requests, Attendance Settings",
+                "Leave & Holidays: Leave Management, Leave Policies, Holiday Calendar", "Payroll: Salary Structures, Payroll Processing, Salary Advances, Reimbursements & Adjustments",
                 "Performance Management: Goals & KPIs, Performance Reviews, Appraisals", "Asset Management: Asset Inventory, Asset Allocation & Return",
                 "Reports: HR Reports, Attendance & Leave Reports, Payroll Reports", "My account: My attendance, Profile, Photo, Password"];
             var menu = Regex.Matches(full, "data-nav-group=\"([^\"]+)\".*?</details>", RegexOptions.Singleline).Select(g => System.Net.WebUtility.HtmlDecode(g.Groups[1].Value + ": " +
@@ -233,10 +233,10 @@ static class HttpChecks
         }
         // The final menu: titles per group, with related pages as tabs of one entry.
         string[] Titles(string group) => [..Regex.Matches(Regex.Match(rail, "data-nav-group=\"" + group + "\".*?</details>", RegexOptions.Singleline).Value, "<a href=\"[^\"]+\" title=\"([^\"]+)\"").Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value))];
-        foreach (var (group, titles) in new (string, string[])[] { ("Company Management", ["Companies", "Branches & Locations", "Company Policies"]), ("Access Management", ["Modules", "Roles", "Permissions"]),
-            ("Employees", ["Employee Directory", "Job Roles & Responsibilities"]), ("Attendance", ["Attendance Records", "Shifts & Rosters", "Attendance Requests"]), ("My account", ["My attendance", "Profile", "Photo", "Password"]) })
+        foreach (var (group, titles) in new (string, string[])[] { ("Company Management", ["Companies", "Departments", "Company Policies"]), ("Access Management", ["Modules", "Roles", "Permissions"]),
+            ("Employees", ["Employee Directory", "Job Responsibilities"]), ("Attendance", ["Attendance Records", "Shifts & Rosters", "Attendance Requests"]), ("My account", ["My attendance", "Profile", "Photo", "Password"]) })
             if (!Titles(group).SequenceEqual(titles)) throw new Exception(group + " menu: " + string.Join(", ", Titles(group)));
-        foreach (var (page, tabs) in new (string, string[])[] { ("/access/departments", ["/access/companies", "/access/departments"]), ("/attendance/calendar", ["/attendance/reports", "/attendance/calendar", "/attendance/manual"]) })
+        foreach (var (page, tabs) in new (string, string[])[] { ("/attendance/calendar", ["/attendance/reports", "/attendance/calendar", "/attendance/manual"]) })
         {
             var bar = Regex.Match(await http.GetStringAsync(page), "<nav class=\"module-tabs\".*?</nav>", RegexOptions.Singleline).Value;
             if (!Regex.Matches(bar, "href=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual(tabs) || !Regex.IsMatch(bar, "href=\"" + page + "\" aria-current=\"page\"")) throw new Exception("Tabs of " + page + ": " + bar);
@@ -294,6 +294,16 @@ static class HttpChecks
         if (!(await http.GetStringAsync(directory + "/1/edit")).Contains(">HQ</option>")) throw new Exception("An employee lost the inactive branch.");
         branch["Active"] = "true";
         await Post("/attendance/offices/1/edit", branch);
+        // The former companies page leads to the list; departments follow a renamed company, which then cannot be deleted.
+        if (!(await http.GetStringAsync("/access/companies")).Contains("Company name")) throw new Exception("Companies page.");
+        await http.GetStringAsync("/access/departments");
+        async Task<bool> Department(string company) => (await http.GetStringAsync("/access/departments/list?length=100")).Contains("\"company\":\"" + company + "\"");
+        if (!await Department("HQ")) throw new Exception("Departments in use are not listed under their company.");
+        branch["Name"] = "Head office";
+        await Post("/attendance/offices/1/edit", branch);
+        if (await Department("HQ") || !await Department("Head office")) throw new Exception("Departments did not follow the renamed company.");
+        branch["Name"] = "HQ";
+        await Post("/attendance/offices/1/edit", branch);
         foreach(var route in new[]{"/attendance/offices", "/attendance/shifts"})
             foreach(var suffix in new[]{"/add", "/1/edit"})
                 (await http.GetAsync(route+suffix)).EnsureSuccessStatusCode();
@@ -335,7 +345,7 @@ static class HttpChecks
             if (!await data.Set<SecurityAuditRecord>().AnyAsync(x => x.EntityType == "Office" && x.EntityId == "801" && x.Action == "Deleted"))
                 throw new Exception("Deletes must be audited.");
         }
-        if ((await http.GetStringAsync("/access/modules/list?length=100")).Contains("\"payroll\"") || (await http.GetStringAsync("/access/role-permissions")).Contains("Payroll"))
+        if ((await http.GetStringAsync("/access/modules/list?length=100")).Contains("\"payroll\"") || (await http.GetStringAsync("/access/role-permissions")).Contains("\"payroll\""))
             throw new Exception("A stored row of a removed module must stay hidden.");
         foreach (var path in new[] { directory, rolesPath, directory + "/add", rolesPath + "/add" })
         {
@@ -441,6 +451,24 @@ static class HttpChecks
             if ((await ChangeAccess("role-access/" + clerk, new { version="x", cells=Array.Empty<string>() }, false)).StatusCode != System.Net.HttpStatusCode.BadRequest ||
                 (await ChangeAccess("role-access/" + clerk, new { version="x", cells=Array.Empty<string>() })).StatusCode != System.Net.HttpStatusCode.Conflict)
                 throw new Exception("Role ticks need an antiforgery token and the current version.");
+            // The employee form offers the same roles and saves the choice with the employee.
+            async Task SaveRoleOnForm(int? role, params int[] current)
+            {
+                var page = await http.GetStringAsync(directory + "/1/edit");
+                if (!page.Contains("name=\"roleId\"")) throw new Exception("The employee form has no role.");
+                var form = new List<KeyValuePair<string,string>>(input.Where(f => f.Key != "Revision" && f.Key != "__RequestVerificationToken"));
+                form.AddRange([new("Revision", Regex.Match(page, "name=\"Revision\"[^>]*value=\"(\\d+)\"").Groups[1].Value), new("__RequestVerificationToken", await Token(http, directory + "/1/edit")), new("roleId", role?.ToString() ?? "")]);
+                form.AddRange(current.Select(c => new KeyValuePair<string,string>("currentRoles", c.ToString())));
+                using var post = new HttpRequestMessage(HttpMethod.Post, directory + "/1/edit") { Content = new FormUrlEncodedContent(form) };
+                post.Headers.Add("X-Requested-With", "XMLHttpRequest");
+                var reply = await http.SendAsync(post);
+                if (!reply.IsSuccessStatusCode) throw new Exception("Role on the employee form: " + await reply.Content.ReadAsStringAsync());
+            }
+            async Task<string?> ListedRole() => (await http.GetFromJsonAsync<JsonElement>("/attendance/employees/data?search=Updated")).GetProperty("data")[0].GetProperty("role").GetString();
+            await SaveRoleOnForm(clerk);
+            if (await ListedRole() is not { Length: > 0 }) throw new Exception("The role is missing in the employee list.");
+            await SaveRoleOnForm(null, clerk);
+            if (await ListedRole() != null) throw new Exception("The role was not removed.");
             (await ChangeAccess("employee-role/1", new { roleId=clerk, current=Array.Empty<int>() })).EnsureSuccessStatusCode();
             await Tick("attendance/Create", "employees/Edit");
             await Expect("/attendance/admin/management", allowed);
@@ -556,7 +584,31 @@ static class HttpChecks
             foreach (var path in new[] { "/leave/requests", "/leave/requests/add", "/leave/balances", "/leave/policies/add", $"/leave/policies/{kind}/edit", "/leave/holidays", "/leave/holidays/add", "/leave/my" }) await http.GetStringAsync(path);
             foreach (var path in new[] { "/leave/my", "/leave/my/apply", "/leave/my/data", "/attendance/history" }) await member.GetStringAsync(path);
             if (!(await Send(http, adminLeave, $"/leave/requests/{requestId}/decision", ("decision", "Cancelled"))).IsSuccessStatusCode) throw new Exception("Cancelling leave.");
-            if (!capture.Contains("Record attendance") || !(await member.GetStringAsync("/attendance/my-shift")).Contains("Assigned office"))
+            // Payroll: managed with ticks only; employees see their own final payslips and nothing else.
+            foreach (var path in new[] { "/salary/employees/data", "/salary/rules", "/salary/runs", "/salary/runs/data", "/salary/advances/data", "/salary/adjustments", "/salary/employees/1/edit" })
+                if ((await member.GetAsync(path)).IsSuccessStatusCode) throw new Exception("Payroll open to every employee: " + path);
+            if (!capture.Contains("href=\"/salary/my\"") || capture.Contains("href=\"/salary/runs\"")) throw new Exception("Employee payslip links.");
+            async Task Pay(string path, params (string, string)[] fields)
+            {
+                var reply = await Send(http, adminLeave, path, fields);
+                if (!reply.IsSuccessStatusCode) throw new Exception(path + ": " + await reply.Content.ReadAsStringAsync());
+            }
+            var paid = DateOnly.FromDateTime(DateTime.UtcNow.AddMinutes(330)).AddMonths(-2).ToString("yyyy-MM");
+            await Pay("/salary/rules/0", ("Company", "HQ"), ("BasicPercent", "50"), ("HraPercent", "40"), ("PfPercent", "12"), ("EsiPercent", "0"), ("ProfessionalTax", "0"), ("DeductAbsence", "false"));
+            await Pay("/salary/employees/1", ("Month", paid), ("Monthly", "30000"), ("IncomeTax", "0"));
+            await Pay("/salary/advances/0", ("EmployeeId", "1"), ("GivenOn", paid + "-01"), ("Amount", "5000"), ("Instalment", "2000"), ("Month", paid), ("Reason", "Family"));
+            await Pay("/salary/adjustments/0", ("EmployeeId", "1"), ("Month", paid), ("Kind", "Reimbursement"), ("Amount", "500"), ("Reason", "Travel"));
+            await Pay("/salary/runs", ("Company", "HQ"), ("Month", paid));
+            var payroll = (await http.GetFromJsonAsync<JsonElement>("/salary/runs/data")).EnumerateArray().Single(r => r.GetProperty("status").GetString() == "Draft" && r.GetProperty("employees").GetInt32() > 0).GetProperty("id").GetInt32();
+            var slipRow = (await http.GetFromJsonAsync<JsonElement>($"/salary/runs/{payroll}/data"))[0];
+            var slipId = slipRow.GetProperty("id").GetInt32();
+            if (slipRow.GetProperty("net").GetDecimal() != 26700 || slipRow.GetProperty("advance").GetDecimal() != 2000) throw new Exception("Payslip amounts: " + slipRow);
+            if ((int)(await member.GetAsync("/salary/slips/" + slipId)).StatusCode != 404) throw new Exception("A draft payslip is visible to the employee.");
+            await Pay($"/salary/runs/{payroll}/finalise");
+            if (!(await member.GetStringAsync("/salary/slips/" + slipId)).Contains("26,700.00")) throw new Exception("The employee cannot see the final payslip.");
+            foreach (var path in new[] { "/salary/employees", "/salary/employees/1/edit", "/salary/rules/add", "/salary/rules/1/edit", "/salary/runs", "/salary/runs/add", "/salary/runs/" + payroll, "/salary/slips/" + slipId, "/salary/advances", "/salary/advances/add", "/salary/advances/1/edit", "/salary/adjustments", "/salary/adjustments/add", "/salary/adjustments/1/edit", "/salary/my" }) await http.GetStringAsync(path);
+            foreach (var path in new[] { "/salary/my", "/salary/my/data" }) await member.GetStringAsync(path);
+            if (!capture.Contains("Record attendance") || !(await member.GetStringAsync("/attendance/my-shift")).Contains("<strong>Company</strong>"))
                 throw new Exception("Employee capture or shift module.");
             var punchToken = await Token(member, "/attendance/punch");
             var punchId = Guid.NewGuid().ToString();

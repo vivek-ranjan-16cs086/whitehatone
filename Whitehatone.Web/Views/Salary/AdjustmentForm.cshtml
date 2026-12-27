@@ -1,0 +1,21 @@
+@using System.Text.Json
+@using Whitehatone.Endpoints
+@{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Reimbursements & Adjustments", "/salary/adjustments")' />
+<section class="hr admin-page">
+    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/salary/adjustments")">
+        @Html.AntiForgeryToken()
+        <div class="admin-fields">
+            <label>Employee<select name="EmployeeId" required><option value="">Select employee</option>
+                @foreach (var (id, name) in ((int, string)[])ViewBag.Staff) { <option value="@id">@name</option> }
+            </select></label>
+            <label>Month<input name="Month" type="month" placeholder="YYYY-MM" value="@ViewBag.Month" required></label>
+            <label>Type<select name="Kind">@foreach (var kind in SalaryAdjustment.Kinds) { <option>@kind</option> }</select></label>
+            <label>Amount (₹)<input name="Amount" type="number" min="0" max="99999999" step="0.01" required></label>
+            <label>Reason<textarea name="Reason" rows="3" maxlength="300" required></textarea></label>
+            <p>Reimbursements and bonuses are added to the salary of this month, deductions are taken off.</p>
+        </div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="@("/salary/adjustments")">Back to List</a></div>
+    </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>

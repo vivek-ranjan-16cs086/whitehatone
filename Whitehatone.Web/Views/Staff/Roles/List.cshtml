@@ -1,15 +1,15 @@
 @model JobRole[]
 @{
-    ViewData["Title"] = "Job Roles & Responsibilities";
+    ViewData["Title"] = "Job Responsibilities";
     Dictionary<int,int> counts = ViewBag.Counts;
 }
 <partial name="~/Views/Attendance/_Notices.cshtml" />
-<partial name="_PageHeader" model='new PageHeader("Job Roles & Responsibilities", "Job roles", "/attendance/roles")' />
+<partial name="_PageHeader" model='new PageHeader("Job Responsibilities", "Job Responsibilities", "/attendance/roles")' />
 <section class="hr admin-page">
-    <div class="module-toolbar" data-module-toolbar data-search="Search job roles..."><a class="btn btn-primary module-add" asp-action="AddRole">Add New</a></div>
+    <div class="module-toolbar" data-module-toolbar data-search="Search job responsibilities..."><a class="btn btn-primary module-add" asp-action="AddRole">Add New</a></div>
     @Html.AntiForgeryToken()
     <div class="table-responsive"><table id="staff-grid" data-managed="roles" class="table table-striped">
-        <thead><tr><th>Role</th><th>Employees</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Job responsibility</th><th>Employees</th><th>Actions</th></tr></thead>
         <tbody>
         @foreach (var role in Model)
         {

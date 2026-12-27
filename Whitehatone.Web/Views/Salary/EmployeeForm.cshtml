@@ -1,0 +1,23 @@
+@using System.Text.Json
+@using Whitehatone.Endpoints
+@{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var employee = (Employee)ViewBag.Employee; var history = (EmployeeSalary[])ViewBag.History; }
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Employee Salaries", "/salary/employees")' />
+<section class="hr admin-page">
+    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/salary/employees")">
+        @Html.AntiForgeryToken()
+        <div class="admin-fields">
+            <p><strong>@employee.Name</strong> · @employee.Department</p>
+            <label>Monthly salary, before deductions (₹)<input name="Monthly" type="number" min="0" max="99999999" step="0.01" required></label>
+            <label>Income tax per month (₹)<input name="IncomeTax" type="number" min="0" max="99999999" step="0.01" value="0" required></label>
+            <label>From month<input name="Month" type="month" placeholder="YYYY-MM" required></label>
+            <label>Note<input name="Note" maxlength="300" placeholder="For example Yearly increment"></label>
+            @if (history.Length > 0)
+            {
+                <h2>Salary history</h2>
+                foreach (var item in history) { <p><strong>@item.FromMonth.ToString("MMM yyyy")</strong> · ₹@item.Monthly.ToString("N2")@(item.Note == null ? "" : " · " + item.Note)</p> }
+            }
+        </div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="@("/salary/employees")">Back to List</a></div>
+    </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>

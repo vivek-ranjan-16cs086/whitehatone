@@ -72,8 +72,8 @@
     const wide = form?.classList.contains("admin-form-wide");
     if(cfg.page==="roles") labels.Code="Slug";
     if(cfg.page==="modules") {labels.Name="Module name";labels.Category="Group";labels.Description="Short description";}
+    if(cfg.page==="transfers") labels.OfficeId="Company";
     if(cfg.page==="contacts"){labels.Description="Phone";labels.Category="Relationship";}
-    if(cfg.page==="companies") {labels.Name="Company name";labels.Code="Company code";}
     if(cfg.page==="departments") labels.Name="Department name";
     if(cfg.page==="company-policies") {labels.Name="Policy title";labels.Category="Type";labels.EffectiveDate="Effective from";labels.Description="Policy text";}
     const slugOf=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+/,"").slice(0,64).replace(/-+$/,"");
@@ -107,9 +107,9 @@
             if(value!=null) input.value=key==="EffectiveDate"?value.slice(0,10):value;
             label.append(input); wrapper.append(label);
             if(cfg.page==="modules") input.required=key==="Name";
-            if(cfg.companies || cfg.page==="companies") input.required=["Name","Code"].includes(key) || cfg.page==="company-policies" && key==="Description";
-            // Employees and roles refer to a company by name, so neither changes later.
-            if(id && !readOnly && (key==="Company" && cfg.companies || key==="Name" && cfg.page==="companies")) input.disabled=true;
+            if(cfg.companies) input.required=["Name","Code"].includes(key) || cfg.page==="company-policies" && key==="Description";
+            // The company is chosen once; only a record of a former company can still be moved.
+            if(id && !readOnly && key==="Company" && cfg.companies?.includes(value)) input.disabled=true;
             if(own) {
                 if(!value) {const none=new Option("Select "+(labels[key] || key).toLowerCase(),"",true,true);none.disabled=true;input.prepend(none);input.required=true;}
                 else if(!own.includes(value)) {input.add(new Option(value,value));input.value=value;}

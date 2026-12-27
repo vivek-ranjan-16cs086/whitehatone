@@ -1,0 +1,8 @@
+@{ ViewData["Title"] = "Employee Salaries"; }
+<partial name="_PageHeader" model='new PageHeader("Employee Salaries", "Employee Salaries", "/salary/employees")' />
+<section class="hr admin-page">
+    @Html.AntiForgeryToken()
+    <div class="module-toolbar" data-module-toolbar data-search="Search employees..."></div>
+    <div class="table-responsive"><table data-salary-grid="/salary/employees/data" class="table table-striped"><thead><tr><th>Employee</th><th>Company</th><th>Department</th><th>Monthly salary</th><th>Income tax</th><th>From</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/salary.js" asp-append-version="true"></script>

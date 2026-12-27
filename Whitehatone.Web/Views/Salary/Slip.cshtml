@@ -1,0 +1,33 @@
+@using Whitehatone.Endpoints
+@model Payslip
+@{
+    var run = (SalaryRun)ViewBag.Run;
+    var office = ViewBag.Office as Office;
+    bool manager = ViewBag.Manager;
+    var month = Model.Month.ToString("MMMM yyyy");
+    ViewData["Title"] = "Payslip " + month;
+    var back = manager ? "/salary/runs/" + run.Id : "/salary/my";
+    (string, decimal)[] earned = [("Basic pay", Model.Basic), ("HRA", Model.Hra), ("Special allowance", Model.Special), ("Bonus or incentive", Model.Bonus), ("Reimbursement", Model.Reimbursed)];
+    (string, decimal)[] taken = [("Provident fund (PF)", Model.Pf), ("ESI", Model.Esi), ("Professional tax", Model.ProfessionalTax), ("Income tax", Model.IncomeTax), ("Advance recovered", Model.Advance), ("Other deductions", Model.Other)];
+}
+<partial name="_PageHeader" model='new PageHeader("Payslip", manager ? "Payroll Processing" : "My payslips", manager ? "/salary/runs" : "/salary/my", "View")' />
+<section class="hr admin-page payslip">
+    <div class="employee-view-bar payslip-actions"><span class="ui-status @(run.Status == SalaryRun.Draft ? "ui-status-wait" : null)">@run.Status</span>
+        <span class="employee-view-actions"><button type="button" class="btn btn-primary" id="print-payslip">Print or save as PDF</button><a class="btn btn-secondary" href="@back">Back to List</a></span></div>
+    <div class="payslip-head"><h2>@run.Company</h2>@if (office?.Address != null) { <p>@string.Join(", ", new[] { office.Address, office.City, office.State, office.PostalCode }.Where(p => !string.IsNullOrWhiteSpace(p)))</p> }<h3>Payslip for @month@(run.Status == SalaryRun.Draft ? " (draft)" : "")</h3></div>
+    <dl>
+        @foreach (var (label, value) in new[] { ("Employee", Model.Name), ("Employee ID", (string?)ViewBag.Code ?? "—"), ("Department", Model.Department), ("Designation", Model.Designation),
+            ("Paid days", $"{Model.MonthDays - Model.UnpaidDays:0.#} of {Model.MonthDays}"), ("Pay day", SalaryService.PayDay(Model.Month).ToString("dd MMM yyyy")) })
+        { <div><dt>@label</dt><dd>@value</dd></div> }
+    </dl>
+    <div class="payslip-tables">
+        @foreach (var (title, items, total) in new[] { ("Earnings", earned, Model.Earned + Model.Additions), ("Deductions", taken, Model.Deductions) })
+        {
+            <table><thead><tr><th>@title</th><th>₹</th></tr></thead>
+                <tbody>@foreach (var (label, amount) in items.Where(i => i.Item2 != 0)) { <tr><td>@label</td><td>@amount.ToString("N2")</td></tr> }</tbody>
+                <tfoot><tr><th>Total</th><th>@total.ToString("N2")</th></tr></tfoot></table>
+        }
+    </div>
+    <p class="payslip-net">Net pay <strong>₹@Model.Net.ToString("N2")</strong></p>
+</section>
+<script src="~/js/salary.js" asp-append-version="true"></script>

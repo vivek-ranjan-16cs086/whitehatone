@@ -72,7 +72,7 @@ public sealed class Holiday
 public sealed record LeaveInput(int? EmployeeId, int? PolicyId, DateOnly? StartDate, DateOnly? EndDate, bool HalfDay, string? Reason);
 /// <summary>Left is null when the leave has no limit.</summary>
 public sealed record LeaveBalance(int EmployeeId, string Employee, string Department, int PolicyId, string Policy,
-    decimal Entitled, decimal Carried, decimal Adjusted, decimal Used, decimal Pending, decimal? Left);
+    decimal Entitled, decimal Carried, decimal Adjusted, decimal Used, decimal Pending, decimal? Left, string Company = "");
 
 public sealed class LeaveService(Accounts db, TimeProvider clock)
 {
@@ -80,8 +80,37 @@ public sealed class LeaveService(Accounts db, TimeProvider clock)
     private static void Require(bool valid, string message) { if (!valid) throw new AttendanceError(message); }
     private static string Text(decimal days) => days.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + (days == 1 ? " day" : " days");
 
-    private async Task<string> CompanyOf(int employeeId) =>
-        await db.Set<EmployeeCompany>().Where(c => c.EmployeeId == employeeId).Select(c => c.Company).SingleOrDefaultAsync() ?? "WhitehatOne";
+    /// <summary>Rules and holidays stored under this name apply to all companies.</summary>
+    public const string Shared = "WhitehatOne";
+    public static string Label(string company) => company == Shared ? "All companies" : company;
+
+    /// <summary>The names whose rules apply to each employee: the company they work at first, then the shared one.</summary>
+    private static async Task<Dictionary<int, string[]>> CompaniesOf(Accounts db, int? employeeId = null) =>
+        (await (from e in db.Set<Employee>().AsNoTracking()
+                where employeeId == null || e.Id == employeeId
+                join o in db.Set<Office>() on e.OfficeId equals o.Id into offices
+                from o in offices.DefaultIfEmpty()
+                join c in db.Set<EmployeeCompany>() on e.Id equals c.EmployeeId into companies
+                from c in companies.DefaultIfEmpty()
+                select new { e.Id, Site = o == null ? null : o.Name, Tag = c == null ? null : c.Company }).ToListAsync())
+        .ToDictionary(e => e.Id, e => new[] { e.Site ?? Shared, e.Tag ?? Shared });
+
+    public async Task<List<string>> CompaniesOf(int employeeId) => [..(await CompaniesOf(db, employeeId)).GetValueOrDefault(employeeId, [Shared])];
+
+    private static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
+    /// <summary>A leave type of the company itself replaces the shared one of the same name.</summary>
+    private static LeavePolicy[] Applying(List<LeavePolicy> policies, string[] companies)
+    {
+        var own = policies.Where(p => Same(p.Company, companies[0])).ToArray();
+        return [..own.Concat(policies.Where(p => Same(p.Company, companies[1]) && !own.Any(o => Same(o.Name, p.Name)))).OrderBy(p => p.Name)];
+    }
+
+    /// <summary>The leave types of every employee, or of one.</summary>
+    public async Task<Dictionary<int, LeavePolicy[]>> PoliciesOf(int? employeeId = null)
+    {
+        var policies = await db.Set<LeavePolicy>().AsNoTracking().ToListAsync();
+        return (await CompaniesOf(db, employeeId)).ToDictionary(e => e.Key, e => Applying(policies, e.Value));
+    }
 
     public Task<Employee?> Own(string userId) => db.Set<Employee>().AsNoTracking().SingleOrDefaultAsync(e => e.UserId == userId);
 
@@ -94,10 +123,10 @@ public sealed class LeaveService(Accounts db, TimeProvider clock)
                 (employeeId == null || r.EmployeeId == employeeId)).Select(r => new { r.EmployeeId, r.StartDate, r.EndDate, r.HalfDay }).ToListAsync()).ToLookup(r => r.EmployeeId);
             var holidays = (await db.Set<Holiday>().AsNoTracking().Where(h => h.Kind != Holiday.Optional && (h.Day == null || h.Day >= from && h.Day <= to)).ToListAsync())
                 .ToLookup(h => h.Company, StringComparer.OrdinalIgnoreCase);
-            var companies = holidays.Count == 0 ? [] : await db.Set<EmployeeCompany>().AsNoTracking().ToDictionaryAsync(c => c.EmployeeId, c => c.Company);
+            var companies = holidays.Count == 0 ? [] : await CompaniesOf(db, employeeId);
             return (employee, day) =>
             {
-                var off = holidays[companies.GetValueOrDefault(employee, "WhitehatOne")].Where(h => Falls(h, day)).ToArray();
+                var off = companies.GetValueOrDefault(employee, [Shared]).Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(c => holidays[c]).Where(h => Falls(h, day)).ToArray();
                 if (off.Any(h => h.Day != null)) return "Holiday";
                 if (off.Length > 0) return Holiday.Weekly;
                 return leave[employee].FirstOrDefault(r => r.StartDate <= day && r.EndDate >= day) is { } taken ? taken.HalfDay ? "Half-day leave" : "On leave" : null;
@@ -112,39 +141,42 @@ public sealed class LeaveService(Accounts db, TimeProvider clock)
     /// <summary>Balances of one year. They are always calculated from the policy, adjustments and requests, so they cannot drift.</summary>
     public async Task<LeaveBalance[]> Balances(int year, int? employeeId = null, int? exceptRequest = null)
     {
-        var policies = await db.Set<LeavePolicy>().AsNoTracking().OrderBy(p => p.Name).ToListAsync();
+        var policies = await db.Set<LeavePolicy>().AsNoTracking().ToListAsync();
+        var companies = await CompaniesOf(db, employeeId);
+        // Days are counted by the name of the leave type, so they stay used when a company gets its own rules or somebody changes company.
+        var names = policies.ToDictionary(p => p.Id, p => p.Name.ToUpperInvariant());
         var staff = await (from e in db.Set<Employee>().AsNoTracking()
                            where (employeeId == null || e.Id == employeeId) && (employeeId != null ||
                                !db.UserClaims.Any(c => c.UserId == e.UserId && c.ClaimType == "whitehatone:removed-employee"))
                            join d in db.Set<EmployeeDetails>() on e.Id equals d.EmployeeId into details
                            from d in details.DefaultIfEmpty()
-                           join c in db.Set<EmployeeCompany>() on e.Id equals c.EmployeeId into companies
-                           from c in companies.DefaultIfEmpty()
                            orderby e.Name
-                           select new { e.Id, e.Name, e.Department, Joined = d == null ? null : d.Joined, Company = c == null ? "WhitehatOne" : c.Company }).ToListAsync();
+                           select new { e.Id, e.Name, e.Department, Joined = d == null ? null : d.Joined }).ToListAsync();
         var requests = (await db.Set<LeaveRequest>().AsNoTracking().Where(r => (r.Status == "Approved" || r.Status == "Pending") && r.Id != exceptRequest &&
             (employeeId == null || r.EmployeeId == employeeId)).Select(r => new { r.EmployeeId, r.PolicyId, r.StartDate, r.Days, r.Status }).ToListAsync())
-            .ToLookup(r => (r.EmployeeId, r.PolicyId, r.StartDate.Year));
+            .ToLookup(r => (r.EmployeeId, names[r.PolicyId], r.StartDate.Year));
         var adjustments = (await db.Set<LeaveAdjustment>().AsNoTracking().Where(a => employeeId == null || a.EmployeeId == employeeId).ToListAsync())
-            .ToLookup(a => (a.EmployeeId, a.PolicyId, a.Year), a => a.Days);
+            .ToLookup(a => (a.EmployeeId, names[a.PolicyId], a.Year), a => a.Days);
         var result = new List<LeaveBalance>();
         foreach (var person in staff.Where(p => p.Joined == null || p.Joined.Value.Year <= year))
-            foreach (var policy in policies.Where(p => p.Company.Equals(person.Company, StringComparison.OrdinalIgnoreCase)))
+            foreach (var policy in Applying(policies, companies[person.Id]))
             {
+                var name = names[policy.Id];
+                var start = policies.Where(p => companies[person.Id].Any(c => Same(c, p.Company)) && Same(p.Name, policy.Name)).Min(p => p.FromYear);
                 decimal entitled = 0, carried = 0, adjusted = 0, used = 0, pending = 0, left = 0;
-                var first = Math.Min(year, Math.Max(policy.FromYear, person.Joined?.Year ?? 0));
+                var first = Math.Min(year, Math.Max(start, person.Joined?.Year ?? 0));
                 for (var y = first; y <= year; y++)
                 {
                     carried = y == first ? 0 : Math.Min(policy.CarryForward, Math.Max(0, left));
-                    entitled = !policy.Paid || y < policy.FromYear ? 0 : policy.DaysPerYear;
+                    entitled = !policy.Paid || y < start ? 0 : policy.DaysPerYear;
                     if (policy.Prorate && person.Joined is { } joined && joined.Year == y) entitled = Math.Floor(entitled * (13 - joined.Month) / 12 * 2) / 2;
-                    adjusted = adjustments[(person.Id, policy.Id, y)].Sum();
-                    used = requests[(person.Id, policy.Id, y)].Where(r => r.Status == "Approved").Sum(r => r.Days);
-                    pending = requests[(person.Id, policy.Id, y)].Where(r => r.Status == "Pending").Sum(r => r.Days);
+                    adjusted = adjustments[(person.Id, name, y)].Sum();
+                    used = requests[(person.Id, name, y)].Where(r => r.Status == "Approved").Sum(r => r.Days);
+                    pending = requests[(person.Id, name, y)].Where(r => r.Status == "Pending").Sum(r => r.Days);
                     left = carried + entitled + adjusted - used - pending;
                 }
                 if (policy.Active || used + pending + adjusted != 0)
-                    result.Add(new(person.Id, person.Name, person.Department, policy.Id, policy.Name, entitled, carried, adjusted, used, pending, policy.Paid ? left : null));
+                    result.Add(new(person.Id, person.Name, person.Department, policy.Id, policy.Name, entitled, carried, adjusted, used, pending, policy.Paid ? left : null, companies[person.Id][0]));
             }
         return [..result];
     }
@@ -154,9 +186,11 @@ public sealed class LeaveService(Accounts db, TimeProvider clock)
     {
         var employee = await db.Set<Employee>().AsNoTracking().SingleOrDefaultAsync(e => e.Id == r.EmployeeId);
         Require(employee != null && !await Workforce.Disabled(db, employee.UserId), "Choose an active employee.");
-        var company = await CompanyOf(r.EmployeeId);
-        var policy = await db.Set<LeavePolicy>().AsNoTracking().SingleOrDefaultAsync(p => p.Id == r.PolicyId);
-        Require(policy != null && policy.Company.Equals(company, StringComparison.OrdinalIgnoreCase) && (policy.Active || deciding), "Choose a leave type of the employee's company.");
+        var companies = await CompaniesOf(r.EmployeeId);
+        var kind = await db.Set<LeavePolicy>().Where(p => p.Id == r.PolicyId).Select(p => p.Name).SingleOrDefaultAsync();
+        // A request that is already waiting is decided by the rules that apply now, under the same name.
+        var policy = kind == null ? null : (await PoliciesOf(r.EmployeeId))[r.EmployeeId].FirstOrDefault(p => Same(p.Name, kind));
+        Require(policy != null && (deciding || policy.Id == r.PolicyId && policy.Active), "Choose a leave type of the employee's company.");
         Require(r.EndDate >= r.StartDate, "The end date cannot be before the start date.");
         Require(r.StartDate.Year == r.EndDate.Year, "Leave across two years needs one request per year.");
         Require(deciding || r.StartDate >= Today.AddYears(-1) && r.EndDate <= Today.AddYears(1), "Choose dates within one year from today.");
@@ -164,7 +198,7 @@ public sealed class LeaveService(Accounts db, TimeProvider clock)
         Require(joined == null || r.StartDate >= joined, "Leave cannot start before the joining date.");
         Require(!r.HalfDay || policy!.HalfDay, "This leave type does not allow half days.");
         Require(!r.HalfDay || r.StartDate == r.EndDate, "A half day needs the same start and end date.");
-        var holidays = await db.Set<Holiday>().AsNoTracking().Where(h => h.Company == company && h.Kind != Holiday.Optional &&
+        var holidays = await db.Set<Holiday>().AsNoTracking().Where(h => companies.Contains(h.Company) && h.Kind != Holiday.Optional &&
             (h.Day == null || h.Day >= r.StartDate && h.Day <= r.EndDate)).ToListAsync();
         r.Days = 0;
         for (var day = r.StartDate; day <= r.EndDate; day = day.AddDays(1)) if (!holidays.Any(h => Falls(h, day))) r.Days++;
@@ -174,7 +208,7 @@ public sealed class LeaveService(Accounts db, TimeProvider clock)
         Require(!await db.Set<LeaveRequest>().AnyAsync(o => o.Id != r.Id && o.EmployeeId == r.EmployeeId && (o.Status == "Approved" || o.Status == "Pending") &&
             o.StartDate <= r.EndDate && o.EndDate >= r.StartDate), "There is already a leave request for these dates.");
         if (!policy.Paid) return;
-        var left = (await Balances(r.StartDate.Year, r.EmployeeId, r.Id)).FirstOrDefault(b => b.PolicyId == r.PolicyId)?.Left ?? 0;
+        var left = (await Balances(r.StartDate.Year, r.EmployeeId, r.Id)).FirstOrDefault(b => b.PolicyId == policy.Id)?.Left ?? 0;
         Require(r.Days <= left, $"This request needs {Text(r.Days)}, but only {Text(Math.Max(0, left))} of {policy.Name} {(left == 1 ? "is" : "are")} left in {r.StartDate.Year}.");
     }
 
@@ -227,8 +261,7 @@ public sealed class LeaveService(Accounts db, TimeProvider clock)
         Require(days != 0 && Math.Abs(days) <= 366 && days * 2 == Math.Truncate(days * 2), "Enter the days to add or take away, in steps of 0.5.");
         Require(year >= Today.Year - 1 && year <= Today.Year + 1, "Choose last year, this year or next year.");
         Require(!string.IsNullOrWhiteSpace(reason) && reason.Trim().Length <= 300, "Enter a reason of at most 300 characters.");
-        var policy = await db.Set<LeavePolicy>().AsNoTracking().SingleOrDefaultAsync(p => p.Id == policyId);
-        Require(policy is { Paid: true } && await db.Set<Employee>().AnyAsync(e => e.Id == employeeId) && policy.Company.Equals(await CompanyOf(employeeId), StringComparison.OrdinalIgnoreCase),
+        Require((await PoliciesOf(employeeId)).GetValueOrDefault(employeeId, []).Any(p => p.Id == policyId && p.Paid),
             "Choose an employee and a paid leave type of the same company.");
         db.Add(new LeaveAdjustment { EmployeeId = employeeId, PolicyId = policyId, Year = year, Days = days, Reason = reason!.Trim(), Actor = actor, AtUtc = clock.GetUtcNow().UtcDateTime });
         await db.SaveChangesAsync();

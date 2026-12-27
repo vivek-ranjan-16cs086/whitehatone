@@ -9,8 +9,8 @@ button:hover,a:hover{color:var(--brand)}
 :focus-visible{outline:3px solid #5b9bd0;outline-offset:2px}
 svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .symbols,.shade{display:none}
-aside{position:fixed;inset:0 auto 0 0;width:var(--rail);background:#003a6e;color:#eef0ff;display:flex;flex-direction:column;z-index:5;overflow:auto}
-.identity{display:flex;align-items:center;gap:13px;padding:15px 18px;background:#004c8f;border-bottom:1px solid #ffffff1a;font-weight:bold}
+aside{position:fixed;inset:0 auto 0 0;width:var(--rail);background:#214162;color:#eef0ff;display:flex;flex-direction:column;z-index:5;overflow:auto}
+.identity{display:flex;align-items:center;gap:13px;padding:15px 18px;background:#1b5577;border-bottom:1px solid #ffffff1a;font-weight:bold}
 .online{font-size:10px;font-weight:400;color:#69edbc;gap:7px}
 .online i{background:#31d39d;box-shadow:0 0 0 3px #31d39d30;width:9px;height:9px;}
 nav summary{justify-content:space-between;padding:11px 15px;color:#c7d4e8;border-bottom:1px solid #ffffff1a;font-size:12px;font-weight:700}

@@ -66,7 +66,7 @@
         if (position()) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        status("Set the location of the branch before saving.");
+        status("Set the location of the company before saving.");
         panel.scrollIntoView({ block: "center" });
     }, true);
 
@@ -75,7 +75,7 @@
         if (!text.trim()) return status("");
         const pair = coordinates(text);
         if (pair) select(...pair);
-        else status("This link does not contain a location. Open the branch in Google Maps and copy the full link from the address bar, not the short Share link.");
+        else status("This link does not contain a location. Open the company in Google Maps and copy the full link from the address bar, not the short Share link.");
     });
 
     if (navigator.geolocation) {
@@ -100,13 +100,13 @@
         canvas.hidden = true;
         pick.hidden = true;
         link.hidden = false;
-        status("The embedded map is unavailable. Open Google Maps and paste the link of the branch.");
+        status("The embedded map is unavailable. Open Google Maps and paste the link of the company.");
     }
     pick.onclick = () => {
         if (map) {
             canvas.hidden = !canvas.hidden;
             pick.textContent = canvas.hidden ? "Choose on Google Maps" : "Hide map";
-            status(canvas.hidden ? "" : "Click the map to set the branch location.");
+            status(canvas.hidden ? "" : "Click the map to set the company location.");
             return;
         }
         pick.disabled = true;
@@ -119,8 +119,8 @@
                 center: center || { lat: 22.6, lng: 79 },
                 zoom: center ? 17 : 5, streetViewControl: false
             });
-            const options = { map, clickable: false, visible: false, strokeColor: "#004c8f",
-                fillColor: "#004c8f", strokeWeight: 2 };
+            const options = { map, clickable: false, visible: false, strokeColor: "#1b5577",
+                fillColor: "#1b5577", strokeWeight: 2 };
             area = new google.maps.Circle({ ...options, fillOpacity: 0.15 });
             point = new google.maps.Circle({ ...options, radius: 4, fillOpacity: 1 });
             map.addListener("click", event => {
@@ -128,7 +128,7 @@
             });
             pick.disabled = false;
             pick.textContent = "Hide map";
-            status("Click the map to set the branch location. The circle shows the attendance radius.");
+            status("Click the map to set the company location. The circle shows the attendance radius.");
             refresh();
         };
         const script = document.createElement("script");

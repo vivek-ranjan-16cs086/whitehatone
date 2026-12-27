@@ -16,7 +16,7 @@
     text-decoration:none; white-space:nowrap; padding:6px 9px; border-radius:var(--radius);
 }
 #overview main table td .ui-action {
-    background:#ebf3fa; color:#004c8f; border:1px solid #cfe0ef; margin:2px;
+    background:#e8f1f5; color:#1b5577; border:1px solid #c9dde6; margin:2px;
     min-height:31px; box-shadow:none;
 }
 #overview main table td .ui-action:hover { background:#dbe9f5; border-color:#9dc0de; }
@@ -36,7 +36,7 @@
 .dt-ordering-asc .dt-column-order::before { content:"↑"; }
 .dt-ordering-desc .dt-column-order::before { content:"↓"; }
 .dt-column-header { display:flex; justify-content:space-between; align-items:center; gap:6px; }
-.dt-processing { padding:12px; color:var(--brand); background:#ebf3fa; border-radius:var(--radius); }
+.dt-processing { padding:12px; color:var(--brand); background:#e8f1f5; border-radius:var(--radius); }
 .ui-badge { display:inline-flex; padding:4px 8px; border-radius:var(--radius); font-size:11px; font-weight:600; background:#eef6f2; color:#247453; }
 .ui-badge-pending { background:#fff6e8; color:#986719; }
 #overview main .btn { border-radius:var(--radius); font-size:12px; }
@@ -134,7 +134,7 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .ui-confirm p { margin:0 0 24px; color:#59657c; font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
 .ui-confirm-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; }
 .ui-confirm-actions button { justify-content:center; min-width:104px; min-height:40px; padding:8px 18px; border-radius:var(--radius); color:white; font-size:14px; font-weight:600; }
-.ui-confirm-yes, .ui-confirm-yes:hover { background:#004c8f; color:white; }
+.ui-confirm-yes, .ui-confirm-yes:hover { background:#1b5577; color:white; }
 .ui-confirm-no, .ui-confirm-no:hover { background:#c9303b; color:white; }
 .ui-confirm-actions button:hover { filter:brightness(.9); }
 .ui-confirm-actions button:focus-visible { outline:3px solid #5b9bd0; outline-offset:3px; }
@@ -286,3 +286,26 @@ button.ui-status:focus-visible { outline:2px solid var(--brand); outline-offset:
 /* Fields that the system fills in. */
 #overview .admin-fields input:read-only:not([type=checkbox]) { background:var(--surface); color:#46536b; cursor:default; }
 .admin-fields input[type=checkbox] { accent-color:var(--brand); cursor:pointer; }
+
+/* Payroll */
+.salary-note { margin:0 0 10px; padding:10px 14px; background:white; border:1px solid var(--line); border-left:3px solid var(--brand); border-radius:var(--radius); font-size:13px; }
+#overview main #salary-run .employee-view-bar { padding:12px 14px 0; }
+#overview main .payslip { max-width:860px; margin-inline:auto; padding:18px 22px 22px; }
+.payslip-head { margin:16px 0; padding-bottom:12px; border-bottom:2px solid var(--brand); text-align:center; }
+#overview main .payslip-head h2 { margin:0; font-size:20px; color:var(--brand); }
+#overview main .payslip-head h3 { margin:8px 0 0; font-size:15px; font-weight:600; }
+#overview main .payslip p { margin:0; padding:0; }
+.payslip dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 20px; margin:0 0 16px; }
+.payslip dt { color:#63708a; font-size:12px; font-weight:500; }
+.payslip dd { margin:2px 0 0; font-size:13px; }
+.payslip-tables { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+#overview main .payslip table { width:100%; min-width:0; margin:0; border-collapse:collapse; }
+#overview main .payslip :is(th,td) { padding:8px 10px; border:1px solid var(--line); text-align:left; font-size:13px; background:white; }
+#overview main .payslip :is(th,td):last-child { text-align:right; font-variant-numeric:tabular-nums; }
+#overview main .payslip th { background:var(--surface); font-weight:600; }
+#overview main .payslip p.payslip-net { margin-top:16px; padding:12px 14px; background:var(--surface-strong); text-align:right; font-size:15px; }
+.payslip-net strong { margin-left:10px; color:var(--brand); font-size:20px; }
+#overview main .payslip .btn-primary { background:var(--brand); border-color:var(--brand); }
+#overview main .notice a { color:var(--brand); font-weight:600; }
+@media(max-width:640px) { .payslip-tables, .payslip dl { grid-template-columns:1fr; } }
+@media print { .payslip-actions { display:none!important; } #overview main .payslip { max-width:none; padding:0; border:0; box-shadow:none; } .page-header { display:none; } }

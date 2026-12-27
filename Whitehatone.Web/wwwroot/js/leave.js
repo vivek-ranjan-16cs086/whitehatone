@@ -25,7 +25,7 @@
                 if (row.status === "Approved" && row.canDecide && ui.can("Edit")) decide(cell, row, "Cancel", "Cancelled", "close");
                 if (row.status !== "Approved" && ui.can("Delete")) remove(cell, "/leave/requests/" + row.id + "/delete");
             }},
-            balances:{columns:[{data:"employee"},{data:"department"},{data:"policy"},{data:"entitled"},{data:"carried"},{data:"adjusted"},{data:"used"},{data:"pending"},{data:"left",render:days}], actions(cell, row) {
+            balances:{columns:[{data:"employee"},{data:"company"},{data:"department"},{data:"policy"},{data:"entitled"},{data:"carried"},{data:"adjusted"},{data:"used"},{data:"pending"},{data:"left",render:days}], actions(cell, row) {
                 if (row.left != null && ui.can("Edit")) link(cell, "/leave/balances/edit?employeeId=" + row.employeeId + "&policyId=" + row.policyId + "&year=" + year.value);
             }},
             policies:{columns:[{data:"name"},{data:"company"},{data:"paid",render:yes},{data:"daysPerYear",render:(value, type, row) => row.paid ? value : "No limit"},{data:"carryForward"},{data:"maxDays",render:days},{data:"halfDay",render:yes},
@@ -59,13 +59,13 @@
             if (field("Kind")) { const weekly = field("Kind").value === "Weekly off"; show("[data-weekly]", weekly); show("[data-dated]", !weekly); }
             const kind = field("PolicyId");
             if (!kind || kind.type === "hidden") return;
-            // Only the leave types of the chosen employee's company.
-            const company = field("EmployeeId")?.selectedOptions[0]?.dataset.company;
-            for (const option of kind.options) if (option.value) option.hidden = option.disabled = !!company && option.dataset.company !== company;
+            // Only the leave types that apply to the chosen employee.
+            const allowed = field("EmployeeId")?.selectedOptions[0]?.dataset.policies?.split(" ");
+            for (const option of kind.options) if (option.value) option.hidden = option.disabled = !!allowed && !allowed.includes(option.value);
             if (kind.selectedOptions[0]?.disabled) kind.value = "";
-            const half = field("HalfDay"), allowed = kind.selectedOptions[0]?.dataset.half !== "no";
-            half.options[1].disabled = !allowed;
-            if (!allowed) half.value = "false";
+            const half = field("HalfDay"), halves = kind.selectedOptions[0]?.dataset.half !== "no";
+            half.options[1].disabled = !halves;
+            if (!halves) half.value = "false";
             if (half.value === "true") field("EndDate").value = field("StartDate").value;
             field("EndDate").readOnly = half.value === "true";
             field("EndDate").min = field("StartDate").value;

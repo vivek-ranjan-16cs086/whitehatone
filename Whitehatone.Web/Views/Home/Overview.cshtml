@@ -48,7 +48,7 @@
         }
         @if (Model.Attendance)
         {
-            <section class="dash-panel dash-wide" id="dash-live">
+            <section class="dash-panel dash-wide" id="dash-live" data-record="@(await Context.Can("attendance", "Create") ? "true" : null)">
                 <header><h2>Live attendance</h2><span class="dash-note"></span>
                     <label><span class="visually-hidden">Show employees</span><select>
                         <option value="">Everyone</option><option value="present">Present</option><option value="In">Clocked in</option><option value="Out">Clocked out</option>
@@ -60,7 +60,7 @@
         @if (Model.Employees)
         {
             <section class="dash-panel" id="dash-upcoming"><header><h2>Birthdays &amp; anniversaries</h2></header><ul class="dash-list dash-body"></ul></section>
-            foreach (var (id, title) in new[] { ("departments", "Departments"), ("branches", "Offices") })
+            foreach (var (id, title) in new[] { ("departments", "Departments"), ("branches", "Companies") })
             {
                 <section class="dash-panel" id="dash-@id"><header><h2>@title</h2><span class="dash-note">@(Model.Attendance ? "Present today / active" : "Active employees")</span></header><ul class="dash-list dash-meters dash-body"></ul></section>
             }

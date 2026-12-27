@@ -11,7 +11,6 @@ public static class AccessExport
     public static readonly string[] Columns = ["Name","Code","Company","Active","CreatedAt"];
     public static string[] GridColumns(string page)=>page=="workforce" ?
         ["Name","Email","Company","Department","Designation","OfficeId","ShiftId","Code","Active"] :
-        page=="companies" ? ["Name","Code","Description","Active","CreatedAt"] :
         page=="departments" ? ["Name","Company","Description","Active","CreatedAt"] :
         page=="company-policies" ? ["Name","Category","Company","EffectiveDate","Active"] :
         page=="modules" ? ["Name","Category","Description","Active","CreatedAt"] : Columns;

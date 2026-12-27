@@ -15,7 +15,7 @@ namespace Whitehatone.Web.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("leave")]
 [LeaveErrors]
-public sealed class LeaveController(Accounts db, LeaveService leave, AccessPolicy policy, TimeProvider clock) : Controller
+public sealed class LeaveController(Accounts db, LeaveService leave, TimeProvider clock) : Controller
 {
     private const string Requests = "leave-management", Policies = "leave-policies", Calendar = "holiday-calendar";
     private string Actor => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
@@ -28,11 +28,8 @@ public sealed class LeaveController(Accounts db, LeaveService leave, AccessPolic
         return View(view);
     }
 
-    private async Task<string[]> Companies()
-    {
-        var names = await policy.Companies();
-        return names.Length > 0 ? names : ["WhitehatOne"];
-    }
+    // Rules are for one company, or shared by all of them.
+    private async Task<string[]> Companies() => [LeaveService.Shared, ..await db.Set<Office>().Where(o => o.Active).OrderBy(o => o.Name).Select(o => o.Name).ToArrayAsync()];
 
     private void Log(string entity, int id, string action) => db.Add(new SecurityAuditRecord
     {
@@ -60,9 +57,9 @@ public sealed class LeaveController(Accounts db, LeaveService leave, AccessPolic
     {
         var staff = await db.Set<Employee>().AsNoTracking().Where(e => !db.UserClaims.Any(c => c.UserId == e.UserId && c.ClaimType == "whitehatone:removed-employee"))
             .OrderBy(e => e.Name).ToArrayAsync();
-        var companies = await db.Set<EmployeeCompany>().AsNoTracking().ToDictionaryAsync(c => c.EmployeeId, c => c.Company);
-        ViewBag.Staff = staff.Select(e => (e.Id, e.Name + " · " + e.Department, companies.GetValueOrDefault(e.Id, "WhitehatOne"))).ToArray();
-        ViewBag.Policies = await db.Set<LeavePolicy>().AsNoTracking().Where(p => p.Active).OrderBy(p => p.Name).ToArrayAsync();
+        var policies = await leave.PoliciesOf();
+        ViewBag.Staff = staff.Select(e => (e.Id, e.Name + " · " + e.Department, string.Join(' ', policies[e.Id].Select(p => p.Id)))).ToArray();
+        ViewBag.Policies = await db.Set<LeavePolicy>().AsNoTracking().Where(p => p.Active).OrderBy(p => p.Name).ThenBy(p => p.Company).ToArrayAsync();
         return Editor("RequestForm", id == 0 ? "Add leave request" : "Edit leave request", "/leave/requests/" + id, record);
     }
 
@@ -135,7 +132,12 @@ public sealed class LeaveController(Accounts db, LeaveService leave, AccessPolic
     public IActionResult PolicyList() => View("Policies");
 
     [HttpGet("policies/data"), Permit(Policies, "View")]
-    public async Task<IActionResult> PolicyData() => Ok(await db.Set<LeavePolicy>().AsNoTracking().OrderBy(p => p.Company).ThenBy(p => p.Name).ToArrayAsync());
+    public async Task<IActionResult> PolicyData()
+    {
+        var rows = await db.Set<LeavePolicy>().AsNoTracking().OrderBy(p => p.Company).ThenBy(p => p.Name).ToArrayAsync();
+        foreach (var row in rows) row.Company = LeaveService.Label(row.Company);
+        return Ok(rows);
+    }
 
     [HttpGet("policies/add"), Permit(Policies, "Create")]
     public async Task<IActionResult> AddPolicy() { ViewBag.Companies = await Companies(); return Editor("PolicyForm", "Add leave policy", "/leave/policies/0"); }
@@ -177,7 +179,12 @@ public sealed class LeaveController(Accounts db, LeaveService leave, AccessPolic
     public IActionResult HolidayList() => View("Holidays");
 
     [HttpGet("holidays/data"), Permit(Calendar, "View")]
-    public async Task<IActionResult> HolidayData() => Ok(await db.Set<Holiday>().AsNoTracking().OrderBy(h => h.Day).ThenBy(h => h.Weekday).ToArrayAsync());
+    public async Task<IActionResult> HolidayData()
+    {
+        var rows = await db.Set<Holiday>().AsNoTracking().OrderBy(h => h.Day).ThenBy(h => h.Weekday).ToArrayAsync();
+        foreach (var row in rows) row.Company = LeaveService.Label(row.Company);
+        return Ok(rows);
+    }
 
     [HttpGet("holidays/add"), Permit(Calendar, "Create")]
     public async Task<IActionResult> AddHoliday() { ViewBag.Companies = await Companies(); return Editor("HolidayForm", "Add holiday", "/leave/holidays/0"); }
@@ -219,8 +226,8 @@ public sealed class LeaveController(Accounts db, LeaveService leave, AccessPolic
     {
         if (await leave.Own(Actor) is not { } me) return View(Array.Empty<LeaveBalance>());
         ViewBag.Employee = me;
-        var company = await db.Set<EmployeeCompany>().Where(c => c.EmployeeId == me.Id).Select(c => c.Company).SingleOrDefaultAsync() ?? "WhitehatOne";
-        ViewBag.Holidays = await db.Set<Holiday>().AsNoTracking().Where(h => h.Company == company && h.Day >= leave.Today).OrderBy(h => h.Day).Take(6).ToArrayAsync();
+        var companies = await leave.CompaniesOf(me.Id);
+        ViewBag.Holidays = await db.Set<Holiday>().AsNoTracking().Where(h => companies.Contains(h.Company) && h.Day >= leave.Today).OrderBy(h => h.Day).Take(6).ToArrayAsync();
         return View(await leave.Balances(leave.Today.Year, me.Id));
     }
 
@@ -240,8 +247,7 @@ public sealed class LeaveController(Accounts db, LeaveService leave, AccessPolic
     {
         if (await leave.Own(Actor) is not { } me) return RedirectToAction(nameof(My));
         ViewBag.Balances = (await leave.Balances(leave.Today.Year, me.Id)).ToDictionary(b => b.PolicyId);
-        var company = await db.Set<EmployeeCompany>().Where(c => c.EmployeeId == me.Id).Select(c => c.Company).SingleOrDefaultAsync() ?? "WhitehatOne";
-        ViewBag.Policies = await db.Set<LeavePolicy>().AsNoTracking().Where(p => p.Active && p.Company == company).OrderBy(p => p.Name).ToArrayAsync();
+        ViewBag.Policies = (await leave.PoliciesOf(me.Id))[me.Id].Where(p => p.Active).ToArray();
         return Editor("RequestForm", "Apply for leave", "/leave/my");
     }
 
@@ -269,7 +275,7 @@ public sealed class LeaveErrorsAttribute : ExceptionFilterAttribute
         var database = context.Exception as MySqlException ?? context.Exception.InnerException as MySqlException;
         var (status, message) = context.Exception is AttendanceError error ? (400, error.Message) : database?.Number switch
         {
-            1146 => (503, "Leave & Holidays needs its database tables. Run WhitehatOne.update.sql once in the WhitehatOne database."),
+            1146 => (503, "This page needs its database tables. Run WhitehatOne.update.sql once in the WhitehatOne database."),
             1062 => (409, "This entry already exists."),
             1205 or 1213 => (409, "Somebody else changed the same records. Try again."),
             _ => (0, "")

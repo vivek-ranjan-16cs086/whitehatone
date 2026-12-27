@@ -263,7 +263,7 @@ main footer { padding:var(--space); justify-content:space-between; }
 .manual-attendance-card .heading time { color:var(--muted); font-size:12px; }
 .manual-attendance-form { display:grid; grid-template-columns:1fr auto; gap:9px; padding:16px; }
 .manual-attendance-form label { grid-column:1/-1; font-weight:600; }
-.manual-attendance-form select { width:100%; height:38px; padding:0 10px; border-radius:var(--radius); }
+.manual-attendance-form :is(select,input[type=time]) { width:100%; height:38px; padding:0 10px; border-radius:var(--radius); }
 .manual-attendance-form button { justify-content:center; min-height:38px; }
 .manual-record-form { grid-template-columns:1fr; border-top:1px solid var(--line); }
 .manual-record-form textarea { width:100%; min-height:86px; resize:vertical; padding:10px; border:1px solid var(--line); border-radius:var(--radius); color:var(--ink); font:inherit; }
@@ -396,7 +396,7 @@ main footer { padding:var(--space); justify-content:space-between; }
 }
 
 /* Employee attendance overview */
-.employee-attendance-home { --home-lavender:#ebf3fa; --home-green:#68ad5c; max-width:1120px; margin:0 auto; }
+.employee-attendance-home { --home-lavender:#e8f1f5; --home-green:#68ad5c; max-width:1120px; margin:0 auto; }
 .attendance-home-intro { display:flex; align-items:center; gap:14px; padding:20px; margin-bottom:16px; background:var(--home-lavender); border:1px solid var(--line); border-radius:var(--radius); }
 .attendance-home-intro > div { flex:1; min-width:0; }
 .attendance-home-intro h1 { font-size:clamp(20px,2.2vw,24px); font-weight:750; line-height:1.2; overflow-wrap:anywhere; }

@@ -127,7 +127,7 @@ public static class Workforce
             Employee next;
             if(r.Page=="transfers")
             {
-                Require(await db.Set<Office>().AnyAsync(o=>o.Id==r.OfficeId && (o.Active || o.Id==employee!.OfficeId)),"Choose an active branch.");
+                Require(await db.Set<Office>().AnyAsync(o=>o.Id==r.OfficeId && (o.Active || o.Id==employee!.OfficeId)),"Choose an active company.");
                 Require(!string.IsNullOrWhiteSpace(r.Department),"Enter the new department.");
                 next=employee! with{OfficeId=r.OfficeId!.Value,Department=r.Department!};
             }

@@ -18,7 +18,7 @@ public sealed record EmployeeSection(string Page, string Title, AccessRecord[] R
         "hierarchy" => ["Reporting manager"],
         "documents" => ["Name", "Type", "Added"],
         "contacts" => ["Name", "Relationship", "Phone"],
-        "transfers" => ["Date", "Department", "Office", "Reason"],
+        "transfers" => ["Date", "Department", "Company", "Reason"],
         "promotions" => ["Date", "Designation", "Reason"],
         _ => ["Name", "Type", "Details", "Date"]
     };

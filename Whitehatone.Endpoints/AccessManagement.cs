@@ -19,7 +19,7 @@ public static class AccessCatalog
         ["promotions"] = "Employee Promotions",
         ["employee-devices"] = "Authorised Devices",
         ["asset-records"] = "Assets",
-        ["companies"] = "Companies", ["departments"] = "Departments", ["company-policies"] = "Company Policies",
+        ["departments"] = "Departments", ["company-policies"] = "Company Policies",
     };
     public static readonly string[] Actions = ["View","Create","Edit","Delete","Restore","Approve","Reject","Assign","Import","Export","Print","Manage"];
     public static readonly string[] Scopes = ["Own Records","Assigned Team","Department","Branch","Company","All Companies"];
@@ -145,7 +145,9 @@ public sealed partial class AccessPolicy(Accounts db)
         if (scopes.Contains("All Companies")) return records;
         var employee = await db.Set<Employee>().SingleAsync(e=>e.UserId==actor);
         var company = await db.Set<EmployeeCompany>().Where(c=>c.EmployeeId==employee.Id).Select(c=>c.Company).SingleOrDefaultAsync() ?? "WhitehatOne";
-        records = records.Where(r => r.Company == company);
+        // Departments and policies belong to the company the employee works at.
+        var site = CompanySetup.Pages.Contains(module) ? await db.Set<Office>().Where(o => o.Id == employee.OfficeId).Select(o => o.Name).SingleOrDefaultAsync() : null;
+        records = records.Where(r => r.Company == company || site != null && r.Company == site);
         if (scopes.Contains("Company")) return records;
         var team = Live.Where(h => h.Page == "hierarchy" && h.Company == company && h.ManagerId == employee.Id).Select(h => h.EmployeeId);
         var peers = db.Set<Employee>().Where(e =>
@@ -165,7 +167,8 @@ public sealed partial class AccessPolicy(Accounts db)
         return modules.Where(AccessCatalog.Pages.ContainsKey).ToArray();
     }
 
-    public async Task<string[]> Companies() => await Live.Where(r => r.Page == "companies").Select(r => r.Company).Distinct().OrderBy(c => c).ToArrayAsync();
+    /// <summary>The active companies, for departments and policies.</summary>
+    public Task<string[]> CompanyNames() => db.Set<Office>().Where(o => o.Active).Select(o => o.Name).Distinct().OrderBy(n => n).ToArrayAsync();
 
     /// <summary>The types already used on a page, including those an administrator typed.</summary>
     public async Task<string[]> Used(string page) => await Live.Where(r => r.Page == page && r.Category != null).Select(r => r.Category!).Distinct().OrderBy(c => c).ToArrayAsync();

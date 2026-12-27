@@ -7,12 +7,12 @@
     string Day(DateOnly? value) => value?.ToString("dd MMM yyyy") ?? "";
     var work = new List<(string, string?)>
     {
-        ("Employee ID", details.Code), ("Job role", Model.JobRole ?? "Unassigned"), ("Department", person.Department), ("Designation", person.Designation),
+        ("Employee ID", details.Code), ("Job responsibility", Model.JobRole ?? "Unassigned"), ("Department", person.Department), ("Designation", person.Designation),
         ("Employment type", details.EmploymentType), ("Joined", Day(details.Joined)),
-        ("Reporting manager", Model.Managers.Values.FirstOrDefault() ?? details.Manager), ("Company", person.Company),
-        ("Office", Model.Offices.GetValueOrDefault(person.OfficeId ?? 0)), ("Shift", Model.Shift), ("Face enrollment", details.ProtectedFace == null ? "Pending" : "Registered")
+        ("Reporting manager", Model.Managers.Values.FirstOrDefault() ?? details.Manager),
+        ("Company", Model.Offices.GetValueOrDefault(person.OfficeId ?? 0)), ("Shift", Model.Shift), ("Face enrollment", details.ProtectedFace == null ? "Pending" : "Registered")
     };
-    if (Model.AccessRoles.Length > 0) { work.Add(("Access role", string.Join(", ", Model.AccessRoles))); }
+    if (Model.AccessRoles.Length > 0) { work.Insert(1, ("Role", string.Join(", ", Model.AccessRoles))); }
     var personal = new List<(string, string?)> { ("Login email", person.Email) };
     if (Model.ShowPersonal)
     {

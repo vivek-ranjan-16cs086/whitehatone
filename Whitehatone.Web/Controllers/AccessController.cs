@@ -21,6 +21,8 @@ public sealed class AccessController(Accounts db, AccessPolicy policy, AccessCha
     [HttpGet("{page}")]
     public async Task<IActionResult> Index(string page)
     {
+        // The former separate companies page.
+        if (page == "companies") return LocalRedirect("/attendance/manage");
         if (!AccessCatalog.Pages.TryGetValue(page,out var title)) return NotFound();
         var admin = await Policy.Administrator(Actor);
         if (!admin && !await Policy.HasGrant(Actor,page,"View")) return StatusCode(403);
@@ -32,7 +34,7 @@ public sealed class AccessController(Accounts db, AccessPolicy policy, AccessCha
             await Policy.HasGrant(Actor,page, AccessCatalog.Assignment(page) ? "Assign" : "Create"));
         if (page == "modules") await changes.RegisterModules(Actor);
         if (page == "role-permissions") await changes.RegisterModules(Actor);
-        if (CompanySetup.Pages.Contains(page)) await changes.RegisterCompanies(Actor);
+        if (CompanySetup.Pages.Contains(page)) await changes.RegisterDepartments(Actor);
         if (page is "roles" or "role-permissions") await changes.ReleaseRoles(Actor);
         if (page == "role-permissions" && await Policy.MayAdminister(Actor, page))
             ViewBag.Roles = await Policy.Live.AsNoTracking().Where(r => r.Page == "roles" && !(r.IsSystem && r.Code == "SUPERADMIN")).OrderBy(r => r.Name).ToArrayAsync();

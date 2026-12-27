@@ -147,7 +147,7 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
 
     [HttpPost("employee-role/{id:int}")]
     public Task<IActionResult> SaveEmployeeRole(int id,[FromBody] EmployeeRoleInput? input) =>
-        Guard(async () => { await changes.SaveEmployeeRole(Actor,id,input!); return Json(new {message="Access role saved."}); }, input != null);
+        Guard(async () => { await changes.SaveEmployeeRole(Actor,id,input!); return Json(new {message="Role saved."}); }, input != null);
 
     [HttpPost("{page}/{operation}/{id:int}")]
     public Task<IActionResult> Change(string page,string operation,int id,[FromBody] AccessRecord? input) =>

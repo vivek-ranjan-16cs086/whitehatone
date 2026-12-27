@@ -14,7 +14,7 @@
 <section class="hr admin-page">
     @if (offices.Length == 0 || shifts.Length == 0)
     {
-        <p class="admin-summary">Before adding employees, set up <a href="/attendance/manage">Branches &amp; Locations</a> and <a href="/attendance/shifts">Shifts</a>.</p>
+        <p class="admin-summary">Before adding employees, set up <a href="/attendance/manage">Companies</a> and <a href="/attendance/shifts">Shifts</a>.</p>
     }
     else
     {
@@ -45,11 +45,20 @@
             <label>Department<input asp-for="Department" maxlength="100" list="departments" required></label>
             <datalist id="departments">@foreach (var name in (string[])ViewBag.Departments) { <option>@name</option> }</datalist>
             <label>Designation<input asp-for="Designation" maxlength="100" required></label>
-            <label>Job role<select asp-for="JobRoleId" asp-items="@(new SelectList(roles, "Id", "Name"))">
+            <label>Job responsibility<select asp-for="JobRoleId" asp-items="@(new SelectList(roles, "Id", "Name"))">
                 <option value="">Unassigned</option>
             </select></label>
-            <label>Branch<select asp-for="OfficeId" asp-items="@(new SelectList(offices, "Id", "Name"))" required>
-                <option value="">Select branch</option>
+            @if (ViewBag.AccessRoles is Whitehatone.Endpoints.AccessRecord[] accessRoles)
+            {
+                int[] current = ViewBag.CurrentAccessRoles;
+                foreach (var held in current) { <input type="hidden" name="currentRoles" value="@held"> }
+                <label>Role<select name="roleId" data-current="@(current.Length == 1 ? current[0] : "")">
+                    <option value="">No role</option>
+                    @foreach (var item in accessRoles) { <option value="@item.Id" selected="@current.Contains(item.Id)">@item.Name</option> }
+                </select><small>@(current.Length > 1 ? $"This employee has {current.Length} roles. Saving keeps only the selected one." : "The roles of Access Management. They decide what this employee can open.")</small></label>
+            }
+            <label>Company<select asp-for="OfficeId" asp-items="@(new SelectList(offices, "Id", "Name"))" required>
+                <option value="">Select company</option>
             </select></label>
             <label>Shift<select asp-for="ShiftId" asp-items="@(new SelectList(shifts, "Id", "Name"))" required>
                 <option value="">Select shift</option>

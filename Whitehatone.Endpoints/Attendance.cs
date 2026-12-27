@@ -12,7 +12,7 @@ public sealed record Office(string Name, double Latitude, double Longitude, int 
     [MaxLength(100)] public string? City { get; init; }
     [MaxLength(100)] public string? State { get; init; }
     [MaxLength(12)] public string? PostalCode { get; init; }
-    /// <summary>An inactive branch keeps its people and their attendance, but nobody new can be assigned to it.</summary>
+    /// <summary>An inactive company keeps its people and their attendance, but nobody new can be assigned to it.</summary>
     public bool Active { get; init; } = true;
     [System.Text.Json.Serialization.JsonIgnore] public bool HasAddress =>
         !string.IsNullOrWhiteSpace(Address) && !string.IsNullOrWhiteSpace(City) && !string.IsNullOrWhiteSpace(State);
@@ -22,6 +22,20 @@ public sealed record Shift(string Name, TimeOnly Start, int GraceMinutes, int Ha
     int FullDayMinutes, bool MultiplePunches)
 {
     public int Id { get; init; }
+    /// <summary>The first clock-in of a day is accepted only between these times (IST). Without them it is accepted at any time.</summary>
+    public TimeOnly? ClockInFrom { get; init; }
+    public TimeOnly? ClockInUntil { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool ValidClockIn => ClockInFrom == null && ClockInUntil == null ||
+        ClockInFrom <= Start && Start <= ClockInUntil;
+
+    /// <summary>Why an employee cannot clock in at this time, or null. The last minute counts in full.</summary>
+    public string? ClockInProblem(TimeOnly time)
+    {
+        static string Show(TimeOnly value) => value.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture);
+        return time < ClockInFrom ? $"Clock-in opens at {Show(ClockInFrom.Value)}."
+            : new TimeOnly(time.Hour, time.Minute) > ClockInUntil
+                ? $"Clock-in closed at {Show(ClockInUntil.Value)}. Ask HR to add your attendance." : null;
+    }
 }
 
 public sealed class JobRole
@@ -60,7 +74,8 @@ public sealed record Punch(int EmployeeId, DateOnly Day, bool CheckIn, DateTimeO
 }
 public sealed record DayReport(int EmployeeId, DateOnly Day, int WorkedMinutes, bool Late,
     string Status, Punch[] Punches);
-public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift, DayReport Today, bool FaceRequired = false, int RetryAfterSeconds = 0);
+public sealed record MyAttendance(Employee Employee, Office Office, Shift Shift, DayReport Today, bool FaceRequired = false, int RetryAfterSeconds = 0,
+    string? ClockInNotice = null);
 public sealed record AttendanceDashboard(MyAttendance Profile, DayReport[] History);
 public sealed record Roster(Employee[] Employees, Office[] Offices, Shift[] Shifts);
 public class AttendanceError(string message) : Exception(message);
@@ -99,15 +114,19 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
     {
         Require(Text(office.Name) && Coordinates(office.Latitude, office.Longitude)
             && office.RadiusMeters is >= 1 and <= 10000, "Enter a name, valid GPS coordinates and a radius of 1–10000 metres.");
+        Require(!await db.Set<Office>().AnyAsync(o => o.Name == office.Name), "This company already exists.");
         db.Add(office with { Id = 0 });
         await Save();
     }
+
+    public const string ClockInRule = "Enter both clock-in times. The shift must start between them.";
 
     public async Task AddShift(Shift shift)
     {
         Require(Text(shift.Name) && shift.GraceMinutes is >= 0 and <= 240
             && shift.HalfDayMinutes > 0 && shift.HalfDayMinutes < shift.FullDayMinutes
             && shift.FullDayMinutes <= 1440, "Use 0–240 grace minutes and a positive half day shorter than a full day (maximum 1440 minutes).");
+        Require(shift.ValidClockIn, ClockInRule);
         db.Add(shift with { Id = 0 });
         await Save();
     }
@@ -158,17 +177,17 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
 
     public async Task SaveRole(int? id, string name, string? originalName = null)
     {
-        Require(Text(name), "Enter a role name of up to 100 characters.");
+        Require(Text(name), "Enter a job responsibility of up to 100 characters.");
         name = name.Trim();
         var roles = db.Set<JobRole>();
         Require(!await roles.AnyAsync(r => r.Id != id && r.Name.ToUpper() == name.ToUpper()),
-            "This job role already exists.");
+            "This job responsibility already exists.");
         if (id == null) db.Add(new JobRole { Name = name });
         else
         {
-            var role = await roles.SingleOrDefaultAsync(r => r.Id == id) ?? throw new AttendanceError("Role not found.");
+            var role = await roles.SingleOrDefaultAsync(r => r.Id == id) ?? throw new AttendanceError("Job responsibility not found.");
             Require(originalName == null || role.Name == originalName,
-                "Another user changed this role. Reopen the editor to see the latest name.");
+                "Another user changed this job responsibility. Reopen the editor to see the latest name.");
             role.Name = name;
         }
         await Save();
@@ -202,9 +221,9 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             "Enter the employee's account email, name, department and designation.");
         Require(await db.Set<Office>().AnyAsync(o => o.Id == employee.OfficeId
                 && (o.Active || db.Set<Employee>().Any(e => e.Id == id && e.OfficeId == o.Id)))
-            && await db.Set<Shift>().AnyAsync(s => s.Id == employee.ShiftId), "Select an active branch and a shift.");
+            && await db.Set<Shift>().AnyAsync(s => s.Id == employee.ShiftId), "Select an active company and a shift.");
         Require(employee.JobRoleId == null || await db.Set<JobRole>().AnyAsync(r => r.Id == employee.JobRoleId),
-            "Choose an existing job role.");
+            "Choose an existing job responsibility.");
         var values = employee with { Name = employee.Name.Trim(), Department = employee.Department.Trim(),
             Designation = employee.Designation.Trim() };
         Employee saved;
@@ -305,10 +324,12 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
     {
         var e = await Find(userId);
         var today = Today;
-        return new(e, (await db.Set<Office>().FindAsync(e.OfficeId))!,
-            (await db.Set<Shift>().FindAsync(e.ShiftId))!, (await Reports(today, today, e.Id)).Single(),
+        var shift = (await db.Set<Shift>().FindAsync(e.ShiftId))!;
+        var report = (await Reports(today, today, e.Id)).Single();
+        return new(e, (await db.Set<Office>().FindAsync(e.OfficeId))!, shift, report,
             await db.Set<EmployeeDetails>().AnyAsync(d => d.EmployeeId == e.Id && d.ProtectedFace != null),
-            retries == null ? 0 : await retries.RemainingSeconds(e.Id));
+            retries == null ? 0 : await retries.RemainingSeconds(e.Id),
+            report.Punches.Length == 0 ? shift.ClockInProblem(LocalTime(clock.GetUtcNow())) : null);
     }
 
     public async Task<AttendanceDashboard> Dashboard(string userId, DateOnly? from, DateOnly? to)
@@ -350,12 +371,17 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         await Save();
     }
 
-    private async Task ValidatePunchOrder(Employee e, DateOnly day, Shift shift, bool checkIn)
+    private static TimeOnly LocalTime(DateTimeOffset time) => TimeOnly.FromDateTime(time.ToOffset(Offset).DateTime);
+
+    /// <summary>Employees may start their day only within the clock-in time of the shift; HR entries are not limited.</summary>
+    private async Task<Punch?> ValidatePunchOrder(Employee e, DateOnly day, Shift shift, bool checkIn, bool byHr = false)
     {
         var last = await db.Set<Punch>().Where(p => p.EmployeeId == e.Id && p.Day == day)
             .OrderByDescending(p => p.Id).FirstOrDefaultAsync();
         Require(checkIn != (last?.CheckIn ?? false), "Punches must alternate, starting with check-in.");
         Require(!checkIn || last == null || shift.MultiplePunches, "Only one session allowed today.");
+        if (checkIn && last == null && !byHr && shift.ClockInProblem(LocalTime(clock.GetUtcNow())) is { } problem) throw new AttendanceError(problem);
+        return last;
     }
 
     public async Task CheckPunchTime(string userId, Guid requestId, bool checkIn, bool faceOnlyTest = false)
@@ -392,7 +418,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         return (int)Math.Round(measuredDistance);
     }
 
-    public async Task RecordManual(int employeeId, bool checkIn, Guid requestId, string actor, string reason)
+    public async Task RecordManual(int employeeId, bool checkIn, Guid requestId, string actor, string reason, TimeOnly? time = null)
     {
         Require(requestId != Guid.Empty && !string.IsNullOrWhiteSpace(reason) && reason.Trim().Length <= 300,
             "Enter a reason for manual attendance (up to 300 characters).");
@@ -408,9 +434,12 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         var now = clock.GetUtcNow();
         var day = DateOnly.FromDateTime(now.ToOffset(Offset).DateTime);
         var shift = (await db.Set<Shift>().FindAsync(employee.ShiftId))!;
-        await ValidatePunchOrder(employee, day, shift, checkIn);
+        var last = await ValidatePunchOrder(employee, day, shift, checkIn, byHr: true);
+        var at = time is { } entered ? new DateTimeOffset(day.ToDateTime(entered), Offset) : now;
+        Require(at <= now, "The time cannot be in the future.");
+        Require(last == null || at > last.At, "The time must be after the previous clock-in or clock-out.");
         db.Add(new ManualEntry {
-            Punch = new Punch(employee.Id, day, checkIn, now, -1, requestId, employee.OfficeId, shift.Id),
+            Punch = new Punch(employee.Id, day, checkIn, at, -1, requestId, employee.OfficeId, shift.Id),
             ApprovedBy = actor, Reason = reason.Trim()
         });
         employee.Revision++;

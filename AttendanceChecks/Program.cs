@@ -292,6 +292,44 @@ static async Task RunChecks(string[] args)
         Console.WriteLine("Face-only punches, identity rejection, normal GPS enforcement and retry passed.");
         return;
     }
+    if (args.Contains("--clock-in-check"))
+    {
+        // The test clock starts at 10:41 IST.
+        var member = (await service.Directory()).Employees.Single();
+        var enrolled = new Attendance(db, clock, new TestFaces());
+        await enrolled.EnrollSelf("one", [1], true);
+        async Task Window(string from, string until)
+        {
+            db.ChangeTracker.Clear();
+            var shift = await db.Set<Shift>().AsNoTracking().SingleAsync();
+            db.Update(shift with { ClockInFrom = TimeOnly.Parse(from), ClockInUntil = TimeOnly.Parse(until) });
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+        }
+        async Task Refused(string text)
+        {
+            foreach (var attempt in new Func<Task>[] { () => enrolled.CheckPunchTime("one", Guid.NewGuid(), true), () => enrolled.Record("one", new(true, 20, 80, Guid.NewGuid(), [1])) })
+                try { await attempt(); throw new Exception("Clock-in was accepted outside its time."); }
+                catch (AttendanceError e) when (e.Message.Contains(text)) { }
+            if ((await enrolled.Profile("one")).ClockInNotice?.Contains(text) != true) throw new Exception("The employee is not told about the clock-in time.");
+        }
+        await Reject(() => service.AddShift(new("Half", new TimeOnly(9, 0), 0, 1, 2, true) { ClockInFrom = new(8, 0) }));
+        await Reject(() => service.AddShift(new("Outside", new TimeOnly(9, 0), 0, 1, 2, true) { ClockInFrom = new(9, 30), ClockInUntil = new(10, 0) }));
+        await Window("10:45", "11:00"); await Refused("opens at 10:45 AM");
+        await Window("09:30", "10:40"); await Refused("closed at 10:40 AM");
+        // HR enters the actual arrival, but never the future or a time before the previous entry.
+        await Reject(() => service.RecordManual(member.Id, true, Guid.NewGuid(), "hr", "Missed", new TimeOnly(10, 42)));
+        await service.RecordManual(member.Id, true, Guid.NewGuid(), "hr", "Missed", new TimeOnly(10, 5));
+        await Reject(() => service.RecordManual(member.Id, false, Guid.NewGuid(), "hr", "Left", new TimeOnly(10, 0)));
+        var entry = await db.Set<Punch>().SingleAsync();
+        if (entry.At.ToUniversalTime() != new DateTimeOffset(2026, 12, 21, 4, 35, 0, TimeSpan.Zero)) throw new Exception("The entered time was not stored.");
+        // Clock-out and the next session are not limited.
+        await enrolled.Record("one", new(false, 20, 80, Guid.NewGuid(), [1]));
+        clock.Advance(5);
+        await enrolled.Record("one", new(true, 20, 80, Guid.NewGuid(), [1]));
+        Console.WriteLine("Clock-in time, HR entries with the actual time, clock-out and later sessions passed.");
+        return;
+    }
     if (args.Contains("--manual-check"))
     {
         var employee = (await service.Directory()).Employees.Single();

@@ -10,8 +10,8 @@
             <label data-dated>Holiday<input name="Name" maxlength="120" placeholder="For example Diwali" required></label>
             <label data-dated>Date<input name="Day" type="date" required></label>
             <label data-weekly hidden>Weekday<select name="Weekday" disabled>@foreach (var day in new[] { 0, 6, 5, 1, 2, 3, 4 }) { <option value="@day">@((DayOfWeek)day)</option> }</select></label>
-            <label>Company<select name="Company">@foreach (var name in (string[])ViewBag.Companies) { <option>@name</option> }</select></label>
-            <p>Public holidays and weekly offs are not counted as leave or absence. Optional holidays are normal working days.</p>
+            <label>Company<select name="Company">@foreach (var name in (string[])ViewBag.Companies) { <option value="@name">@LeaveService.Label(name)</option> }</select></label>
+            <p>A company has its own holidays and weekly offs in addition to those of all companies. Public holidays and weekly offs are not counted as leave or absence. Optional holidays are normal working days.</p>
         </div>
         <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="@("/leave/holidays")">Back to List</a></div>
     </form>

@@ -57,7 +57,7 @@
         }
         return element;
     }
-    const tones = {Pending:"wait",Open:"wait",OnHold:"wait",UnderReview:"wait",Rejected:"off",Cancelled:"off",Closed:"off"};
+    const tones = {Pending:"wait",Draft:"wait",Open:"wait",OnHold:"wait",UnderReview:"wait",Rejected:"off",Cancelled:"off",Closed:"off"};
     const statusText = (value, type) => type !== "display" || !value ? value ?? "" :
         '<span class="ui-status' + (tones[value] ? " ui-status-" + tones[value] : "") + '">' + escape(String(value).replace(/([a-z])([A-Z])/g, "$1 $2")) + "</span>";
     // Dates are shown in Indian time. Stored times are UTC, with or without a zone suffix.

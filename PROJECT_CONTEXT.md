@@ -110,7 +110,7 @@ The HR area should follow the inspected WhitehatRealty `Backend` reference at `C
 - Keep only modules that support a real day-to-day HR workflow. Consolidate overlapping modules and remove or hide unused, duplicate, experimental, or confusing features from navigation.
 - Follow the reference’s simple pattern: Dashboard, business modules, and authorization. Use plain business names and only the navigation groups of the agreed structure below. Do not scatter related functions across many menus.
 - Make the dashboard and navigation role-aware: users see only the modules and actions permitted by their role.
-- Keep the Employees menu to **Employees** and **Job roles** (at most 3–4 entries). Everything else about a person (reporting manager, documents, contacts, transfers, promotions, devices, assets, recent attendance) is a section of the employee page opened with the eye button. Row actions there are View, Edit, and Delete only, and the list shows only the few columns needed to find a person.
+- Keep the Employees menu to **Employees** and **Job Responsibilities** (at most 3–4 entries). Everything else about a person (reporting manager, documents, contacts, transfers, promotions, devices, assets, recent attendance) is a section of the employee page opened with the eye button. Row actions there are View, Edit, and Delete only, and the list shows only the few columns needed to find a person.
 - Keep each module focused on one job: list records, add/edit a record, and perform the few relevant actions. Avoid dense dashboards, unnecessary statistics, long explanatory text, multi-purpose screens, and competing controls.
 - Prefer sensible defaults and short forms. Hide advanced fields and actions unless they are needed by the current role or workflow.
 - Use the same List/Add/Edit layout, toolbar, search, spacing, buttons, table, 5px radius, and delete confirmation popup defined in this document for every HR module.
@@ -124,19 +124,21 @@ At most two levels. The SQL file adds all of these modules by default, in this o
 | Module | Pages | State |
 | --- | --- | --- |
 | Dashboard | (single page) | Available |
-| Company Management | Companies, Branches & Locations, Company Policies | Available |
+| Company Management | Companies, Departments, Company Policies | Available |
 | Access Management | Modules, Roles, Permissions | Available |
-| Employees | Employee Directory, Job Roles & Responsibilities, Onboarding, Offboarding | Onboarding and Offboarding to be built |
+| Employees | Employee Directory, Job Responsibilities, Onboarding, Offboarding | Onboarding and Offboarding to be built |
 | Attendance | Attendance Records, Shifts & Rosters, Attendance Requests, Attendance Settings | Attendance Settings and rosters to be built |
 | Leave & Holidays | Leave Management, Leave Policies, Holiday Calendar | Available |
-| Payroll | Salary Structures, Payroll Processing, Reimbursements & Adjustments | To be built |
+| Payroll | Salary Structures, Payroll Processing, Salary Advances, Reimbursements & Adjustments | Available |
 | Performance Management | Goals & KPIs, Performance Reviews, Appraisals | To be built |
 | Asset Management | Asset Inventory, Asset Allocation & Return | To be built (assets are on the employee page) |
 | Reports | HR Reports, Attendance & Leave Reports, Payroll Reports | To be built |
 
-Leave rules (`Endpoints/Leave.cs`): balances are always calculated from the policy, manual adjustments, and requests, never stored. Holidays and weekly offs are entered per company in the Holiday Calendar and are not counted as leave or absence. The Edit tick on Leave Management covers approving, rejecting, and cancelling; only a Super Admin may decide their own leave. Every employee has My leave. Attendance must keep working when the leave tables are missing.
+Leave rules (`Endpoints/Leave.cs`): balances are always calculated from the policy, manual adjustments, and requests, never stored. Leave types, holidays and weekly offs belong to one company or to all companies (stored as "WhitehatOne"). A leave type of a company replaces the shared one of the same name, and used days are counted by name, so balances survive the change. Holidays and weekly offs are not counted as leave or absence. The Edit tick on Leave Management covers approving, rejecting, and cancelling; only a Super Admin may decide their own leave. Every employee has My leave. Attendance must keep working when the leave tables are missing.
 
-My account stays last for profile, photo, password, and the manager's own attendance. Closely related pages share one sidebar entry and appear as tabs on it (`NavigationLink.Tabs`, `_ModuleTabs`), for example Companies and Departments. Create a separate page only for a genuinely independent workflow.
+Payroll rules (`Endpoints/Salary.cs`, pages under `/salary`): each company has its own salary rules. `SalaryDay` generates the draft payroll of every company on the last day of the month, or on the Saturday before when that is a Sunday, and catches up for a week. HR checks the draft and finalises it; only then do employees see their payslips and do salaries, entries and advances of that month lock. Advances are recovered by monthly instalments, never more than the salary covers. Nobody but a Super Admin changes their own salary. PF, ESI and tax rates are entered by the company, never assumed.
+
+My account stays last for profile, photo, password, and the manager's own attendance. Closely related pages share one sidebar entry and appear as tabs on it (`NavigationLink.Tabs`, `_ModuleTabs`), for example Daily attendance and Calendar. Create a separate page only for a genuinely independent workflow.
 
 ### Simple role management
 
@@ -145,10 +147,13 @@ Role management should follow the reference’s compact **Modules** and **Operat
 - Maintain a short module registry containing the display name, navigation group, URL, icon, and sort order. Do not expose technical controller or route names.
 - Provide one compact Operations/Permissions screen where an administrator selects a role and assigns module actions in a grouped matrix.
 - The permission matrix has only the columns **All**, **View**, **Create**, **Edit**, and **Delete**, in equal centered columns with one box per cell and a dash where an action does not exist. Do not add Approve or Export columns. Each heading has its box directly below it, each group row has a box per column, and module names are indented under their group. SuperAdmin is never listed in the role dropdown and is the only system role; no other role can be protected.
-- The brand colours follow HDFC Bank: blue `#004C8F` (`--brand` in `radius.css`) for the sidebar, buttons and links, and red `#ED232A` as the accent of the selected sidebar entry. Do not bring back the former indigo, green or gold.
+- The brand colours follow the Whitehat Realty admin (`radius.css`): blue `#1B5577` (`--brand`) for the sidebar, top bar, buttons and links, navy `#214162` and `#15283C`, red `#FF0000` for the menu button and account, and orange `#FF9800` for the sidebar icons. Do not bring back the former indigo, green or HDFC blue.
 - Active or inactive is always one `Active` checkbox on forms, stored as true or false, never a dropdown.
+- An employee has one **Role**, chosen on the employee form from the roles of Access Management. The former "job role" is only a label and is always shown as **Job responsibility**.
+- A shift has a clock-in time (from and until). The first clock-in of a day is refused outside it on web and mobile; clock-out and returning from a break are not limited. HR adds missed entries from the dashboard (Add entry) with the actual time and a reason.
 - Employee IDs are generated on save as `EMP-` and five digits and are never typed in. Existing IDs are kept.
-- The latitude and longitude of a branch are read-only and come from Use my location or Google Maps. An inactive branch keeps its employees and their attendance but takes nobody new.
+- **Companies** are the former Branches & Locations (`hr_offices`): name, address, attendance location and radius. There is no separate companies or branches page. Departments and policies refer to a company by name and follow a rename. The internal company tag (`hr_employee_companies`, "WhitehatOne") still links employees to roles, leave policies and holidays and is not shown as a company.
+- The latitude and longitude of a company are read-only and come from Use my location or Google Maps. An inactive company keeps its employees and their attendance but takes nobody new.
 - Sidebar links fill the full width: no outer gap and no rounded corners.
 - Provide Select all / Clear all per module/group and a concise summary of selected permissions.
 - Make role assignment simple from the employee/user record: choose one clear role from a searchable select, show the current role, and save explicitly.
