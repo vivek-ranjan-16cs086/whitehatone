@@ -83,7 +83,7 @@ dialog h2,dialog p,dialog .avatar{margin-bottom:18px}
 dialog p{color:var(--muted);margin-top:8px}
 @media(min-width:901px){
     body:not(.expanded){--rail:64px}
-    header summary{min-width:165px}
+    header summary{min-width:0}
     summary > svg{margin-left:auto}
     body:not(.expanded) #rail nav summary{padding:8px 5px;gap:3px;font-size:10px;line-height:1.3}
     body:not(.expanded) #rail nav summary::after{width:5px;height:5px;flex:none}

@@ -1,9 +1,10 @@
 /* Sidebar. Loaded after dashboard.css, which owns the rail position and width. */
-:root { --rail:min(252px,82vw); }
+/* The profile and the top bar share one height, so their lower edges form one line. */
+:root { --rail:min(252px,82vw); --top:62px; }
 #rail { --accent:#ff4d52; --text:#dfe2f0; overflow:hidden; background:var(--brand); box-shadow:2px 0 16px #00254730; }
 
-#rail .identity { flex:none; gap:12px; min-height:72px; padding:12px 16px; background:transparent; border-bottom:1px solid #ffffff1a; }
-#rail .identity .avatar { width:44px; height:44px; flex:none; box-shadow:0 0 0 2px #0c1c66,0 0 0 4px white; }
+#rail .identity { flex:none; gap:12px; box-sizing:border-box; height:var(--top); padding:0 16px; background:transparent; border-bottom:1px solid #ffffff1a; }
+#rail .identity .avatar { width:40px; height:40px; flex:none; box-shadow:0 0 0 2px #0c1c66,0 0 0 4px white; }
 #rail .identity-name { display:block; font-size:14px; line-height:1.35; font-weight:600; color:white; }
 #rail .online { margin-top:3px; font-size:11px; color:#bdc3e0; }
 #rail .online i { flex:none; width:7px; height:7px; }
@@ -46,7 +47,7 @@
 }
 @media(prefers-reduced-motion:reduce) { #rail nav :is(a,summary,.ui-icon), #rail nav summary::after { transition:none; } }
 
-/* The top strip is a darker blue than the menu; the open group is a lighter layer on it, white icons, red menu button and account. */
+/* The profile is a darker blue than the menu, and the top bar is white; the open group is a lighter layer on it, white icons, red menu button and account. */
 #rail { background:var(--brand); }
 #rail .identity { background:var(--brand-dark); }
 #rail .online i { background:#cfd4ea; }
@@ -56,8 +57,9 @@
 #rail nav :is(details[open] > summary,.nav-direct.selected) .ui-icon { background:var(--red); color:white; }
 #rail .bottom .ui-icon, #rail .bottom svg { color:white; }
 #rail .bottom button:hover :is(.ui-icon,svg) { color:white; }
-.page > header { background:var(--brand-dark); border-bottom-color:var(--brand-dark); }
-.page > header .brand { color:white; }
-.page > header .brand svg { background:white; color:var(--brand-dark); }
+.page > header { box-sizing:border-box; height:var(--top); background:white; border-bottom-color:var(--line); }
+.page > header .brand { color:var(--brand); }
+.page > header .brand svg { background:var(--brand); color:white; }
+.page > header summary { gap:9px; padding:0 12px; }
 .page > header :is(#toggle,summary) { background:var(--red); color:white; }
 .page > header :is(#toggle:hover,summary:hover,details[open] summary) { background:var(--red-hover); }
