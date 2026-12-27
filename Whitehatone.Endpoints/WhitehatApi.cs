@@ -80,6 +80,17 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
         details.Property(d => d.BirthDate).HasConversion(date).HasColumnType("date");
         model.Entity<Punch>().Property(p => p.Day).HasConversion(date).HasColumnType("date");
         details.HasIndex(d => d.Code).IsUnique();
+        model.Entity<LeavePolicy>().ToTable("hr_leave_rules").HasIndex(p => new { p.Company, p.Name }).IsUnique();
+        var leave = model.Entity<LeaveRequest>().ToTable("hr_leave_requests");
+        leave.Property(r => r.StartDate).HasConversion(date).HasColumnType("date");
+        leave.Property(r => r.EndDate).HasConversion(date).HasColumnType("date");
+        leave.HasIndex(r => new { r.EmployeeId, r.StartDate });
+        leave.HasOne<Employee>().WithMany().HasForeignKey(r => r.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        leave.HasOne<LeavePolicy>().WithMany().HasForeignKey(r => r.PolicyId).OnDelete(DeleteBehavior.Restrict);
+        var adjustments = model.Entity<LeaveAdjustment>().ToTable("hr_leave_adjustments");
+        adjustments.HasOne<Employee>().WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        adjustments.HasOne<LeavePolicy>().WithMany().HasForeignKey(a => a.PolicyId).OnDelete(DeleteBehavior.Restrict);
+        model.Entity<Holiday>().ToTable("hr_holiday_calendar").Property(h => h.Day).HasConversion(date).HasColumnType("date");
         details.Property(d => d.ProtectedFace).HasColumnType("longblob");
         details.HasOne(d => d.Employee).WithOne().HasForeignKey<EmployeeDetails>(d => d.EmployeeId);
         var staff = model.Entity<Employee>().ToTable("hr_employees");
@@ -221,6 +232,7 @@ public static class WhitehatApi
         services.AddScoped<FaceRetryTracker>();
         services.AddScoped<Attendance>();
         services.AddScoped<DashboardService>();
+        services.AddScoped<LeaveService>();
         services.AddDbContext<Accounts>(o => o.UseMySQL(connection));
         services.AddIdentityCore<IdentityUser>(o =>
         {

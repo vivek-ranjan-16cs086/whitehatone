@@ -129,7 +129,8 @@
 
     const routes = {
         request:{url:id => "/attendance/admin/requests/" + id + "/decision", noun:"attendance request"},
-        correction:{url:id => "/attendance/admin/corrections/" + id + "/decision", noun:"attendance correction"}
+        correction:{url:id => "/attendance/admin/corrections/" + id + "/decision", noun:"attendance correction"},
+        leave:{url:id => "/leave/requests/" + id + "/decision", noun:"leave request"}
     };
     function decide(item, label, status) {
         const route = routes[item.kind];

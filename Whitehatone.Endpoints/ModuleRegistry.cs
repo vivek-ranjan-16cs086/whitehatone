@@ -9,10 +9,11 @@ namespace Whitehatone.Endpoints;
 // Modules are stored as "modules" access records: Code is the fixed key used by permission checks, Category the group.
 public sealed partial class AccessPolicy
 {
-    /// <summary>The modules offered on the permission screen: the built-in ones as renamed by the administrator, then the added ones.</summary>
+    /// <summary>The modules offered on the permission screen: the built-in ones as renamed by the administrator, then the added ones. The default modules have a fixed order.</summary>
     public async Task<PermissionModule[]> Modules()
     {
-        var rows = await db.Set<AccessRecord>().AsNoTracking().Where(r => r.Page == "modules").OrderBy(r => r.Name).ThenBy(r => r.Id).ToListAsync();
+        var rows = await db.Set<AccessRecord>().AsNoTracking().Where(r => r.Page == "modules")
+            .OrderBy(r => r.Priority == 0).ThenBy(r => r.Priority).ThenBy(r => r.Name).ThenBy(r => r.Id).ToListAsync();
         var saved = rows.ToDictionary(r => r.Code!, StringComparer.OrdinalIgnoreCase);
         static bool On(AccessRecord r) => r.Active && !r.Archived;
         var builtIn = PermissionCatalog.Modules.Where(m => !saved.TryGetValue(m.Key, out var r) || On(r))

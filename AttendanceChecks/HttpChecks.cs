@@ -203,9 +203,34 @@ static class HttpChecks
         foreach (var path in new[] { "/leave", "/leave/types", "/payroll", "/performance", "/work", "/enterprise/recruitment", "/enterprise/hr", "/organization/companies", "/dashboard/activity",
             "/access/locations", "/access/branches", "/access/salary-records", "/access/leave-records", "/access/performance-records", "/access/grades/list" })
             if ((await http.GetAsync(path)).StatusCode != System.Net.HttpStatusCode.NotFound) throw new Exception("Removed module still answers: " + path);
-        if (Regex.IsMatch(rail, "href=\"/(leave|payroll|performance|work|enterprise|organization|dashboard/activity)")) throw new Exception("Removed module in the sidebar.");
-        if (!Regex.Matches(rail, "data-nav-group=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual(["Company Management", "Access Management", "Employees", "Attendance", "My account"]))
+        if (Regex.IsMatch(rail, "href=\"/(payroll|performance|work|enterprise|organization|dashboard/activity)")) throw new Exception("Removed module in the sidebar.");
+        if (!Regex.Matches(rail, "data-nav-group=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual(["Company Management", "Access Management", "Employees", "Attendance", "Leave &amp; Holidays", "My account"]))
             throw new Exception("Sidebar modules: " + string.Join(", ", Regex.Matches(rail, "data-nav-group=\"([^\"]+)\"").Select(m => m.Groups[1].Value)));
+        // The modules that the SQL file adds by default complete the agreed menu.
+        var setup = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "WhitehatOne.complete.sql"));
+        var defaults10 = Regex.Matches(setup, @"SELECT '([a-z-]+)'(?: AS Code)?,'([^']+)'(?: AS Name)?,'([^']+)'(?: AS Category)?,(\d+)")
+            .Select(m => new AccessRecord { Page = "modules", Code = m.Groups[1].Value, Name = m.Groups[2].Value, Category = m.Groups[3].Value, Priority = int.Parse(m.Groups[4].Value), Revision = 1 }).ToArray();
+        foreach (var module in PermissionCatalog.Modules)
+            if (!defaults10.Any(d => d.Code == module.Key && d.Name == module.Title && d.Category == module.Group)) throw new Exception("The SQL file lacks the built-in module " + module.Key);
+        using (var scope = app.Services.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<Accounts>();
+            var pending = defaults10.Where(d => !PermissionCatalog.BuiltIn(d.Code!)).ToArray();
+            store.AddRange(pending);
+            await store.SaveChangesAsync();
+            var full = await http.GetStringAsync("/dashboard");
+            string[] agreed = ["Company Management: Companies, Branches & Locations, Company Policies", "Access Management: Modules, Roles, Permissions",
+                "Employees: Employee Directory, Job Roles & Responsibilities, Onboarding, Offboarding", "Attendance: Attendance Records, Shifts & Rosters, Attendance Requests, Attendance Settings",
+                "Leave & Holidays: Leave Management, Leave Policies, Holiday Calendar", "Payroll: Salary Structures, Payroll Processing, Reimbursements & Adjustments",
+                "Performance Management: Goals & KPIs, Performance Reviews, Appraisals", "Asset Management: Asset Inventory, Asset Allocation & Return",
+                "Reports: HR Reports, Attendance & Leave Reports, Payroll Reports", "My account: My attendance, Profile, Photo, Password"];
+            var menu = Regex.Matches(full, "data-nav-group=\"([^\"]+)\".*?</details>", RegexOptions.Singleline).Select(g => System.Net.WebUtility.HtmlDecode(g.Groups[1].Value + ": " +
+                string.Join(", ", Regex.Matches(g.Value, "<a href=\"[^\"]+\" title=\"([^\"]+)\"").Select(m => m.Groups[1].Value)))).ToArray();
+            if (!menu.SequenceEqual(agreed)) throw new Exception("Default modules: " + string.Join(" | ", menu));
+            foreach (var module in pending) await http.GetStringAsync("/modules/" + module.Code);
+            store.RemoveRange(pending);
+            await store.SaveChangesAsync();
+        }
         // The final menu: titles per group, with related pages as tabs of one entry.
         string[] Titles(string group) => [..Regex.Matches(Regex.Match(rail, "data-nav-group=\"" + group + "\".*?</details>", RegexOptions.Singleline).Value, "<a href=\"[^\"]+\" title=\"([^\"]+)\"").Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value))];
         foreach (var (group, titles) in new (string, string[])[] { ("Company Management", ["Companies", "Branches & Locations", "Company Policies"]), ("Access Management", ["Modules", "Roles", "Permissions"]),
@@ -486,13 +511,36 @@ static class HttpChecks
             var personal = await member.GetStringAsync("/attendance");
             var today = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(330));
             var month = new DateOnly(today.Year, today.Month, 1);
-            if (personal.Contains("href=\"/dashboard\"") || personal.Contains("href=\"/leave") ||
+            if (personal.Contains("href=\"/dashboard\"") || personal.Contains("href=\"/leave/requests") ||
                 !personal.Contains("href=\"/attendance/punch\"") || !personal.Contains("href=\"/attendance/history\"") ||
                 personal.Contains("Employee dashboard") || personal.Contains("data-attendance-day=") ||
                 !personal.Contains("class=\"attendance-today-card my-attendance-punch\"") ||
                 !personal.Contains("My Job Schedule") || !personal.Contains("Punch Log") || !personal.Contains("id=\"punch-button\""))
                 throw new Exception("Employee landing page must open Record attendance.");
             var capture = await member.GetStringAsync("/attendance/punch");
+            // Every employee has their own leave page; the management pages need ticks.
+            if (!capture.Contains("href=\"/leave/my\"") || capture.Contains("href=\"/leave/requests\"")) throw new Exception("Employee leave links.");
+            foreach (var path in new[] { "/leave/requests", "/leave/requests/data", "/leave/balances/data?year=2026", "/leave/policies", "/leave/holidays/data" })
+                if ((await member.GetAsync(path)).IsSuccessStatusCode) throw new Exception("Leave management open to every employee: " + path);
+            var ownLeave = await Token(member, "/leave/my");
+            Task<HttpResponseMessage> Send(HttpClient client, string token, string path, params (string Key, string Value)[] fields) =>
+                client.PostAsync(path, new FormUrlEncodedContent(fields.Append(("__RequestVerificationToken", token)).ToDictionary(f => f.Item1, f => f.Item2)));
+            var adminLeave = await Token(http, "/leave/policies");
+            var added = await Send(http, adminLeave, "/leave/policies/0", ("Name", "Casual leave"), ("Company", "WhitehatOne"), ("Paid", "true"), ("DaysPerYear", "12"), ("CarryForward", "0"), ("Prorate", "false"), ("HalfDay", "true"), ("Active", "true"), ("MaxDays", ""));
+            if (!added.IsSuccessStatusCode) throw new Exception("Leave policy: " + await added.Content.ReadAsStringAsync());
+            var kind = (await http.GetFromJsonAsync<JsonElement>("/leave/policies/data"))[0].GetProperty("id").GetInt32().ToString();
+            var leaveDay = DateTime.UtcNow.AddMinutes(330).ToString("yyyy-MM-dd");
+            (string, string)[] ask = [("PolicyId", kind), ("StartDate", leaveDay), ("EndDate", leaveDay), ("HalfDay", "false"), ("Reason", "Family"), ("EmployeeId", "999")];
+            var sent = await Send(member, ownLeave, "/leave/my", ask);
+            if (!sent.IsSuccessStatusCode) throw new Exception("Applying for leave: " + await sent.Content.ReadAsStringAsync());
+            var requestId = (await sent.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+            if ((int)(await Send(member, ownLeave, "/leave/my", ask)).StatusCode != 400) throw new Exception("Duplicate leave accepted.");
+            if ((await Send(member, ownLeave, $"/leave/requests/{requestId}/decision", ("decision", "Approved"))).IsSuccessStatusCode) throw new Exception("An employee approved leave.");
+            if (!(await Send(http, adminLeave, $"/leave/requests/{requestId}/decision", ("decision", "Approved"))).IsSuccessStatusCode) throw new Exception("Approving leave.");
+            if ((int)(await Send(http, adminLeave, $"/leave/requests/{requestId}/delete")).StatusCode != 409 || (int)(await Send(http, adminLeave, $"/leave/policies/{kind}/delete")).StatusCode != 409) throw new Exception("Leave in use was deleted.");
+            foreach (var path in new[] { "/leave/requests", "/leave/requests/add", "/leave/balances", "/leave/policies/add", $"/leave/policies/{kind}/edit", "/leave/holidays", "/leave/holidays/add", "/leave/my" }) await http.GetStringAsync(path);
+            foreach (var path in new[] { "/leave/my", "/leave/my/apply", "/leave/my/data", "/attendance/history" }) await member.GetStringAsync(path);
+            if (!(await Send(http, adminLeave, $"/leave/requests/{requestId}/decision", ("decision", "Cancelled"))).IsSuccessStatusCode) throw new Exception("Cancelling leave.");
             if (!capture.Contains("Record attendance") || !(await member.GetStringAsync("/attendance/my-shift")).Contains("Assigned office"))
                 throw new Exception("Employee capture or shift module.");
             var punchToken = await Token(member, "/attendance/punch");

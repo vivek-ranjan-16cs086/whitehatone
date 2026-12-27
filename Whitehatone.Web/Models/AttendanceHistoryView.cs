@@ -15,6 +15,8 @@ public sealed record AttendanceDayDisplay(string Category, string Label)
         "No punches" when attendanceStart is { } start && day.Day < start => new("untracked", "Not tracked"),
         "No punches" when day.Day < today => new("absent", "Absent"),
         "No punches" => new("pending", "Not checked in"),
+        "Holiday" or "Weekly off" when attendanceStart is { } start && day.Day < start => new("untracked", "Not tracked"),
+        "On leave" or "Half-day leave" or "Holiday" or "Weekly off" => new("leave", day.Status),
         _ => new("pending", day.Status)
     };
 }

@@ -1,0 +1,20 @@
+@using System.Text.Json
+@using Whitehatone.Endpoints
+@{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web));  }
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Holiday Calendar", "/leave/holidays")' />
+<section class="hr admin-page">
+    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/leave/holidays")">
+        @Html.AntiForgeryToken()
+        <div class="admin-fields">
+            <label>Type<select name="Kind">@foreach (var kind in Holiday.Kinds) { <option>@kind</option> }</select></label>
+            <label data-dated>Holiday<input name="Name" maxlength="120" placeholder="For example Diwali" required></label>
+            <label data-dated>Date<input name="Day" type="date" required></label>
+            <label data-weekly hidden>Weekday<select name="Weekday" disabled>@foreach (var day in new[] { 0, 6, 5, 1, 2, 3, 4 }) { <option value="@day">@((DayOfWeek)day)</option> }</select></label>
+            <label>Company<select name="Company">@foreach (var name in (string[])ViewBag.Companies) { <option>@name</option> }</select></label>
+            <p>Public holidays and weekly offs are not counted as leave or absence. Optional holidays are normal working days.</p>
+        </div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="@("/leave/holidays")">Back to List</a></div>
+    </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>
+<script src="~/js/leave.js" asp-append-version="true"></script>

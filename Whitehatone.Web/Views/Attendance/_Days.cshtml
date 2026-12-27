@@ -7,6 +7,7 @@
     var statusCategory = day.Status switch {
         "Full day" => "present",
         "No punches" => "absent",
+        "On leave" or "Half-day leave" or "Holiday" or "Weekly off" => "leave",
         _ => "other"
     };
     <tr><td data-value="@day.Day.DayNumber">@day.Day.ToString("dd MMM yyyy")</td><td>@(names?[day.EmployeeId] ?? "You")</td>

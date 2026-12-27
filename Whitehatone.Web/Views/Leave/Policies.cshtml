@@ -1,0 +1,8 @@
+@{ ViewData["Title"] = "Leave Policies"; }
+<partial name="_PageHeader" model='new PageHeader("Leave Policies", "Leave Policies", "/leave/policies")' />
+<section class="hr admin-page">
+    @Html.AntiForgeryToken()
+    <div class="module-toolbar" data-module-toolbar data-search="Search leave policies..."><a class="btn btn-primary module-add" href="/leave/policies/add">Add New</a></div>
+    <div class="table-responsive"><table data-leave-grid="policies" class="table table-striped"><thead><tr><th>Leave type</th><th>Company</th><th>Paid</th><th>Days per year</th><th>Carry over</th><th>Longest request</th><th>Half day</th><th>Status</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/leave.js" asp-append-version="true"></script>

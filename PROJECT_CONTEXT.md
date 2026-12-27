@@ -2,7 +2,7 @@
 
 ## Purpose
 
-WhitehatOne is an ASP.NET Core 10 HR and attendance platform with a web admin portal, a standalone API, a React Native mobile client, and optional face-verification services. It has five modules: Dashboard, Access Management, Employees, Attendance (including offices, shifts and manual entry), and My account. Leave, payroll, performance, tasks, recruitment, HR requests, organisation lists, company setup and the activity log were removed; do not add them back unless asked.
+WhitehatOne is an ASP.NET Core 10 HR and attendance platform with a web admin portal, a standalone API, a React Native mobile client, and optional face-verification services. Its modules are Dashboard, Company Management, Access Management, Employees, Attendance, Leave & Holidays, Payroll, Performance Management, Asset Management, and Reports; see "Agreed WhitehatOne structure" for what is already built. Tasks, recruitment, HR requests, and the activity log were removed; do not add them back unless asked.
 
 ## Repository layout
 
@@ -12,8 +12,8 @@ WhitehatOne is an ASP.NET Core 10 HR and attendance platform with a web admin po
 - `mobile/` — React Native/Expo application for employee check-in and check-out.
 - `face-service/` — optional Python DeepFace embedding service.
 - `AttendanceChecks/` — executable checks and tests for attendance, authorization, face matching, and liveness.
-- `WhitehatOne.complete.sql` — database schema/data reference. Back up the database before deployment or schema changes.
-- `WhitehatOne.cleanup.sql` — optional one-time script that permanently deletes the data of the removed modules. Run it only after a backup and after publishing both hosts, and not while old leave, payroll, or performance data may still be wanted: those modules are planned to return.
+- `WhitehatOne.complete.sql` — the complete database in one file. **Running it deletes all WhitehatOne data every time**; only Super Admin accounts stay. It then creates every table and adds the default modules. Back up the database first. For a database in use, run the update file instead.
+- `WhitehatOne.update.sql` — adds what is new since then to a database in use. It deletes nothing and can be run again. Every new table goes into both files.
 - `FACE-ATTENDANCE-AUDIT.md` — face-attendance security and validation notes.
 
 ## Local development
@@ -117,9 +117,9 @@ The HR area should follow the inspected WhitehatRealty `Backend` reference at `C
 
 The reference module convention is one folder/module with separate `list`, `add`, and `edit` views. Apply the same convention in Razor using `List.cshtml`, `Add.cshtml`, and `Edit.cshtml`, with one focused controller area per module. Use AJAX/server-side list loading where the dataset can grow, as in the reference’s DataTables lists.
 
-### Agreed People360 structure
+### Agreed WhitehatOne structure
 
-At most two levels. A module or page appears in the sidebar only once it works; never add an empty placeholder.
+At most two levels. The SQL file adds all of these modules by default, in this order. A page that is still to be built opens with a note that it has no screens yet.
 
 | Module | Pages | State |
 | --- | --- | --- |
@@ -128,11 +128,13 @@ At most two levels. A module or page appears in the sidebar only once it works; 
 | Access Management | Modules, Roles, Permissions | Available |
 | Employees | Employee Directory, Job Roles & Responsibilities, Onboarding, Offboarding | Onboarding and Offboarding to be built |
 | Attendance | Attendance Records, Shifts & Rosters, Attendance Requests, Attendance Settings | Attendance Settings and rosters to be built |
-| Leave & Holidays | Leave Management, Leave Policies, Holiday Calendar | To be built |
+| Leave & Holidays | Leave Management, Leave Policies, Holiday Calendar | Available |
 | Payroll | Salary Structures, Payroll Processing, Reimbursements & Adjustments | To be built |
 | Performance Management | Goals & KPIs, Performance Reviews, Appraisals | To be built |
 | Asset Management | Asset Inventory, Asset Allocation & Return | To be built (assets are on the employee page) |
 | Reports | HR Reports, Attendance & Leave Reports, Payroll Reports | To be built |
+
+Leave rules (`Endpoints/Leave.cs`): balances are always calculated from the policy, manual adjustments, and requests, never stored. Holidays and weekly offs are entered per company in the Holiday Calendar and are not counted as leave or absence. The Edit tick on Leave Management covers approving, rejecting, and cancelling; only a Super Admin may decide their own leave. Every employee has My leave. Attendance must keep working when the leave tables are missing.
 
 My account stays last for profile, photo, password, and the manager's own attendance. Closely related pages share one sidebar entry and appear as tabs on it (`NavigationLink.Tabs`, `_ModuleTabs`), for example Companies and Departments. Create a separate page only for a genuinely independent workflow.
 

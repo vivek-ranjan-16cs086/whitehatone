@@ -20,7 +20,9 @@ public static class ModuleAccess
     }
 
     public static async Task<DashboardAccess> Dashboard(this HttpContext context) => new(
-        await context.Can("employees", "View"), await context.Can("attendance", "View"), await context.Can("attendance", "Approve"));
+        await context.Can("employees", "View"), await context.Can("attendance", "View"), await context.Can("attendance", "Approve"),
+        await context.Can("leave-management", "View"), await context.Can("leave-management", "Edit"), context.User.IsInRole("SuperAdmin"),
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier));
 
     private static async Task<HashSet<string>> Grants(HttpContext context)
     {

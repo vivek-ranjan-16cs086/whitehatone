@@ -1,0 +1,19 @@
+@using System.Text.Json
+@using Whitehatone.Endpoints
+@{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var balance = (LeaveBalance)ViewBag.Balance; }
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Leave Balances", "/leave/balances")' />
+<section class="hr admin-page">
+    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/leave/balances")">
+        @Html.AntiForgeryToken()
+        <div class="admin-fields">
+            <p><strong>@balance.Employee</strong> · @balance.Policy · @ViewBag.Year · @($"{balance.Left:0.#}") days left</p>
+            <input type="hidden" name="EmployeeId" value="@balance.EmployeeId"><input type="hidden" name="PolicyId" value="@balance.PolicyId"><input type="hidden" name="Year" value="@ViewBag.Year">
+            <label>Days to add (use a minus to take days away)<input name="Days" type="number" min="-366" max="366" step="0.5" required></label>
+            <label>Reason<textarea name="Reason" rows="3" maxlength="300" placeholder="For example Opening balance" required></textarea></label>
+            @foreach (var entry in (LeaveAdjustment[])ViewBag.History) { <p>@($"{entry.Days:+0.#;-0.#}") days · @entry.Reason · @entry.AtUtc.AddMinutes(330).ToString("dd MMM yyyy")</p> }
+        </div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="@("/leave/balances")">Back to List</a></div>
+    </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>
+<script src="~/js/leave.js" asp-append-version="true"></script>

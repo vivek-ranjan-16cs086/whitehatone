@@ -99,10 +99,14 @@ public static class DashboardNavigation
         Tabbed(GroupOf("attendance"), "Attendance Records", "file", "attendance", records);
         await Module("attendance-setup", "View", ("Shifts & Rosters", "/attendance/shifts", "clock"));
         await Module("attendance", "View", ("Attendance Requests", "/attendance/admin/management", "question"));
+        if (await context.Can("leave-management", "View")) Tabbed(GroupOf("leave-management"), "Leave Management", "calendar", "leave-management",
+            new("Requests", "/leave/requests", ""), new("Balances", "/leave/balances", ""));
+        await Module("leave-policies", "View", ("Leave Policies", "/leave/policies", "file"));
+        await Module("holiday-calendar", "View", ("Holiday Calendar", "/leave/holidays", "calendar"));
         NavigationLink[] own =
         [
             new("Record attendance", "/attendance/punch", "camera"), new("Attendance history", "/attendance/history", "history"),
-            new("My shift", "/attendance/my-shift", "clock")
+            new("My shift", "/attendance/my-shift", "clock"), new("My leave", "/leave/my", "calendar")
         ];
         if (manager) Tabbed("My account", "My attendance", "camera", null, own);
         links.AddRange([("My account", new("Profile", "/account/profile", "person")), ("My account", new("Photo", "/account/photo", "camera")),
@@ -122,6 +126,11 @@ public static class DashboardNavigation
         Add("Access Management", "shield");
         Add("Employees", "team");
         Add("Attendance", "clock");
+        Add("Leave & Holidays", "calendar");
+        Add("Payroll", "wallet");
+        Add("Performance Management", "chart");
+        Add("Asset Management", "briefcase");
+        Add("Reports", "print");
         foreach (var group in links.Select(item => item.Group).Except(PermissionCatalog.Groups).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
             Add(group, "columns");
         if (!manager) groups.AddRange(own.Select(link => new NavigationGroup(link.Title, link.Icon, [link])));

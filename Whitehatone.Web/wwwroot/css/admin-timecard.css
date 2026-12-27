@@ -103,6 +103,7 @@
 }
 .admin-timecard-category { color:#53677b; }
 .admin-timecard-category[data-category="present"] { color:var(--green-ink); }
+.admin-timecard-category[data-category="leave"] { color:#2b3a9a; }
 .admin-timecard-category[data-category="absent"] { color:#a64550; }
 .admin-timecard-category:is([data-category="pending"],[data-category="half"],[data-category="incomplete"]) { color:#986014; }
 .admin-timecard-more { position:relative; padding-bottom:46px; }

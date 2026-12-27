@@ -29,6 +29,7 @@
 .admin-calendar-panel [data-category="present"] { --status-color:#172b18; --status-fill:var(--green); --status-line:#81b574; }
 .admin-calendar-panel [data-category="absent"] { --status-color:#512d35; --status-fill:var(--absent); --status-line:#e7bec4; }
 .admin-calendar-panel [data-category="pending"],.admin-calendar-panel [data-category="half"],.admin-calendar-panel [data-category="incomplete"] { --status-color:#4d350e; --status-fill:var(--pending); --status-line:#e8b66a; }
+.admin-attendance-panel [data-category="leave"],.admin-calendar-panel [data-category="leave"] { --status-color:#2b3a9a; --status-fill:#e6e9fb; --status-line:#c7cdf3; }
 .admin-calendar-panel [data-category="untracked"] { --status-color:#697789; --status-fill:#f5f7fa; --status-line:#e2e7ed; }
 .admin-calendar-month,.admin-timecard-date { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:18px 0 10px; }
 .admin-calendar-month h3,.admin-timecard-date h2 { font-size:17px; text-align:center; }

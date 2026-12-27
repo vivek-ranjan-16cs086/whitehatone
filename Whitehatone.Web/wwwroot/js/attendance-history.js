@@ -31,7 +31,8 @@
         const counts = {
             present: cards.filter(item => item.dataset.category === "present").length,
             absent: cards.filter(item => item.dataset.category === "absent").length,
-            other: cards.filter(item => !["present", "absent", "untracked"].includes(item.dataset.category)).length
+            other: cards.filter(item => !["present", "absent", "leave", "untracked"].includes(item.dataset.category)).length,
+            leave: cards.filter(item => item.dataset.category === "leave").length
         };
         for (const total of history.querySelectorAll("[data-attendance-count]")) total.textContent = counts[total.dataset.attendanceCount];
         if (selected === card) select(card);

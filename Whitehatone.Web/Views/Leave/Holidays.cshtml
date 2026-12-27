@@ -1,0 +1,8 @@
+@{ ViewData["Title"] = "Holiday Calendar"; }
+<partial name="_PageHeader" model='new PageHeader("Holiday Calendar", "Holiday Calendar", "/leave/holidays")' />
+<section class="hr admin-page">
+    @Html.AntiForgeryToken()
+    <div class="module-toolbar" data-module-toolbar data-search="Search holidays..."><a class="btn btn-primary module-add" href="/leave/holidays/add">Add New</a></div>
+    <div class="table-responsive"><table data-leave-grid="holidays" class="table table-striped"><thead><tr><th>Holiday</th><th>Type</th><th>Date</th><th>Day</th><th>Company</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/leave.js" asp-append-version="true"></script>

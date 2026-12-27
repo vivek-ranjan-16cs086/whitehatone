@@ -38,7 +38,8 @@
         <div class="admin-calendar-legend" aria-label="Attendance status and monthly totals">
             <span data-category="present">Present <strong>@days.Count(d => d.Display.Category == "present")</strong></span>
             <span data-category="absent">Absent <strong>@days.Count(d => d.Display.Category == "absent")</strong></span>
-            <span data-category="pending">Partial / pending <strong>@days.Count(d => d.Display.Category is not ("present" or "absent" or "untracked"))</strong></span>
+            <span data-category="pending">Partial / pending <strong>@days.Count(d => d.Display.Category is not ("present" or "absent" or "leave" or "untracked"))</strong></span>
+            <span data-category="leave">Leave / day off <strong>@days.Count(d => d.Display.Category == "leave")</strong></span>
             <span data-category="untracked">Upcoming / not tracked</span>
         </div>
         <div class="admin-calendar-person">

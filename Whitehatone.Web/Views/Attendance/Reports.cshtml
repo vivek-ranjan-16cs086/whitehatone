@@ -41,7 +41,7 @@
                     <div class="admin-report-person">
                         <span class="admin-report-avatar" aria-hidden="true">@initials</span>
                         <div><h3>@employee.Name</h3><span>@employee.Designation · @employee.Department</span></div>
-                        <span class="admin-report-state" data-active="@(active ? "true" : "false")">@(report.Punches.Length == 0 ? "No punches" : active ? "In" : "Out")</span>
+                        <span class="admin-report-state" data-active="@(active ? "true" : "false")">@(report.Punches.Length == 0 ? report.Status : active ? "In" : "Out")</span>
                     </div>
                     <div class="admin-report-clock">
                         <div><strong>@PunchTime(report.Punches.FirstOrDefault(p => p.CheckIn))</strong><span>First in</span></div>

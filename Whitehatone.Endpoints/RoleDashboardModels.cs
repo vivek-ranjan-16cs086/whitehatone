@@ -1,7 +1,8 @@
 namespace Whitehatone.Endpoints;
 
 /// <summary>What the signed-in user may see; a section the user may not open is never queried or returned.</summary>
-public sealed record DashboardAccess(bool Employees, bool Attendance, bool ApproveAttendance)
+public sealed record DashboardAccess(bool Employees, bool Attendance, bool ApproveAttendance, bool Leave = false, bool DecideLeave = false,
+    bool SuperAdmin = false, string? Actor = null)
 {
     public bool Any => Employees || Attendance;
 }

@@ -419,12 +419,14 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             .ToLookup(p => (p.EmployeeId, p.Day));
         var result = new List<DayReport>();
         var now = clock.GetUtcNow();
+        var off = await LeaveService.DaysOff(db, from, to, employeeId);
         foreach (var e in staff)
         for (var day = from; day <= to; day = day.AddDays(1))
         {
             var punches = logs[(e.Id, day)].ToArray();
             var shiftId = punches.FirstOrDefault()?.ShiftId ?? e.ShiftId;
-            result.Add(Calculate(e.Id, day, shifts[shiftId], punches, now));
+            var report = Calculate(e.Id, day, shifts[shiftId], punches, now);
+            result.Add(punches.Length == 0 && off(e.Id, day) is { } reason ? report with { Status = reason } : report);
         }
         return result.ToArray();
     }

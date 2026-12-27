@@ -13,7 +13,8 @@ public sealed record PermissionModule(string Key, string Title, string Group, st
 public static class PermissionCatalog
 {
     /// <summary>The sidebar groups a module can be placed in. Groups typed by an administrator are added to the sidebar as well.</summary>
-    public static readonly string[] Groups = ["Company Management", "Access Management", "Employees", "Attendance", "My account"];
+    public static readonly string[] Groups = ["Company Management", "Access Management", "Employees", "Attendance",
+        "Leave & Holidays", "Payroll", "Performance Management", "Asset Management", "Reports", "My account"];
 
     /// <summary>The group as the sidebar spells it. "People" and "Organisation" are former names.</summary>
     public static string Group(string? name)
@@ -47,6 +48,9 @@ public static class PermissionCatalog
         new("asset-records", "Assets", "Employees", Lists),
         new("attendance", "Attendance", "Attendance", Lists, true),
         new("attendance-setup", "Shifts & branches", "Attendance", Lists, true),
+        new("leave-management", "Leave Management", "Leave & Holidays", Lists, true),
+        new("leave-policies", "Leave Policies", "Leave & Holidays", Lists, true),
+        new("holiday-calendar", "Holiday Calendar", "Leave & Holidays", Lists, true),
     ];
 
     /// <summary>Keys of modules that were removed. Databases may still hold their list rows and permissions.</summary>

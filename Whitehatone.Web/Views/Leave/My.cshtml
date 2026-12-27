@@ -1,0 +1,31 @@
+@using Whitehatone.Endpoints
+@model LeaveBalance[]
+@{ ViewData["Title"] = "My leave"; var holidays = ViewBag.Holidays as Holiday[] ?? []; }
+<partial name="_PageHeader" model='new PageHeader("My leave", "My leave", "/leave/my")' />
+@if (ViewBag.Employee == null)
+{
+    <section class="hr admin-page"><p class="admin-summary" style="padding-bottom:14px">No employee record is linked to your account, so there is no leave to show.</p></section>
+}
+else
+{
+    @if (Model.Length > 0)
+    {
+        <section class="leave-balances" aria-label="Leave left this year">
+            @foreach (var item in Model)
+            {
+                <div><span>@item.Policy</span><strong>@(item.Left is { } left ? $"{left:0.#}" : "No limit")</strong><small>@(item.Left == null ? "" : "days left · ")@($"{item.Used:0.#}") used@(item.Pending > 0 ? $" · {item.Pending:0.#} pending" : "")</small></div>
+            }
+        </section>
+    }
+    <section class="hr admin-page">
+        @Html.AntiForgeryToken()
+        <div class="module-toolbar" data-module-toolbar data-search="Search my leave..."><a class="btn btn-primary module-add" href="/leave/my/apply">Apply for leave</a></div>
+        <div class="table-responsive"><table data-leave-grid="my" class="table table-striped"><thead><tr><th>Leave type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead></table></div>
+    </section>
+    @if (holidays.Length > 0)
+    {
+        <section class="hr admin-page leave-holidays"><h2>Upcoming holidays</h2>
+            <ul>@foreach (var day in holidays) { <li><strong>@day.Day!.Value.ToString("ddd, dd MMM yyyy")</strong> @day.Name@(day.Kind == Holiday.Optional ? " (optional)" : "")</li> }</ul></section>
+    }
+    <script src="~/js/leave.js" asp-append-version="true"></script>
+}

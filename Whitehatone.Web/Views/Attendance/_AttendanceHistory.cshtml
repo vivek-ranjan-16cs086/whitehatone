@@ -8,7 +8,8 @@
     var totals = new[] {
         ("present", "Present", days.Count(d => d.Display.Category == "present")),
         ("absent", "Absent", days.Count(d => d.Display.Category == "absent")),
-        ("other", "Partial / pending", days.Count(d => d.Display.Category is not ("present" or "absent" or "untracked")))
+        ("other", "Partial / pending", days.Count(d => d.Display.Category is not ("present" or "absent" or "leave" or "untracked"))),
+        ("leave", "Leave / day off", days.Count(d => d.Display.Category == "leave"))
     };
     var firstDay = days[0].Report.Day;
     var leadingDays = ((int)firstDay.DayOfWeek + 6) % 7;

@@ -65,6 +65,9 @@ static async Task RunChecks(string[] args)
         var previous = today.AddDays(-1);
         string Category(string status, DateOnly day, DateOnly? joined = null) =>
             Whitehatone.Web.Models.AttendanceDayDisplay.From(new DayReport(1, day, 0, false, status, []), today, joined).Category;
+        if (Whitehatone.Web.Models.AttendanceDayDisplay.From(new DayReport(1, new(2026,1,4), 0, false, "Weekly off", []), new(2026,2,1), new(2026,1,10)).Category != "untracked" ||
+            Whitehatone.Web.Models.AttendanceDayDisplay.From(new DayReport(1, new(2026,1,11), 0, false, "Weekly off", []), new(2026,2,1), new(2026,1,10)).Category != "leave")
+            throw new Exception("Days off count from the joining date.");
         if (Category("Full day", previous) != "present" || Category("Half day", previous) != "half" ||
             Category("Short day", previous) != "incomplete" || Category("Missing checkout", previous) != "incomplete" ||
             Category("No punches", previous) != "absent" || Category("No punches", today) != "pending" ||

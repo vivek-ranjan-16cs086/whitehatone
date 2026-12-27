@@ -84,6 +84,7 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
             .ToLookup(p => (p.EmployeeId, p.Day));
         var starts = await StartDates(staff, today);
         var companies = everyone.ToDictionary(p => p.Id, p => p.Company);
+        var off = await LeaveService.DaysOff(db, from, today);
         var working = rows.Where(p => companies.ContainsKey(p.EmployeeId)).Select(p => (companies[p.EmployeeId].ToUpperInvariant(), p.Day)).ToHashSet();
 
         (string State, DayReport Report) Classify(Person person, DateOnly date)
@@ -93,12 +94,13 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
             var report = Attendance.Calculate(person.Id, date, shift, punches, now);
             var state = punches.Length > 0 ? date == today && punches[^1].CheckIn ? "In" : "Out" :
                 date < starts[person.Id] ? "Not started" :
+                off(person.Id, date) is { } reason ? reason == "Half-day leave" ? "On leave" : reason :
                 date == today && now.ToOffset(Offset).DateTime <= date.ToDateTime(shift.Start).AddMinutes(shift.GraceMinutes) ? "Not due yet" :
                 date < today && !working.Contains((person.Company.ToUpperInvariant(), date)) ? "Not recorded" : "Absent";
             return (state, report);
         }
 
-        var order = new[] { "In", "Out", "Absent", "Not due yet", "Not started" };
+        var order = new[] { "In", "Out", "Absent", "Not due yet", "On leave", "Holiday", Holiday.Weekly, "Not started" };
         var list = staff.Select(person =>
         {
             var (state, report) = Classify(person, today);
@@ -159,6 +161,19 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
                     $"Correct {(c.CorrectedCheckIn ? "clock-in" : "clock-out")} to {c.CorrectedAt.ToOffset(Offset):dd MMM, HH:mm}",
                     c.Reason, c.RequestedUtc, access.ApproveAttendance));
         }
+        if (access.Leave)
+            try
+            {
+                var requests = await (from r in db.Set<LeaveRequest>().AsNoTracking()
+                                      join p in db.Set<LeavePolicy>() on r.PolicyId equals p.Id
+                                      where r.Status == "Pending"
+                                      select new { r.Id, r.EmployeeId, p.Name, r.Days, r.StartDate, r.Reason, r.SubmittedUtc }).ToListAsync();
+                items.AddRange(from r in requests where scope.ContainsKey(r.EmployeeId)
+                    select new DashboardApproval("leave", r.Id, scope[r.EmployeeId].Name,
+                        $"{r.Name}, {r.Days:0.#} {(r.Days == 1 ? "day" : "days")} from {r.StartDate:dd MMM}", r.Reason, Utc(r.SubmittedUtc),
+                        access.DecideLeave && (access.SuperAdmin || scope[r.EmployeeId].UserId != access.Actor)));
+            }
+            catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { }
         return (items.OrderByDescending(i => i.CanDecide).ThenBy(i => i.At).Take(ApprovalSize).ToArray(), items.Count);
     }
 

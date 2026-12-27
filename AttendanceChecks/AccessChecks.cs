@@ -253,6 +253,92 @@ internal static class AccessChecks
         db.RemoveRange(await db.Set<AccessRecord>().Where(r=>r.Page=="modules").ToListAsync());await db.SaveChangesAsync();db.ChangeTracker.Clear();
     }
 
+    private static async Task Leave(Accounts db)
+    {
+        static void Require(bool valid,string message) { if(!valid) throw new Exception("Leave: "+message); }
+        db.ChangeTracker.Clear();
+        var zone=TimeSpan.FromMinutes(330);
+        LeaveService At(int year,int month,int day)=>new(db,new FixedClock(new DateTimeOffset(year,month,day,12,0,0,zone).ToUniversalTime()));
+        var service=At(2026,6,16);
+        async Task Reject(string part,Func<Task> change)
+        {
+            try { await change(); }
+            catch(AttendanceError e) when(e.Message.Contains(part,StringComparison.OrdinalIgnoreCase)) { db.ChangeTracker.Clear(); return; }
+            throw new Exception("Leave: expected a message with "+part);
+        }
+        db.AddRange(new Employee("l1@example.test","Leave One","L","S",1,1){Id=951,UserId="l1"},new Employee("l2@example.test","Leave Two","L","S",1,1){Id=952,UserId="l2"});
+        await db.SaveChangesAsync();
+        db.AddRange(new EmployeeCompany{EmployeeId=951,Company="Leave Co"},new EmployeeCompany{EmployeeId=952,Company="Leave Co"},new EmployeeDetails{EmployeeId=952,Code="LV-2",Joined=new(2026,4,10)});
+        await db.SaveChangesAsync();
+        await service.SavePolicy(0,new(){Company="Leave Co",Name="Casual",DaysPerYear=12,CarryForward=5,MaxDays=5});
+        await service.SavePolicy(0,new(){Company="Leave Co",Name="Unpaid",Paid=false,DaysPerYear=9,HalfDay=false});
+        await service.SavePolicy(0,new(){Company="Other",Name="Casual",DaysPerYear=3});
+        await Reject("already in use",()=>service.SavePolicy(0,new(){Company="Leave Co",Name="Casual",DaysPerYear=1}));
+        await Reject("days per year",()=>service.SavePolicy(0,new(){Company="Leave Co",Name="Zero"}));
+        await Reject("steps of 0.5",()=>service.SavePolicy(0,new(){Company="Leave Co",Name="Odd",DaysPerYear=1.3m}));
+        db.ChangeTracker.Clear();
+        int casual=(await db.Set<LeavePolicy>().SingleAsync(p=>p.Company=="Leave Co" && p.Name=="Casual")).Id,unpaid=(await db.Set<LeavePolicy>().SingleAsync(p=>p.Company=="Leave Co" && p.Name=="Unpaid")).Id,
+            foreign=(await db.Set<LeavePolicy>().SingleAsync(p=>p.Company=="Other")).Id;
+        async Task<LeaveBalance> Balance(int employee,int year=2026)=>(await service.Balances(year,employee)).Single(b=>b.PolicyId==casual);
+        Require((await Balance(951)).Left==12,"a full year");
+        Require((await Balance(952)).Left==9,"a joiner in April gets nine months "+(await Balance(952)).Left);
+        Require((await service.Balances(2026,951)).Single(b=>b.PolicyId==unpaid).Left==null && (await service.Balances(2026,951)).Length==2,"unpaid has no limit and other companies' leave is not listed");
+
+        await service.SaveHoliday(0,new(){Company="Leave Co",Kind=Holiday.Weekly,Weekday=0});
+        await service.SaveHoliday(0,new(){Company="Leave Co",Kind=Holiday.Public,Name="Festival",Day=new(2026,6,17)});
+        await service.SaveHoliday(0,new(){Company="Leave Co",Kind=Holiday.Optional,Name="Choice",Day=new(2026,6,18)});
+        await service.SaveHoliday(0,new(){Company="Other",Kind=Holiday.Public,Name="Elsewhere",Day=new(2026,6,19)});
+        await Reject("already in the calendar",()=>service.SaveHoliday(0,new(){Company="Leave Co",Kind=Holiday.Weekly,Weekday=0}));
+        LeaveInput Ask(int employee,int kind,DateOnly from,DateOnly to,bool half=false)=>new(employee,kind,from,to,half,"Family");
+        // Tuesday to Monday: seven days without the Wednesday holiday and the Sunday are five working days.
+        var first=await service.Save("l1",0,Ask(951,casual,new(2026,6,16),new(2026,6,22)));
+        Require(first is {Days:5,Status:"Pending"},"holidays and weekly offs are not counted "+first.Days);
+        Require(await Balance(951) is {Left:7,Pending:5,Used:0},"pending days are reserved");
+        await Reject("already a leave request",()=>service.Save("l1",0,Ask(951,casual,new(2026,6,22),new(2026,6,23))));
+        await Reject("already holidays",()=>service.Save("l1",0,Ask(951,casual,new(2026,6,28),new(2026,6,28))));
+        await Reject("at most 5 days",()=>service.Save("l1",0,Ask(951,casual,new(2026,7,6),new(2026,7,14))));
+        await Reject("company",()=>service.Save("l1",0,Ask(951,foreign,new(2026,7,6),new(2026,7,6))));
+        await Reject("half days",()=>service.Save("l1",0,Ask(951,unpaid,new(2026,7,6),new(2026,7,6),true)));
+        await Reject("same start and end",()=>service.Save("l1",0,Ask(951,casual,new(2026,7,6),new(2026,7,7),true)));
+        await Reject("before the start",()=>service.Save("l1",0,Ask(951,casual,new(2026,7,7),new(2026,7,6))));
+        await Reject("two years",()=>service.Save("l1",0,Ask(951,casual,new(2026,12,31),new(2027,1,1))));
+        await Reject("joining date",()=>service.Save("l2",0,Ask(952,casual,new(2026,4,9),new(2026,4,9))));
+        Require((await service.Save("l1",0,Ask(951,casual,new(2026,7,6),new(2026,7,6),true))).Days==0.5m,"half day");
+
+        await Reject("your own leave",()=>service.Decide("l1",false,first.Id,"Approved"));
+        await service.Decide("root",true,first.Id,"Approved");
+        await Reject("already decided",()=>service.Decide("root",true,first.Id,"Rejected"));
+        await Reject("Ask HR",()=>service.Withdraw("l1",first.Id));
+        Require(await Balance(951) is {Used:5,Pending:0.5m,Left:6.5m},"approved days are used");
+        var off=await LeaveService.DaysOff(db,new(2026,6,14),new(2026,6,23));
+        Require(off(951,new(2026,6,16))=="On leave" && off(951,new(2026,6,17))=="Holiday" && off(951,new(2026,6,18))=="On leave" && off(951,new(2026,6,21))=="Weekly off" && off(951,new(2026,6,23))==null &&
+            off(952,new(2026,6,17))=="Holiday" && off(952,new(2026,6,18))==null && off(1,new(2026,6,17))==null,"days off");
+        var clock=new FixedClock(new DateTimeOffset(2026,6,16,12,0,0,zone).ToUniversalTime());
+        Require((await new Attendance(db,clock).Reports(new(2026,6,14),new(2026,6,16),951)).Select(r=>r.Status).SequenceEqual(["Weekly off","No punches","On leave"]),"attendance shows the leave");
+        var today=(await new DashboardService(db,new AccessPolicy(db),clock).Load(new(true,true,true,true,true,false,"l1"),"Leave Co",null,false));
+        Require(today.Today!.People.Single(p=>p.Id==951).State=="On leave" && today.Today.Absent<=1,"leave is not absence "+today.Today);
+        Require(today.Approvals is [{Kind:"leave",CanDecide:false}],"own leave waits for somebody else");
+
+        // Opening balances, and what moves to the next year: at most five days.
+        await service.Adjust("root",951,casual,2026,-1,"Correction");
+        Require((await Balance(951)).Left==5.5m,"adjusted");
+        Require(await Balance(951,2027) is {Carried:5,Entitled:12,Left:17},"carried over");
+        await Reject("paid leave type",()=>service.Adjust("root",951,unpaid,2026,1,"No"));
+        await Reject("but only",()=>service.Save("l1",0,Ask(951,casual,new(2026,8,3),new(2026,8,7))).ContinueWith(async t=>{ await t; await service.Save("l1",0,Ask(951,casual,new(2026,9,7),new(2026,9,8))); }).Unwrap());
+        // Cancelling approved leave gives the days back.
+        await service.Decide("root",true,first.Id,"Cancelled");
+        Require((await Balance(951)).Used==0,"cancelled days return");
+        var pending=await db.Set<LeaveRequest>().Where(r=>r.EmployeeId==951 && r.Status=="Pending").OrderBy(r=>r.Id).FirstAsync();
+        await Reject("no longer exists",()=>service.Withdraw("l2",pending.Id));
+        await service.Withdraw("l1",pending.Id);
+        await Reject("Only pending",()=>service.Save("root",pending.Id,Ask(951,casual,new(2026,7,6),new(2026,7,6))));
+
+        db.ChangeTracker.Clear();
+        db.RemoveRange(await db.Set<LeaveRequest>().ToListAsync());db.RemoveRange(await db.Set<LeaveAdjustment>().ToListAsync());db.RemoveRange(await db.Set<Holiday>().ToListAsync());await db.SaveChangesAsync();
+        db.RemoveRange(await db.Set<LeavePolicy>().ToListAsync());db.RemoveRange(await db.Set<EmployeeCompany>().Where(c=>c.Company=="Leave Co").ToListAsync());db.RemoveRange(await db.Set<EmployeeDetails>().Where(d=>d.EmployeeId==952).ToListAsync());await db.SaveChangesAsync();
+        db.RemoveRange(await db.Set<Employee>().Where(e=>e.Id==951 || e.Id==952).ToListAsync());await db.SaveChangesAsync();db.ChangeTracker.Clear();
+    }
+
     private static async Task RoleScreen(Accounts db, AccessPolicy policy, AccessChanges changes)
     {
         static void Require(bool valid,string message) { if(!valid) throw new Exception("Role screen: "+message); }
@@ -422,6 +508,7 @@ internal static class AccessChecks
             throw new Exception("Team directory or document isolation failed.");
         await RoleScreen(db,policy,changes);
         await Companies(db,policy,changes);
+        await Leave(db);
         await ListDates(db,policy,changes);
         await ModuleList(db,policy,changes);
         await Dashboard(db,policy);

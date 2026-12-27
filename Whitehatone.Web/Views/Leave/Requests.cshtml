@@ -1,0 +1,8 @@
+@{ ViewData["Title"] = "Leave Management"; }
+<partial name="_PageHeader" model='new PageHeader("Leave Management", "Leave Management", "/leave/requests")' />
+<section class="hr admin-page">
+    @Html.AntiForgeryToken()
+    <div class="module-toolbar" data-module-toolbar data-search="Search leave requests..."><div class="module-filters"><select data-leave-status aria-label="Filter by status"><option value="">All statuses</option><option>Pending</option><option>Approved</option><option>Rejected</option><option>Cancelled</option></select></div><a class="btn btn-primary module-add" href="/leave/requests/add">Add New</a></div>
+    <div class="table-responsive"><table data-leave-grid="requests" class="table table-striped"><thead><tr><th>Employee</th><th>Leave type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/leave.js" asp-append-version="true"></script>

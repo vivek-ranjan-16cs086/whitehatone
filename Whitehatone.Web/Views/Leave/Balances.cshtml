@@ -1,0 +1,8 @@
+@{ ViewData["Title"] = "Leave Balances"; }
+<partial name="_PageHeader" model='new PageHeader("Leave Balances", "Leave Balances", "/leave/balances")' />
+<section class="hr admin-page">
+    @Html.AntiForgeryToken()
+    <div class="module-toolbar" data-module-toolbar data-search="Search balances..."><div class="module-filters"><select data-leave-year aria-label="Year">@for (var year = (int)ViewBag.Year + 1; year >= ViewBag.Year - 2; year--) { <option selected="@(year == ViewBag.Year)">@year</option> }</select></div></div>
+    <div class="table-responsive"><table data-leave-grid="balances" class="table table-striped"><thead><tr><th>Employee</th><th>Department</th><th>Leave type</th><th>This year</th><th>Carried over</th><th>Adjusted</th><th>Used</th><th>Pending</th><th>Left</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/leave.js" asp-append-version="true"></script>
