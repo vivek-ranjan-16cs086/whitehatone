@@ -4,24 +4,22 @@
     --action-radius: var(--radius);
     --ink: #20212b;
     --muted: #646774;
-    --line: #dde0ee;
-    --brand: #1531a9;
-    --brand-hover: #102688;
+    --line: #e0e2eb;
+    --brand: #0c1c66;
+    --brand-hover: #070f3c;
     --brand-dark: #0c1c66;
-    /* The gradient ends beyond the edge, so white text stays readable on all of it. */
-    --brand-gradient: linear-gradient(100deg,#1531a9 0%,#0086d3 135%);
-    --action: var(--brand-gradient);
-    --action-hover: linear-gradient(100deg,#102688 0%,#0071b8 135%);
+    --action: var(--brand);
+    --action-hover: var(--brand-hover);
     --action-ink: #ffffff;
     --red: #d71920;
     --red-hover: #b3141a;
     --surface: #f3f4f8;
-    --surface-strong: #dfe5f7;
-    /* Attendance: present is blue, waiting or partial is sky blue, absent is red. */
-    --present: #7f9bf0;
-    --present-ink: #102688;
+    --surface-strong: #e3e6f3;
+    /* Attendance: present is the brand blue with white text, waiting or partial is a pale tint of it, absent is red. */
+    --present: #0c1c66;
+    --present-ink: #0c1c66;
     --absent: #efd6d9;
-    --pending: #b9e3f8;
+    --pending: #d1d6eb;
     --neutral: #e7e8ec;
     --card-shadow: 0 2px 6px #252c5412;
     --ui-font: "Segoe UI", Arial, Helvetica, sans-serif;

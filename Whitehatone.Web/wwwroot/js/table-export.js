@@ -102,7 +102,7 @@
             if (!header && y + tall > height - margin) return false;
             let x = margin;
             cells.forEach((lines, i) => {
-                if (header) { draw.fillStyle = "#eef1fb"; draw.fillRect(x, y, widths[i], tall); }
+                if (header) { draw.fillStyle = "#f0f2f9"; draw.fillRect(x, y, widths[i], tall); }
                 draw.strokeStyle = "#cfd5e4"; draw.lineWidth = .5; draw.strokeRect(x, y, widths[i], tall);
                 draw.fillStyle = "#20212b"; lines.forEach((text, n) => draw.fillText(text, x + pad, y + pad + 8 + n * line));
                 x += widths[i];
@@ -113,7 +113,7 @@
         function begin() {
             draw.setTransform(scale, 0, 0, scale, 0, 0);
             draw.fillStyle = "white"; draw.fillRect(0, 0, width, height);
-            draw.fillStyle = "#1531a9"; draw.font = '600 14px "Segoe UI",Arial,sans-serif'; draw.fillText(title, margin, margin + 8);
+            draw.fillStyle = "#0c1c66"; draw.font = '600 14px "Segoe UI",Arial,sans-serif'; draw.fillText(title, margin, margin + 8);
             y = margin + 20;
             row(rows[0], true);
         }
