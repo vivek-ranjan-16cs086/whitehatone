@@ -74,7 +74,7 @@ main footer { padding:var(--space); justify-content:space-between; }
 #punch-checks li strong { font-size:11.5px; }
 #punch-checks li[data-state="passed"] { background:#ecfdf5; border-color:#86dcb7; color:#166534; }
 #punch-checks li[data-state="failed"] { background:#fff1f2; border-color:#fca5a5; color:#b91c1c; }
-#punch-checks li[data-state="skipped"] { background:#f1f5f9; color:#64748b; }
+#punch-checks li[data-state="skipped"] { background:#f4f5fc; color:#64748b; }
 .attendance-camera-stage { position:relative; min-width:0; }
 .attendance-camera-stage[data-complete="true"] #camera-viewport { display:none; }
 .attendance-camera-stage[data-complete="true"] .punch-success {
@@ -355,8 +355,8 @@ main footer { padding:var(--space); justify-content:space-between; }
 .my-attendance-punch #camera-step { font-size:23px; line-height:1.3; color:#f5f6f8; }
 .my-attendance-punch #camera-status { color:#c0c5ce; font-size:14px; line-height:1.6; }
 .my-attendance-punch .camera-actions { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:8px; }
-.my-attendance-punch #gps #punch-button { width:auto; flex:0 0 auto; min-width:128px; min-height:38px; padding:8px 18px; border-radius:var(--action-radius)!important; font-size:14px; background:var(--green-action); }
-.my-attendance-punch #gps #punch-button:hover:enabled { background:var(--green-ink); }
+.my-attendance-punch #gps #punch-button { width:auto; flex:0 0 auto; min-width:128px; min-height:38px; padding:8px 18px; border-radius:var(--action-radius)!important; font-size:14px; color:white; background:var(--green-action); }
+.my-attendance-punch #gps #punch-button:hover:enabled { color:white; background:var(--green-ink); }
 .my-attendance-punch #gps #cancel-camera { position:static; width:auto; min-height:38px; padding-inline:16px; color:#f1f3f5; background:#292d33; border-color:#444952; }
 .my-attendance-punch #camera-viewport[data-state="idle"] { border-color:#343941; }
 .my-attendance-punch .camera-viewport:is([data-state="idle"],[data-state="failed"]) .camera-frame-status { top:auto; bottom:18px; left:50%; transform:translateX(-50%); color:#b2bac6; background:#22262c; text-align:center; font-size:12px; max-width:calc(100% - 24px); }
@@ -396,7 +396,7 @@ main footer { padding:var(--space); justify-content:space-between; }
 }
 
 /* Employee attendance overview */
-.employee-attendance-home { --home-lavender:#e8f1f5; --home-green:#68ad5c; max-width:1120px; margin:0 auto; }
+.employee-attendance-home { --home-lavender:#eceffa; --home-green:#68ad5c; max-width:1120px; margin:0 auto; }
 .attendance-home-intro { display:flex; align-items:center; gap:14px; padding:20px; margin-bottom:16px; background:var(--home-lavender); border:1px solid var(--line); border-radius:var(--radius); }
 .attendance-home-intro > div { flex:1; min-width:0; }
 .attendance-home-intro h1 { font-size:clamp(20px,2.2vw,24px); font-weight:750; line-height:1.2; overflow-wrap:anywhere; }
@@ -553,7 +553,7 @@ body:has(#gps[data-dashboard]:not([hidden])) { overflow:hidden; }
     .my-attendance-punch #gps[data-dashboard] #punch-checks strong { display:block; font-size:11px; color:inherit; }
     .my-attendance-punch #gps[data-dashboard] #punch-checks li[data-state="passed"] { background:#ecfdf5; border-color:#86dcb7; color:#166534; }
     .my-attendance-punch #gps[data-dashboard] #punch-checks li[data-state="failed"] { background:#fff1f2; border-color:#fca5a5; color:#b91c1c; }
-    .my-attendance-punch #gps[data-dashboard] #punch-checks li[data-state="skipped"] { background:#f1f5f9; color:#64748b; }
+    .my-attendance-punch #gps[data-dashboard] #punch-checks li[data-state="skipped"] { background:#f4f5fc; color:#64748b; }
     .my-attendance-punch #gps[data-dashboard] #punch-checks li:is([data-state="passed"],[data-state="failed"]) strong::before { display:none; }
     .my-attendance-punch #gps[data-dashboard] .attendance-capture-details {
         position:relative;

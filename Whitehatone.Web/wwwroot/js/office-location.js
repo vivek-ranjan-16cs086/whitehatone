@@ -119,8 +119,8 @@
                 center: center || { lat: 22.6, lng: 79 },
                 zoom: center ? 17 : 5, streetViewControl: false
             });
-            const options = { map, clickable: false, visible: false, strokeColor: "#1b5577",
-                fillColor: "#1b5577", strokeWeight: 2 };
+            const options = { map, clickable: false, visible: false, strokeColor: "#4052b6",
+                fillColor: "#4052b6", strokeWeight: 2 };
             area = new google.maps.Circle({ ...options, fillOpacity: 0.15 });
             point = new google.maps.Circle({ ...options, radius: 4, fillOpacity: 1 });
             map.addListener("click", event => {

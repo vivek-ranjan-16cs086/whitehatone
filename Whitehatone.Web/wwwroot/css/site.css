@@ -15,10 +15,12 @@ body {
 }
 
 .btn-primary {
-  --bs-btn-bg: var(--brand);
-  --bs-btn-border-color: var(--brand);
-  --bs-btn-hover-bg: var(--brand-hover);
-  --bs-btn-hover-border-color: var(--brand-hover);
+  --bs-btn-bg: var(--action);
+  --bs-btn-color: var(--action-ink);
+  --bs-btn-hover-color: var(--action-ink);
+  --bs-btn-border-color: var(--action);
+  --bs-btn-hover-bg: var(--action-hover);
+  --bs-btn-hover-border-color: var(--action-hover);
 }
 
 @media (min-width: 768px) {

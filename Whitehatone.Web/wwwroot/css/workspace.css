@@ -9,9 +9,9 @@ h1{margin:0;font-size:21px;line-height:1.4;font-weight:400}
 p{color:#50617b;margin:10px 0 30px}
 label{display:block;font-weight:700;margin:20px 0 7px;font-size:14px}
 input,button{font:inherit;width:100%;padding:13px 16px;border:1px solid var(--line);color:inherit}
-button{background:var(--brand);color:white;cursor:pointer;font-weight:700;border-color:transparent}
+button{background:var(--action);color:var(--action-ink);cursor:pointer;font-weight:700;border-color:transparent}
 
-button:hover{background:var(--brand-hover)}
+button:hover{background:var(--action-hover)}
 :focus-visible{outline:3px solid #5b9bd0;outline-offset:2px}
 :disabled{cursor:not-allowed;opacity:.65}
 .notice,.validation-summary-errors,.field-validation-error{font-size:14px;color:#903d20}
@@ -44,7 +44,7 @@ button:hover{background:var(--brand-hover)}
     color: var(--brand);
 }
 .login-brand svg { width: 30px; height: 30px; }
-.login-brand span span { color: #ff0000; }
+.login-brand span span { color: var(--brand-dark); }
 .login-page section {
     width: min(378px, 100%);
     border: 0;
@@ -72,8 +72,8 @@ button:hover{background:var(--brand-hover)}
     font-size: 12px;
     text-align: left;
 }
-.login button { background: var(--brand); padding: 6px; font-size: 14px; }
-.login button:hover:enabled { background: var(--brand-hover); }
+.login button { background: var(--action); padding: 6px; font-size: 14px; }
+.login button:hover:enabled { background: var(--action-hover); }
 .login details { margin-top: 40px; font-size: 13px; }
 .login summary { cursor: pointer; color: #576580; list-style: none; }
 .login summary::-webkit-details-marker { display: none; }
