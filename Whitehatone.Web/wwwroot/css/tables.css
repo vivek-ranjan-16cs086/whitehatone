@@ -288,7 +288,7 @@ main footer { padding:var(--space); justify-content:space-between; }
 .employee-welcome p { color:var(--muted); font-size:13px; line-height:1.4; }
 .employee-modules { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px; }
 .employee-module { display:flex; align-items:center; gap:12px; min-height:88px; padding:15px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); color:var(--ink); }
-.employee-module:hover { background:#f4faf8; border-color:#a5cfc4; }
+.employee-module:hover { background:#f3f8fc; border-color:#9dc0de; }
 .employee-module-icon { display:grid; place-items:center; width:44px; height:44px; flex:none; border-radius:var(--radius); background:var(--surface); color:var(--brand); }
 .employee-module-icon svg { width:23px; height:23px; }
 .employee-module strong,.employee-module small { display:block; line-height:1.4; }
@@ -396,7 +396,7 @@ main footer { padding:var(--space); justify-content:space-between; }
 }
 
 /* Employee attendance overview */
-.employee-attendance-home { --home-lavender:#edf6f3; --home-green:#68ad5c; max-width:1120px; margin:0 auto; }
+.employee-attendance-home { --home-lavender:#ebf3fa; --home-green:#68ad5c; max-width:1120px; margin:0 auto; }
 .attendance-home-intro { display:flex; align-items:center; gap:14px; padding:20px; margin-bottom:16px; background:var(--home-lavender); border:1px solid var(--line); border-radius:var(--radius); }
 .attendance-home-intro > div { flex:1; min-width:0; }
 .attendance-home-intro h1 { font-size:clamp(20px,2.2vw,24px); font-weight:750; line-height:1.2; overflow-wrap:anywhere; }

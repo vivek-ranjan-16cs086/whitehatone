@@ -12,7 +12,7 @@ input,button{font:inherit;width:100%;padding:13px 16px;border:1px solid var(--li
 button{background:var(--brand);color:white;cursor:pointer;font-weight:700;border-color:transparent}
 
 button:hover{background:var(--brand-hover)}
-:focus-visible{outline:3px solid #5fae9d;outline-offset:2px}
+:focus-visible{outline:3px solid #5b9bd0;outline-offset:2px}
 :disabled{cursor:not-allowed;opacity:.65}
 .notice,.validation-summary-errors,.field-validation-error{font-size:14px;color:#903d20}
 .notice{padding:12px;background:#fff5eb;}

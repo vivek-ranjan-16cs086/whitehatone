@@ -8,18 +8,18 @@
 #overview main .heading h2 { font-size:16px; font-weight:650; color:#232c4b; margin:0; }
 #overview main .heading .primary { border-radius:var(--radius); padding:9px 13px; font-weight:600; font-size:12px; text-decoration:none; }
 #overview main table td { vertical-align:middle; }
-#overview main table th { font-size:11px; font-weight:600; color:#56637f; background:#f5f9f8; }
+#overview main table th { font-size:11px; font-weight:600; color:#56637f; background:#f4f7fb; }
 #overview main table td small { color:#75809a; }
-#overview main table tr:hover td { background:#f8fbfa; }
+#overview main table tr:hover td { background:#f8fafc; }
 #overview main table .ui-action, #overview main .ui-action {
     display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:500;
     text-decoration:none; white-space:nowrap; padding:6px 9px; border-radius:var(--radius);
 }
 #overview main table td .ui-action {
-    background:#edf6f3; color:#0f6b5c; border:1px solid #d3e8e1; margin:2px;
+    background:#ebf3fa; color:#004c8f; border:1px solid #cfe0ef; margin:2px;
     min-height:31px; box-shadow:none;
 }
-#overview main table td .ui-action:hover { background:#dcefe9; border-color:#a5cfc4; }
+#overview main table td .ui-action:hover { background:#dbe9f5; border-color:#9dc0de; }
 #overview main table .ui-icon { width:14px; height:14px; flex-basis:14px; }
 #overview main .table-responsive { padding:0 18px 14px; }
 #overview main .dt-container { font-size:12px; padding:14px 0 0; }
@@ -36,7 +36,7 @@
 .dt-ordering-asc .dt-column-order::before { content:"↑"; }
 .dt-ordering-desc .dt-column-order::before { content:"↓"; }
 .dt-column-header { display:flex; justify-content:space-between; align-items:center; gap:6px; }
-.dt-processing { padding:12px; color:var(--brand); background:#edf6f3; border-radius:var(--radius); }
+.dt-processing { padding:12px; color:var(--brand); background:#ebf3fa; border-radius:var(--radius); }
 .ui-badge { display:inline-flex; padding:4px 8px; border-radius:var(--radius); font-size:11px; font-weight:600; background:#eef6f2; color:#247453; }
 .ui-badge-pending { background:#fff6e8; color:#986719; }
 #overview main .btn { border-radius:var(--radius); font-size:12px; }
@@ -134,10 +134,10 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .ui-confirm p { margin:0 0 24px; color:#59657c; font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
 .ui-confirm-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; }
 .ui-confirm-actions button { justify-content:center; min-width:104px; min-height:40px; padding:8px 18px; border-radius:var(--radius); color:white; font-size:14px; font-weight:600; }
-.ui-confirm-yes, .ui-confirm-yes:hover { background:#0f6b5c; color:white; }
+.ui-confirm-yes, .ui-confirm-yes:hover { background:#004c8f; color:white; }
 .ui-confirm-no, .ui-confirm-no:hover { background:#c9303b; color:white; }
 .ui-confirm-actions button:hover { filter:brightness(.9); }
-.ui-confirm-actions button:focus-visible { outline:3px solid #5fae9d; outline-offset:3px; }
+.ui-confirm-actions button:focus-visible { outline:3px solid #5b9bd0; outline-offset:3px; }
 @media(max-width:660px) {
     #overview main .module-toolbar { padding:12px 10px; }
     .module-toolbar .module-search { flex:1 1 100%; max-width:none; order:1; }
@@ -160,10 +160,10 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #overview main .role-access table { width:100%; margin:0; border-collapse:separate; border-spacing:0; }
 #overview main .role-access :is(th,td) { height:30px; padding:3px 10px; border:0; border-bottom:1px solid #edf0f7; background:white; font-size:12.5px; text-align:left; }
 #overview main .role-access th:first-child { color:var(--ink); font-weight:500; }
-#overview main .role-access thead th { position:sticky; top:0; z-index:1; height:36px; background:#f5f9f8; color:#46536b; font-weight:600; }
-#overview main .role-access .role-access-group :is(th,td) { background:#eff6f3; }
+#overview main .role-access thead th { position:sticky; top:0; z-index:1; height:36px; background:#f4f7fb; color:#46536b; font-weight:600; }
+#overview main .role-access .role-access-group :is(th,td) { background:#edf3f9; }
 #overview main .role-access .role-access-group th { color:var(--brand); font-weight:700; }
-#overview main .role-access tbody tr:hover :is(th,td) { background:#f4faf8; }
+#overview main .role-access tbody tr:hover :is(th,td) { background:#f3f8fc; }
 .role-access thead label { display:inline-flex; align-items:center; gap:5px; margin:0; cursor:pointer; }
 .role-access input[type=checkbox] { width:17px; height:17px; min-height:0; margin:0; vertical-align:middle; accent-color:var(--brand); cursor:pointer; }
 .role-access fieldset:disabled input { cursor:default; }
@@ -252,7 +252,7 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .page-breadcrumb li + li::before { content:none; }
 .page-breadcrumb :is(a,span) { min-height:30px; padding:4px 20px 4px 24px; border:0; border-radius:0; background:var(--brand); color:white; clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%,10px 50%); }
 .page-breadcrumb li:first-child > * { padding-left:14px; border-radius:var(--radius) 0 0 var(--radius); clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%); }
-.page-breadcrumb li:last-child > * { padding-right:14px; border-radius:0 var(--radius) var(--radius) 0; background:#2f8d7b; clip-path:polygon(0 0,100% 0,100% 100%,0 100%,10px 50%); }
+.page-breadcrumb li:last-child > * { padding-right:14px; border-radius:0 var(--radius) var(--radius) 0; background:#1f6fb5; clip-path:polygon(0 0,100% 0,100% 100%,0 100%,10px 50%); }
 .page-breadcrumb a:hover { background:var(--brand-hover); color:white; }
 .page-breadcrumb a:focus-visible { outline:2px solid white; outline-offset:-4px; }
 .module-tools { gap:0; }

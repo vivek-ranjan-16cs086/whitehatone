@@ -4,11 +4,11 @@
     --action-radius: var(--radius);
     --ink: #20212b;
     --muted: #646774;
-    --line: #dfe7e4;
-    --brand: #0f6b5c;
-    --brand-hover: #0b5347;
-    --surface: #f2f7f5;
-    --surface-strong: #dfeee9;
+    --line: #dde5ed;
+    --brand: #004c8f;
+    --brand-hover: #003a6e;
+    --surface: #f2f6fa;
+    --surface-strong: #e0ebf5;
     --green: #6bab59;
     --green-ink: #28552a;
     --green-action: #4a873e;

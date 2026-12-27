@@ -145,7 +145,7 @@ Role management should follow the reference’s compact **Modules** and **Operat
 - Maintain a short module registry containing the display name, navigation group, URL, icon, and sort order. Do not expose technical controller or route names.
 - Provide one compact Operations/Permissions screen where an administrator selects a role and assigns module actions in a grouped matrix.
 - The permission matrix has only the columns **All**, **View**, **Create**, **Edit**, and **Delete**, in equal centered columns with one box per cell and a dash where an action does not exist. Do not add Approve or Export columns. Each heading has its box directly below it, each group row has a box per column, and module names are indented under their group. SuperAdmin is never listed in the role dropdown and is the only system role; no other role can be protected.
-- The brand colour is deep green (`--brand` in `radius.css`), with a gold accent and one tint per module in the sidebar. Do not bring back the former indigo or blue.
+- The brand colours follow HDFC Bank: blue `#004C8F` (`--brand` in `radius.css`) for the sidebar, buttons and links, and red `#ED232A` as the accent of the selected sidebar entry. Do not bring back the former indigo, green or gold.
 - Active or inactive is always one `Active` checkbox on forms, stored as true or false, never a dropdown.
 - Employee IDs are generated on save as `EMP-` and five digits and are never typed in. Existing IDs are kept.
 - The latitude and longitude of a branch are read-only and come from Use my location or Google Maps. An inactive branch keeps its employees and their attendance but takes nobody new.

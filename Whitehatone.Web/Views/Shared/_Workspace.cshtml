@@ -7,6 +7,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <partial name="_Favicon" />
     <title>@ViewData["Title"] · Whitehatone</title>
     <link rel="stylesheet" href="~/css/radius.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true">
@@ -16,7 +17,7 @@
     @if (!isLogin)
     {
         <header>
-        <div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="5" fill="#0f6b5c"/><path d="M7 11l5 15 6-12 6 12 5-15" stroke="#fff" stroke-width="3.4" fill="none" stroke-linejoin="round"/></svg>Whitehatone</div>
+        <div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="5" fill="#004c8f"/><path d="M7 11l5 15 6-12 6 12 5-15" stroke="#fff" stroke-width="3.4" fill="none" stroke-linejoin="round"/></svg>Whitehatone</div>
         @if (User.Identity?.IsAuthenticated == true)
         {
             <form method="post" action="/logout" asp-antiforgery="true"><button class="quiet">Sign out</button></form>
