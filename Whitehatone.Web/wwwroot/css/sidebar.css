@@ -12,7 +12,7 @@
 #rail nav { flex:1; min-height:0; overflow-y:auto; padding:10px 0 14px; scrollbar-width:thin; scrollbar-color:#ffffff30 transparent; }
 
 /* A group and a single page look the same: icon tile, name, and a red bar when they are current. */
-#rail nav :is(summary,.nav-direct) { position:relative; gap:12px; min-height:42px; margin:0; padding:5px 16px; border:0; border-radius:0; color:var(--text); font-size:12px; font-weight:600; transition:background .15s,color .15s; }
+#rail nav :is(summary,.nav-direct) { position:relative; gap:12px; min-height:50px; margin:0; padding:5px 16px; border:0; border-radius:0; color:var(--text); font-size:12px; font-weight:600; transition:background .15s,color .15s; }
 #rail nav :is(summary,.nav-direct):hover { background:#ffffff12; color:white; }
 #rail nav :is(summary,.nav-direct) .ui-icon { margin:0; width:26px; height:26px; flex:0 0 26px; padding:6px; border-radius:var(--radius); background:#ffffff1c; color:white; opacity:1; transition:background .15s,color .15s; }
 #rail nav details[open] > summary { color:white; }
