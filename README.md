@@ -72,6 +72,23 @@ See Whitehatone.Api/Whitehatone.Api.http for JSON examples.
 | POST /api/v1/auth/login | Email and password. Returns accessToken, tokenType and expiresIn. |
 | GET /api/v1/me | Authorization header with Bearer access token. Returns user ID and email. |
 
+An employee's own pages. The employee is read from the token, and each route answers 403
+when its page is switched off for the employee's role under Access Management > Permissions.
+
+| Route | Permission |
+| --- | --- |
+| GET /api/v1/me/pages | Always. Which of the pages below are switched on. |
+| GET /api/v1/attendance/me | Always. The app needs it to start. |
+| POST /api/v1/attendance/me/punch-time, punch-location, punch-frames, punches | Record attendance |
+| GET /api/v1/attendance/me/history, dashboard | Attendance history |
+| GET /api/v1/attendance/me/shift | My shift |
+| GET /api/v1/leave/me | My leave: types with balance, requests, holidays |
+| POST /api/v1/leave/me | My leave: `{"policyId":1,"startDate":"2027-01-11","endDate":"2027-01-12","reason":"Family event"}` |
+| POST /api/v1/leave/me/{id}/cancel | My leave: only a pending request |
+| GET /api/v1/salary/me, /salary/me/{id} | My payslips: final ones only |
+| GET, PUT /api/v1/account/me | Profile & photo: `{"displayName":"Asha","phone":"9876543210"}` |
+| PUT, DELETE /api/v1/account/me/photo | Profile & photo: `{"photo":"<base64 of a 256 x 256 PNG>"}` |
+
 Passwords require 12 to 128 characters with uppercase, lowercase, number and symbol.
 Tokens expire after 15 minutes. Registration is disabled when the shared invite is unset.
 Remove or rotate the invitation after onboarding. Never embed it in client code.

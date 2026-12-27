@@ -336,7 +336,8 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
     {
         var today = Today;
         var start = from ?? new DateOnly(today.Year, today.Month, 1);
-        var end = to ?? start.AddDays(DateTime.DaysInMonth(start.Year, start.Month) - 1);
+        var monthEnd = start.AddDays(DateTime.DaysInMonth(start.Year, start.Month) - 1);
+        var end = to ?? (monthEnd < today ? monthEnd : today);
         return new(await Profile(userId), await History(userId, start, end));
     }
 

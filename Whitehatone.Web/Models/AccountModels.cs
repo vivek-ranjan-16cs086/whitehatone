@@ -23,20 +23,6 @@ public sealed class PasswordChange
     public string ConfirmPassword { get; set; } = "";
 }
 
-public sealed record AccountDisplay(string? Name, string? Photo)
-{
-    public const string NameKey = "whitehat:display-name";
-    public const string PhotoKey = "whitehat:avatar";
-
-    public static async Task<AccountDisplay> Load(Accounts db, string userId)
-    {
-        var claims = await db.UserClaims.AsNoTracking().Where(c => c.UserId == userId &&
-            (c.ClaimType == NameKey || c.ClaimType == PhotoKey)).ToListAsync();
-        return new(claims.FirstOrDefault(c => c.ClaimType == NameKey)?.ClaimValue,
-            claims.FirstOrDefault(c => c.ClaimType == PhotoKey)?.ClaimValue);
-    }
-}
-
 public static class WebSession
 {
     public static async Task Validate(Microsoft.AspNetCore.Authentication.Cookies.CookieValidatePrincipalContext context)

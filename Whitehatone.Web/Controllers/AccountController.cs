@@ -18,13 +18,7 @@ public class AccountController(Accounts db, UserManager<IdentityUser> users) : C
 {
     private async Task<bool> Save(IdentityUser user, string key, string? value)
     {
-        var entries = await db.UserClaims.Where(c => c.UserId == user.Id && c.ClaimType == key).ToListAsync();
-        db.UserClaims.RemoveRange(entries);
-        if (value != null) db.UserClaims.Add(new IdentityUserClaim<string> {
-            UserId = user.Id, ClaimType = key, ClaimValue = value
-        });
-        var result = await users.UpdateAsync(user);
-        if (!result.Succeeded)
+        if (!await AccountDisplay.Save(db, users, user, key, value))
         {
             ModelState.AddModelError("", "Could not save changes. Refresh the page and try again.");
             return false;
@@ -73,10 +67,7 @@ public class AccountController(Accounts db, UserManager<IdentityUser> users) : C
                 using var buffer = new MemoryStream();
                 await image.CopyToAsync(buffer);
                 var bytes = buffer.ToArray();
-                if (bytes.AsSpan(0, 16).SequenceEqual(Convert.FromHexString("89504E470D0A1A0A0000000D49484452"))
-                    && BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(16)) == 256
-                    && BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(20)) == 256
-                    && bytes.AsSpan(bytes.Length - 12).SequenceEqual(Convert.FromHexString("0000000049454E44AE426082")))
+                if (AccountDisplay.ValidPhoto(bytes))
                     value = Convert.ToBase64String(bytes);
             }
             if (value == null)

@@ -773,5 +773,158 @@ static class HttpChecks
             !(await expired.Content.ReadAsStringAsync()).Contains("action=\"/login\"")) throw new Exception("Session invalidation");
         await Post("/login", new() { ["Email"]=email, ["Password"]=next });
         if (!(await http.GetStringAsync("/dashboard")).Contains("Example User")) throw new Exception("New login");
+        await OwnPageApi(app);
+    }
+    // Every API of the employee's own pages, with the token of every kind of role.
+    private static async Task OwnPageApi(WebApplication app)
+    {
+        const string password = "ExampleOnly!230", api = "/api/v1/";
+        string[] names = ["super", "hrmanager", "writer", "developer", "norole"];
+        var ids = new Dictionary<string, int>();
+        var clients = new Dictionary<string, HttpClient>();
+        int writerRole = 0, policyId, slipOfWriter = 0, draftOfWriter = 0;
+        var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(330)).DateTime);
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Accounts>();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+            var attendance = scope.ServiceProvider.GetRequiredService<Attendance>();
+            var officeId = await db.Set<Office>().Where(o => o.Active).Select(o => o.Id).FirstAsync();
+            var shiftId = await db.Set<Shift>().Select(s => s.Id).FirstAsync();
+            foreach (var name in names)
+            {
+                var user = new IdentityUser { Email = name + "@roles.example.org", UserName = name + "@roles.example.org" };
+                if (!(await users.CreateAsync(user, password)).Succeeded) throw new Exception("Test account " + name);
+                if (name is "super" or "hrmanager") await users.AddToRoleAsync(user, name == "super" ? "SuperAdmin" : "HR");
+                await attendance.AddEmployee(new(user.Email, name, "Roles", "Tester", officeId, shiftId));
+                ids[name] = await db.Set<Employee>().Where(e => e.UserId == user.Id).Select(e => e.Id).SingleAsync();
+            }
+            var policy = new LeavePolicy { Name = "Role test leave", DaysPerYear = 12, Prorate = false, FromYear = today.Year };
+            var run = new SalaryRun { Company = "Role test", Month = new(2026, 1, 1), Status = SalaryRun.Final };
+            var draft = new SalaryRun { Company = "Role test", Month = new(2026, 2, 1), Status = SalaryRun.Draft };
+            db.AddRange(policy, run, draft);
+            await db.SaveChangesAsync();
+            policyId = policy.Id;
+            foreach (var name in names) db.Add(new Payslip { RunId = run.Id, EmployeeId = ids[name], Month = run.Month, Name = name, MonthDays = 31, Basic = 1000, Net = 1000 });
+            var hiddenDraft = new Payslip { RunId = draft.Id, EmployeeId = ids["writer"], Month = draft.Month, Name = "writer", MonthDays = 28, Net = 5 };
+            db.Add(hiddenDraft);
+            await db.SaveChangesAsync();
+            slipOfWriter = await db.Set<Payslip>().Where(s => s.EmployeeId == ids["writer"] && s.RunId == run.Id).Select(s => s.Id).SingleAsync();
+            draftOfWriter = hiddenDraft.Id;
+            foreach (var name in new[] { "writer", "developer" })
+            {
+                var role = new AccessRecord { Page = "roles", Name = "Api " + name, Code = "api-" + name, Revision = 1 };
+                db.Add(role);
+                await db.SaveChangesAsync();
+                db.Add(new AccessRecord { Page = "employee-roles", Name = name, Code = "api-" + name, EmployeeId = ids[name], RoleId = role.Id, Revision = 1 });
+                if (name == "writer") writerRole = role.Id;
+            }
+            await db.SaveChangesAsync();
+        }
+        foreach (var name in names)
+        {
+            clients[name] = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+            var login = await clients[name].PostAsJsonAsync(api + "auth/login", new { email = name + "@roles.example.org", password });
+            clients[name].DefaultRequestHeaders.Authorization = new("Bearer", (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString());
+        }
+        using var nobody = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        using var forged = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        var genuine = clients["super"].DefaultRequestHeaders.Authorization!.Parameter!;
+        forged.DefaultRequestHeaders.Authorization = new("Bearer", genuine[..genuine.LastIndexOf('.')] + ".AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+
+        // The status when the page is on. Requests with deliberately wrong content answer 400, which shows that they were let through.
+        var history = $"attendance/me/history?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}";
+        (string Page, string Method, string Path, object? Body, int Status)[] routes =
+        [
+            ("", "GET", "me", null, 200), ("", "GET", "me/pages", null, 200), ("", "GET", "attendance/me", null, 200),
+            ("own-attendance", "POST", "attendance/me/punch-time", new { requestId = Guid.NewGuid(), checkIn = false }, 400),
+            ("own-attendance", "POST", "attendance/me/punch-location", new { latitude = 1.0, longitude = 1.0 }, 400),
+            ("own-attendance", "POST", "attendance/me/punch-frames", new { requestId = Guid.NewGuid(), checkIn = true, frame = "AA==" }, 400),
+            ("own-attendance", "POST", "attendance/me/punches", new { requestId = Guid.NewGuid(), checkIn = false, latitude = 1.0, longitude = 1.0 }, 400),
+            ("own-history", "GET", history, null, 200), ("own-history", "GET", "attendance/me/dashboard", null, 200),
+            ("own-shift", "GET", "attendance/me/shift", null, 200),
+            ("own-leave", "GET", "leave/me", null, 200), ("own-leave", "POST", "leave/me", new { policyId = 999999, startDate = today, endDate = today, reason = "x" }, 400),
+            ("own-leave", "POST", "leave/me/999999/cancel", null, 400),
+            ("own-payslips", "GET", "salary/me", null, 200), ("own-payslips", "GET", "salary/me/999999", null, 404),
+            ("own-profile", "GET", "account/me", null, 200), ("own-profile", "PUT", "account/me", new { displayName = " " }, 400),
+            ("own-profile", "PUT", "account/me/photo", new { photo = "AA==" }, 400), ("own-profile", "DELETE", "account/me/photo", null, 204)
+        ];
+        // A new own route has to be added to this list.
+        var mapped = app.Services.GetRequiredService<Microsoft.AspNetCore.Routing.EndpointDataSource>().Endpoints.OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>()
+            .Select(e => e.RoutePattern.RawText!.Trim('/')).Where(p => Regex.IsMatch(p, "^api/v1/(me|[a-z]+/me)(/|$)") && !p.Contains("enrollment")).Distinct().Order().ToArray();
+        var covered = routes.Select(r => "api/v1/" + Regex.Replace(r.Path.Split('?')[0], "999999", "{id:int}")).Distinct().Order().ToArray();
+        if (!mapped.SequenceEqual(covered)) throw new Exception("API routes without a role check: " + string.Join(", ", mapped.Except(covered).Concat(covered.Except(mapped))));
+
+        async Task<HttpResponseMessage> Send(HttpClient client, string method, string path, object? body)
+        {
+            using var request = new HttpRequestMessage(new HttpMethod(method), api + path);
+            if (body != null) request.Content = JsonContent.Create(body);
+            return await client.SendAsync(request);
+        }
+        async Task Verify(string who, HttpClient client, Func<string, int, int> expected)
+        {
+            foreach (var route in routes)
+            {
+                using var reply = await Send(client, route.Method, route.Path, route.Body);
+                if ((int)reply.StatusCode != expected(route.Page, route.Status))
+                    throw new Exception($"{who}: {route.Method} {route.Path} answered {(int)reply.StatusCode}, expected {expected(route.Page, route.Status)}. {await reply.Content.ReadAsStringAsync()}");
+            }
+        }
+        async Task SwitchOff(params string[] pages)
+        {
+            using var scope = app.Services.CreateScope();
+            var changes = scope.ServiceProvider.GetRequiredService<AccessChanges>();
+            var root = (await scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync("super@roles.example.org"))!.Id;
+            var now = (await changes.RoleAccess(root, writerRole))!;
+            await changes.SaveRoleAccess(root, writerRole, new(now.Version, [..PermissionCatalog.OwnPages.Where(p => !pages.Contains(p.Key)).Select(p => p.Key + "/View")]));
+        }
+        await Verify("No token", nobody, (_, _) => 401);
+        await Verify("Forged token", forged, (_, _) => 401);
+        foreach (var name in names) await Verify(name, clients[name], (_, on) => on);
+        foreach (var page in PermissionCatalog.OwnPages.Select(p => p.Key))
+        {
+            // The same token is used, so a change of the role works without signing in again.
+            await SwitchOff(page);
+            await Verify("Writer without " + page, clients["writer"], (p, on) => p == page ? 403 : on);
+            var pages = await clients["writer"].GetFromJsonAsync<Dictionary<string, bool>>(api + "me/pages");
+            if (pages!.Count != 6 || pages.Any(p => p.Value == (p.Key == page))) throw new Exception("Page list without " + page);
+        }
+        await SwitchOff([..PermissionCatalog.OwnPages.Select(p => p.Key)]);
+        await Verify("Writer without any page", clients["writer"], (p, on) => p == "" ? on : 403);
+        foreach (var name in names.Where(n => n != "writer")) await Verify(name + " beside a restricted role", clients[name], (_, on) => on);
+        await SwitchOff();
+        await Verify("Writer again", clients["writer"], (_, on) => on);
+
+        // Real use, and nobody reaches the records of somebody else, whatever the role.
+        var writer = clients["writer"];
+        var date = today.AddDays(20) is var later && later.Year == today.Year ? later : today;
+        var applied = await Send(writer, "POST", "leave/me", new { policyId, startDate = date, endDate = date, reason = "Family event" });
+        if (!applied.IsSuccessStatusCode) throw new Exception("Leave application: " + await applied.Content.ReadAsStringAsync());
+        var request = (await applied.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+        foreach (var name in names.Where(n => n != "writer"))
+        {
+            if ((int)(await Send(clients[name], "POST", $"leave/me/{request}/cancel", null)).StatusCode != 400) throw new Exception(name + " cancelled the leave of somebody else.");
+            if ((await clients[name].GetStringAsync(api + "leave/me")).Contains("Family event")) throw new Exception(name + " sees the leave of somebody else.");
+            if ((int)(await Send(clients[name], "GET", "salary/me/" + slipOfWriter, null)).StatusCode != 404) throw new Exception(name + " opened the payslip of somebody else.");
+        }
+        var mine = await writer.GetFromJsonAsync<JsonElement>(api + "leave/me");
+        if (mine.GetProperty("requests")[0].GetProperty("status").GetString() != "Pending" || !mine.GetProperty("types").EnumerateArray().Any(t => t.GetProperty("policyId").GetInt32() == policyId && t.GetProperty("left").GetDecimal() <= 12)) throw new Exception("Own leave: " + mine);
+        if ((int)(await Send(writer, "POST", $"leave/me/{request}/cancel", null)).StatusCode != 204) throw new Exception("Cancelling own leave.");
+        var slips = (await writer.GetFromJsonAsync<JsonElement>(api + "salary/me")).GetProperty("slips");
+        if (slips.GetArrayLength() != 1 || (await writer.GetFromJsonAsync<JsonElement>(api + "salary/me/" + slipOfWriter)).GetProperty("net").GetDecimal() != 1000) throw new Exception("Own payslips: " + slips);
+        if ((int)(await Send(writer, "GET", "salary/me/" + draftOfWriter, null)).StatusCode != 404) throw new Exception("A draft payslip is visible.");
+        var png = new byte[60];
+        Convert.FromHexString("89504E470D0A1A0A0000000D494844520000010000000100").CopyTo(png, 0);
+        Convert.FromHexString("0000000049454E44AE426082").CopyTo(png, 48);
+        foreach (var (path, body) in new (string, object)[] { ("account/me", new { displayName = "Asha", phone = "9876543210" }), ("account/me/photo", new { photo = Convert.ToBase64String(png) }) })
+            if ((int)(await Send(writer, "PUT", path, body)).StatusCode != 204) throw new Exception("Saving " + path);
+        var profile = await writer.GetFromJsonAsync<JsonElement>(api + "account/me");
+        if (profile.GetProperty("displayName").GetString() != "Asha" || profile.GetProperty("phone").GetString() != "9876543210" || profile.GetProperty("photo").GetString() != Convert.ToBase64String(png)) throw new Exception("Own profile: " + profile);
+        if ((await clients["developer"].GetStringAsync(api + "account/me")).Contains("Asha")) throw new Exception("The profile of somebody else changed.");
+        // The administration routes stay with Super Admin and HR.
+        foreach (var name in names)
+            if ((int)(await Send(clients[name], "GET", "attendance/admin/directory", null)).StatusCode != (name is "super" or "hrmanager" ? 200 : 403)) throw new Exception(name + " and the administration API.");
+        foreach (var client in clients.Values) client.Dispose();
+        Console.WriteLine($"Own-page API: {routes.Length} requests checked with {names.Length} role tokens, no token and a forged token.");
     }
 }

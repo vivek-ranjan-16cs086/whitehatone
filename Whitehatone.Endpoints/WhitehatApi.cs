@@ -327,6 +327,7 @@ public static class WhitehatApi
         auth.MapPost("/register", Register).Produces(204).Produces(400).Produces(403);
         auth.MapPost("/login", Login).Produces<TokenResponse>().Produces(401);
         api.MapAttendance();
+        api.MapEmployee();
     }
 
     private static async Task<IResult> Register(RegistrationCredentials input, IConfiguration config,

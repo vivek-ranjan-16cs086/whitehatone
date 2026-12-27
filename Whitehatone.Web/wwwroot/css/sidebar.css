@@ -65,3 +65,9 @@
 .page > header summary .avatar { width:30px; height:30px; }
 .page > header :is(#toggle,summary) { background:var(--red); color:white; }
 .page > header :is(#toggle:hover,summary:hover,details[open] summary) { background:var(--red-hover); }
+
+/* The top bar stays in place while the page scrolls. Lists and their menus pass below it; the shade and the menu of a phone open above it. */
+.page > header { position:sticky; top:0; z-index:5; }
+.open .shade { z-index:6; }
+#rail { z-index:7; }
+html { scroll-padding-top:calc(var(--top) + 12px); }

@@ -6,6 +6,157 @@
     "version": "v1"
   },
   "paths": {
+    "/api/v1/me/pages": {
+      "get": {
+        "tags": [
+          "Employee account"
+        ],
+        "summary": "Which of the own pages are switched on for the role of this employee",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/me": {
+      "get": {
+        "tags": [
+          "Employee account"
+        ],
+        "summary": "Display name, phone number and photo (base64 PNG)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Employee account"
+        ],
+        "summary": "Change the display name and phone number",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/me/photo": {
+      "put": {
+        "tags": [
+          "Employee account"
+        ],
+        "summary": "Change the profile photo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Employee account"
+        ],
+        "summary": "Remove the profile photo",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/attendance/me": {
       "get": {
         "tags": [
@@ -19,6 +170,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MyAttendance"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/me/dashboard": {
+      "get": {
+        "tags": [
+          "Employee attendance"
+        ],
+        "summary": "Attendance dashboard profile and calendar history",
+        "description": "Optional inclusive YYYY-MM-DD from/to dates. When omitted, the current month is returned.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceDashboard"
                 }
               }
             }
@@ -69,13 +259,125 @@
         }
       }
     },
+    "/api/v1/attendance/me/shift": {
+      "get": {
+        "tags": [
+          "Employee attendance"
+        ],
+        "summary": "Shift hours, clock-in time and company",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/me/punch-time": {
+      "post": {
+        "tags": [
+          "Employee attendance"
+        ],
+        "summary": "Check the proposed punch order and time",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PunchTimeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/me/punch-location": {
+      "post": {
+        "tags": [
+          "Employee attendance"
+        ],
+        "summary": "Check the employee's assigned office radius",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PunchLocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/me/punch-frames": {
+      "post": {
+        "tags": [
+          "Employee attendance"
+        ],
+        "summary": "Complete the live facial challenge for a punch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PunchCameraFrame"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchCameraResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
     "/api/v1/attendance/me/punches": {
       "post": {
         "tags": [
           "Employee attendance"
         ],
         "summary": "Check in (true) or out (false) with current GPS",
-        "description": "Send decimal degrees and a fresh UUID per action. Reuse the UUID on retry. Server time is authoritative.",
+        "description": "Complete the punch-frames challenge for the request UUID and action, then submit its captureTicket and final faceImage with current GPS. Reuse the UUID on retry. Server time is authoritative.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -109,6 +411,297 @@
           },
           "401": {
             "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/v1/leave/me": {
+      "get": {
+        "tags": [
+          "Employee leave"
+        ],
+        "summary": "Leave types with their balance, own requests and the next holidays",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Employee leave"
+        ],
+        "summary": "Apply for leave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveApplication"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leave/me/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Employee leave"
+        ],
+        "summary": "Cancel an own request that is still pending",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/salary/me": {
+      "get": {
+        "tags": [
+          "Employee payslips"
+        ],
+        "summary": "Own final payslips and the advances still to be recovered",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/salary/me/{id}": {
+      "get": {
+        "tags": [
+          "Employee payslips"
+        ],
+        "summary": "One own payslip",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/me/enrollment/frames": {
+      "post": {
+        "tags": [
+          "EnrollmentCamera"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "frame": {
+                    "type": "string",
+                    "format": "byte"
+                  },
+                  "ticket": {
+                    "type": "string"
+                  },
+                  "step": {
+                    "type": "integer",
+                    "format": "int32"
+                  }
+                }
+              },
+              "encoding": {
+                "frame": {
+                  "style": "form"
+                },
+                "ticket": {
+                  "style": "form"
+                },
+                "step": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/me/enrollment": {
+      "post": {
+        "tags": [
+          "EnrollmentCamera"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "faceImage": {
+                    "type": "string",
+                    "format": "byte"
+                  },
+                  "consent": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "encoding": {
+                "faceImage": {
+                  "style": "form"
+                },
+                "consent": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/admin/employees/{id}/reset-face": {
+      "post": {
+        "tags": [
+          "HR administration"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaceReset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -250,6 +843,547 @@
         }
       }
     },
+    "/api/v1/access/{page}/list": {
+      "get": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "draw",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "length",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 25
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "descending",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/{page}/record/{id}": {
+      "get": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/{page}/output/{format}": {
+      "get": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "columns",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/matrix/{id}": {
+      "get": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/employees": {
+      "get": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/choices/{kind}": {
+      "get": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/role-access/{id}": {
+      "get": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleAccessInput"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleAccessInput"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleAccessInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/employee-role/{id}": {
+      "post": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeRoleInput"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeRoleInput"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeRoleInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/{page}/{operation}/{id}": {
+      "post": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "operation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessRecord"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessRecord"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessRecord"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/workforce/profile/{id}/{tab}": {
+      "get": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tab",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/workforce/profile/{id}/personal": {
+      "post": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalUpdate"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalUpdate"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/documents/file/{id}": {
+      "get": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/access/workforce/import": {
+      "post": {
+        "tags": [
+          "MobileAccess"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCsv"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCsv"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCsv"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "tags": [
@@ -276,7 +1410,7 @@
             "description": "Forbidden"
           }
         },
-        "security": [ ]
+        "security": []
       }
     },
     "/api/v1/auth/login": {
@@ -309,13 +1443,13 @@
             "description": "Unauthorized"
           }
         },
-        "security": [ ]
+        "security": []
       }
     },
     "/api/v1/me": {
       "get": {
         "tags": [
-          "Whitehatone.Api"
+          "Whitehatone.Web"
         ],
         "responses": {
           "200": {
@@ -327,10 +1461,40 @@
   },
   "components": {
     "schemas": {
-      "LoginCredentials": {
+      "AccessRecord": {
         "required": [
           "email",
-          "password"
+          "officeId",
+          "shiftId",
+          "fileContent",
+          "page",
+          "name",
+          "code",
+          "description",
+          "company",
+          "priority",
+          "isSystem",
+          "archived",
+          "roleId",
+          "permissionId",
+          "responsibilityId",
+          "employeeId",
+          "managerId",
+          "module",
+          "action",
+          "scope",
+          "department",
+          "designation",
+          "category",
+          "frequency",
+          "outcome",
+          "kpi",
+          "effectiveDate",
+          "revision",
+          "createdBy",
+          "updatedBy",
+          "createdAt",
+          "updatedAt"
         ],
         "type": "object",
         "properties": {
@@ -338,30 +1502,177 @@
             "type": "string",
             "nullable": true
           },
-          "password": {
+          "officeId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "shiftId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "fileContent": {
             "type": "string",
             "nullable": true
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "maxLength": 32,
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string",
+            "nullable": true
+          },
+          "code": {
+            "maxLength": 64,
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "maxLength": 500,
+            "type": "string",
+            "nullable": true
+          },
+          "company": {
+            "maxLength": 100,
+            "type": "string",
+            "nullable": true
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isSystem": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "roleId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "permissionId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "responsibilityId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "employeeId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "managerId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "module": {
+            "maxLength": 32,
+            "type": "string",
+            "nullable": true
+          },
+          "action": {
+            "maxLength": 16,
+            "type": "string",
+            "nullable": true
+          },
+          "scope": {
+            "maxLength": 24,
+            "type": "string",
+            "nullable": true
+          },
+          "department": {
+            "maxLength": 100,
+            "type": "string",
+            "nullable": true
+          },
+          "designation": {
+            "maxLength": 100,
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "maxLength": 100,
+            "type": "string",
+            "nullable": true
+          },
+          "frequency": {
+            "maxLength": 16,
+            "type": "string",
+            "nullable": true
+          },
+          "outcome": {
+            "maxLength": 500,
+            "type": "string",
+            "nullable": true
+          },
+          "kpi": {
+            "maxLength": 200,
+            "type": "string",
+            "nullable": true
+          },
+          "effectiveDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdBy": {
+            "maxLength": 255,
+            "type": "string",
+            "nullable": true
+          },
+          "updatedBy": {
+            "maxLength": 255,
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "additionalProperties": false
       },
-      "RegistrationCredentials": {
+      "AttendanceDashboard": {
         "required": [
-          "email",
-          "password"
+          "profile",
+          "history"
         ],
         "type": "object",
         "properties": {
-          "email": {
-            "type": "string",
-            "nullable": true
+          "profile": {
+            "$ref": "#/components/schemas/MyAttendance"
           },
-          "password": {
-            "type": "string",
-            "nullable": true
-          },
-          "invite": {
-            "type": "string",
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayReport"
+            },
             "nullable": true
           }
         },
@@ -445,6 +1756,11 @@
           "id": {
             "type": "integer",
             "format": "int32"
+          },
+          "jobRoleId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         },
         "additionalProperties": false,
@@ -457,12 +1773,105 @@
           "shiftId": 1
         }
       },
+      "EmployeeRoleInput": {
+        "required": [
+          "roleId",
+          "current"
+        ],
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "current": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "FaceReset": {
+        "required": [
+          "reason",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LeaveApplication": {
+        "required": [
+          "policyId",
+          "startDate",
+          "endDate",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "policyId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "halfDay": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LoginCredentials": {
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "password": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "MyAttendance": {
         "required": [
           "employee",
           "office",
           "shift",
-          "today"
+          "today",
+          "faceRequired",
+          "retryAfterSeconds"
         ],
         "type": "object",
         "properties": {
@@ -477,6 +1886,13 @@
           },
           "today": {
             "$ref": "#/components/schemas/DayReport"
+          },
+          "faceRequired": {
+            "type": "boolean"
+          },
+          "retryAfterSeconds": {
+            "type": "integer",
+            "format": "int32"
           },
           "clockInNotice": {
             "type": "string",
@@ -543,8 +1959,54 @@
           "name": "Main office",
           "latitude": 22.5726,
           "longitude": 88.3639,
-          "radiusMeters": 100
+          "radiusMeters": 100,
+          "address": "12 Park Street",
+          "city": "Kolkata",
+          "state": "West Bengal",
+          "postalCode": "700016",
+          "active": true
         }
+      },
+      "PersonalUpdate": {
+        "required": [
+          "revision",
+          "mobile",
+          "birthDate"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mobile": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PhotoUpdate": {
+        "required": [
+          "photo"
+        ],
+        "type": "object",
+        "properties": {
+          "photo": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       },
       "ProblemDetails": {
         "type": "object",
@@ -571,7 +2033,24 @@
             "nullable": true
           }
         },
-        "additionalProperties": { }
+        "additionalProperties": {}
+      },
+      "ProfileUpdate": {
+        "required": [
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       },
       "Punch": {
         "required": [
@@ -582,7 +2061,8 @@
           "distanceMeters",
           "requestId",
           "officeId",
-          "shiftId"
+          "shiftId",
+          "photo"
         ],
         "type": "object",
         "properties": {
@@ -620,6 +2100,114 @@
           "id": {
             "type": "integer",
             "format": "int32"
+          },
+          "photo": {
+            "type": "string",
+            "format": "byte",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PunchCameraFrame": {
+        "required": [
+          "requestId",
+          "checkIn",
+          "frame",
+          "ticket"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkIn": {
+            "type": "boolean"
+          },
+          "frame": {
+            "type": "string",
+            "format": "byte",
+            "nullable": true
+          },
+          "ticket": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PunchCameraResult": {
+        "required": [
+          "inFrame",
+          "ready",
+          "step",
+          "message",
+          "ticket",
+          "liveness",
+          "face",
+          "holdSecondsRemaining",
+          "action",
+          "totalSteps"
+        ],
+        "type": "object",
+        "properties": {
+          "inFrame": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "step": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "ticket": {
+            "type": "string",
+            "nullable": true
+          },
+          "liveness": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "face": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "holdSecondsRemaining": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "action": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalSteps": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PunchLocationRequest": {
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -629,7 +2217,9 @@
           "checkIn",
           "latitude",
           "longitude",
-          "requestId"
+          "requestId",
+          "captureTicket",
+          "securitySessionId"
         ],
         "type": "object",
         "properties": {
@@ -647,6 +2237,19 @@
           "requestId": {
             "type": "string",
             "format": "uuid"
+          },
+          "faceImage": {
+            "type": "string",
+            "format": "byte",
+            "nullable": true
+          },
+          "captureTicket": {
+            "type": "string",
+            "nullable": true
+          },
+          "securitySessionId": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false,
@@ -656,6 +2259,66 @@
           "longitude": 88.3639,
           "requestId": "6b7117c7-4aa8-42b1-a901-c2418907e450"
         }
+      },
+      "PunchTimeRequest": {
+        "required": [
+          "requestId",
+          "checkIn"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkIn": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RegistrationCredentials": {
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "password": {
+            "type": "string",
+            "nullable": true
+          },
+          "invite": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RoleAccessInput": {
+        "required": [
+          "version",
+          "cells"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "nullable": true
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       },
       "Roster": {
         "required": [
@@ -723,6 +2386,10 @@
           "multiplePunches": {
             "type": "boolean"
           },
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
           "clockInFrom": {
             "type": "string",
             "format": "time",
@@ -732,10 +2399,6 @@
             "type": "string",
             "format": "time",
             "nullable": true
-          },
-          "id": {
-            "type": "integer",
-            "format": "int32"
           }
         },
         "additionalProperties": false,
@@ -745,8 +2408,23 @@
           "graceMinutes": 10,
           "halfDayMinutes": 240,
           "fullDayMinutes": 480,
-          "multiplePunches": true
+          "multiplePunches": true,
+          "clockInFrom": "09:30:00",
+          "clockInUntil": "11:30:00"
         }
+      },
+      "StaffCsv": {
+        "required": [
+          "csv"
+        ],
+        "type": "object",
+        "properties": {
+          "csv": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       },
       "TokenResponse": {
         "required": [
@@ -782,21 +2460,36 @@
   },
   "security": [
     {
-      "Bearer": [ ]
+      "Bearer": []
     }
   ],
   "tags": [
     {
+      "name": "Employee account"
+    },
+    {
       "name": "Employee attendance"
+    },
+    {
+      "name": "Employee leave"
+    },
+    {
+      "name": "Employee payslips"
+    },
+    {
+      "name": "EnrollmentCamera"
     },
     {
       "name": "HR administration"
     },
     {
+      "name": "MobileAccess"
+    },
+    {
       "name": "WhitehatApi"
     },
     {
-      "name": "Whitehatone.Api"
+      "name": "Whitehatone.Web"
     }
   ]
 }
