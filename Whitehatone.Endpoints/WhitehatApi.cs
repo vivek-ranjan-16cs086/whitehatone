@@ -129,6 +129,7 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
         var logs = model.Entity<Punch>().ToTable("hr_punches");
         logs.Property(p => p.Photo).HasColumnType("longblob");
         model.Entity<ManualEntry>().ToTable("hr_manual_entries").HasIndex(entry => entry.PunchId).IsUnique();
+        model.Entity<PunchReview>().ToTable("hr_punch_reviews").HasIndex(review => review.PunchId).IsUnique();
         logs.HasOne<Employee>().WithMany().HasForeignKey(p => p.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         logs.HasIndex(p => new { p.EmployeeId, p.RequestId }).IsUnique();
         logs.HasIndex(p => new { p.Day, p.EmployeeId });

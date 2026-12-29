@@ -89,6 +89,12 @@ PREPARE change_shift FROM @change; EXECUTE change_shift; DEALLOCATE PREPARE chan
 SET @change=IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='hr_shifts' AND COLUMN_NAME='ClockInUntil')=0,
  'ALTER TABLE hr_shifts ADD COLUMN ClockInUntil TIME NULL','DO 0');
 PREPARE change_shift FROM @change; EXECUTE change_shift; DEALLOCATE PREPARE change_shift;
+-- ===== Clock-in and clock-out that need HR approval =====
+CREATE TABLE IF NOT EXISTS hr_punch_reviews (
+ Id INT AUTO_INCREMENT PRIMARY KEY, PunchId INT NOT NULL UNIQUE, Reason VARCHAR(300) NOT NULL, Status VARCHAR(20) NOT NULL,
+ ReviewedBy VARCHAR(255) NULL, ReviewedUtc DATETIME(6) NULL, INDEX ix_punch_review(Status),
+ FOREIGN KEY(PunchId) REFERENCES hr_punches(Id) ON DELETE CASCADE
+) ENGINE=InnoDB;
 -- The module is renamed only while it still has its former default name.
 UPDATE hr_access_records SET Name='Employees & job responsibilities' WHERE Page='modules' AND Code='employees' AND Name='Employees & job roles';
 UPDATE hr_access_records SET Name='Shifts & companies' WHERE Page='modules' AND Code='attendance-setup' AND Name='Shifts & branches';

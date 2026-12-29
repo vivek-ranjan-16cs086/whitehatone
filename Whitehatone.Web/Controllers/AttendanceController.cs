@@ -195,32 +195,16 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         var success = request.CheckIn ? "You are clocked in." : "You are clocked out.";
         var action = request.CheckIn ? "Clock-in" : "Clock-out";
         var json = Request.Headers.Accept.ToString() == "application/json";
-        var checks = new PunchChecks();
         try
         {
             if (!ModelState.IsValid) throw new AttendanceError("Check the required fields and number formats.");
-            var day = await service.Record(Account, request, checks, faceOnlyTest);
+            var day = await service.Record(Account, request, faceOnlyTest);
             var punch = day.Punches.Single(p => p.RequestId == request.RequestId);
-            var location = punch.DistanceMeters == Attendance.FaceOnlyTestDistance ? "GPS skipped (local test)" : "✓ Within office radius";
-            TempData["Saved"] = $"{success} ✓ Face matched · {location} · ✓ Recorded at {punch.At.ToOffset(TimeSpan.FromMinutes(330)):HH:mm:ss} IST.";
-            if (json)
-            {
-                var message = TempData["Saved"] as string;
-                var display = AttendanceDayDisplay.From(day, service.Today);
-                return Ok(new
-                {
-                    message, checks, day.Status, day.WorkedMinutes, day.Late,
-                    recordedAt = punch.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm:ss 'IST'"),
-                    nextIn = !day.Punches.Last().CheckIn,
-                    requestId = Guid.NewGuid(),
-                    dayNumber = day.Day.DayNumber,
-                    attendanceCategory = display.Category,
-                    attendanceLabel = display.Label,
-                    punches = string.Join(" · ", day.Punches.Select(p =>
-                        (p.CheckIn ? "In " : "Out ") + p.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm")
-                        + (p.DistanceMeters == Attendance.FaceOnlyTestDistance ? " (face-only test)" : p.DistanceMeters < 0 ? " (manual)" : "")))
-                });
-            }
+            var pending = punch.Approval == "Pending";
+            var recordedAt = punch.At.ToOffset(TimeSpan.FromMinutes(330)).ToString("HH:mm:ss 'IST'");
+            var message = pending ? $"{action} at {recordedAt} was sent to HR for approval. {punch.ApprovalReason}" : $"{success} Approved at {recordedAt}.";
+            TempData["Saved"] = message;
+            if (json) return Ok(new { message, pending, reason = pending ? punch.ApprovalReason : null, recordedAt });
         }
         catch (FaceRetryCooldownError e)
         {
@@ -230,27 +214,10 @@ public class AttendanceController(Attendance service, IWebHostEnvironment enviro
         catch (AttendanceError e)
         {
             var message = $"{action} failed. {e.Message}";
-            if (json) return BadRequest(new { message, checks });
+            if (json) return BadRequest(new { message });
             TempData["Error"] = message;
         }
         return RedirectToAction(nameof(Capture));
-    }
-
-    [HttpPost("punch-time"), OwnPage("own-attendance")]
-    public async Task<IActionResult> PunchTime([FromForm] Guid requestId, [FromForm] bool checkIn)
-    {
-        if (!ModelState.IsValid || !Request.Form.ContainsKey("CheckIn")) return BadRequest(new { message = "Invalid attendance action." });
-        try { await service.CheckPunchTime(Account, requestId, checkIn, FaceOnlyTest); return Ok(new { passed = true }); }
-        catch (AttendanceError e) { return BadRequest(new { message = e.Message }); }
-    }
-
-    [HttpPost("punch-location"), OwnPage("own-attendance")]
-    public async Task<IActionResult> PunchLocation([FromForm] double latitude, [FromForm] double longitude)
-    {
-        if (!ModelState.IsValid || (!FaceOnlyTest && (!Request.Form.ContainsKey("Latitude") || !Request.Form.ContainsKey("Longitude"))))
-            return BadRequest(new { message = "Invalid attendance location." });
-        try { await service.CheckPunchLocation(Account, latitude, longitude, FaceOnlyTest); return Ok(new { passed = true }); }
-        catch (AttendanceError e) { return BadRequest(new { message = e.Message }); }
     }
 
     [HttpPost("punch-camera"), RequestSizeLimit(800000), OwnPage("own-attendance")]

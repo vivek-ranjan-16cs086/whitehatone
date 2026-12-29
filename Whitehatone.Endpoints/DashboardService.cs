@@ -78,8 +78,8 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
         // Selecting the columns keeps the stored punch photos out of memory.
         var rows = await db.Set<Punch>().AsNoTracking().Where(p => p.Day >= from && p.Day <= today).OrderBy(p => p.Id)
             .Select(p => new { p.Id, p.EmployeeId, p.Day, p.CheckIn, p.At, p.DistanceMeters, p.OfficeId, p.ShiftId }).ToListAsync();
-        var logs = rows.Select(p => new Punch(p.EmployeeId, p.Day, p.CheckIn, p.At, p.DistanceMeters, Guid.Empty, p.OfficeId, p.ShiftId) { Id = p.Id })
-            .ToLookup(p => (p.EmployeeId, p.Day));
+        var logs = PunchReviews.ByDay(rows.Select(p => new Punch(p.EmployeeId, p.Day, p.CheckIn, p.At, p.DistanceMeters, Guid.Empty, p.OfficeId, p.ShiftId) { Id = p.Id }),
+            await PunchReviews.Load(db, from, today));
         var starts = await StartDates(staff, today);
         var companies = everyone.ToDictionary(p => p.Id, p => p.Site);
         var off = await LeaveService.DaysOff(db, from, today);
@@ -158,6 +158,16 @@ public sealed class DashboardService(Accounts db, AccessPolicy policy, TimeProvi
                 select new DashboardApproval("correction", c.Id, scope[c.EmployeeId].Name,
                     $"Correct {(c.CorrectedCheckIn ? "clock-in" : "clock-out")} to {c.CorrectedAt.ToOffset(Offset):dd MMM, HH:mm}",
                     c.Reason, c.RequestedUtc, access.ApproveAttendance));
+            try
+            {
+                var punches = await db.Set<PunchReview>().AsNoTracking().Where(r => r.Status == "Pending")
+                    .Select(r => new { r.Id, r.Punch.EmployeeId, r.Punch.CheckIn, r.Punch.At, r.Reason }).ToListAsync();
+                items.AddRange(from r in punches where scope.ContainsKey(r.EmployeeId)
+                    select new DashboardApproval("punch", r.Id, scope[r.EmployeeId].Name,
+                        $"{(r.CheckIn ? "Clock-in" : "Clock-out")} at {r.At.ToOffset(Offset):dd MMM, HH:mm}", r.Reason, r.At,
+                        access.ApproveAttendance && (access.SuperAdmin || scope[r.EmployeeId].UserId != access.Actor)));
+            }
+            catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { }
         }
         if (access.Leave)
             try

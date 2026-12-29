@@ -377,7 +377,7 @@
           "Employee attendance"
         ],
         "summary": "Check in (true) or out (false) with current GPS",
-        "description": "Complete the punch-frames challenge for the request UUID and action, then submit its captureTicket and final faceImage with current GPS. Reuse the UUID on retry. Server time is authoritative.",
+        "description": "Complete the punch-frames challenge for the request UUID and action, then submit its captureTicket and final faceImage with current GPS. A punch outside the office radius or the clock-in time is recorded with approval Pending until HR decides; the others need no approval. Reuse the UUID on retry. Server time is authoritative.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2062,7 +2062,9 @@
           "requestId",
           "officeId",
           "shiftId",
-          "photo"
+          "photo",
+          "approval",
+          "approvalReason"
         ],
         "type": "object",
         "properties": {
@@ -2104,6 +2106,14 @@
           "photo": {
             "type": "string",
             "format": "byte",
+            "nullable": true
+          },
+          "approval": {
+            "type": "string",
+            "nullable": true
+          },
+          "approvalReason": {
+            "type": "string",
             "nullable": true
           }
         },
@@ -2148,7 +2158,8 @@
           "face",
           "holdSecondsRemaining",
           "action",
-          "totalSteps"
+          "totalSteps",
+          "headTop"
         ],
         "type": "object",
         "properties": {
@@ -2190,6 +2201,11 @@
           "totalSteps": {
             "type": "integer",
             "format": "int32"
+          },
+          "headTop": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
           }
         },
         "additionalProperties": false

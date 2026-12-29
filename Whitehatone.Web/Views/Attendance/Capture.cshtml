@@ -13,7 +13,7 @@ else
     var lastIn = punches.LastOrDefault(p => p.CheckIn);
     var lastOut = punches.LastOrDefault(p => !p.CheckIn);
     var nextIn = punches.LastOrDefault()?.CheckIn != true;
-    var canPunch = Model.ClockInNotice == null && (!nextIn || punches.Length == 0 || Model.Shift.MultiplePunches);
+    var canPunch = !nextIn || punches.Length == 0 || Model.Shift.MultiplePunches;
     var (ownHistory, ownShift, ownProfile) = (await Context.Owns("own-history"), await Context.Owns("own-shift"), await Context.Owns("own-profile"));
     var cameraAvailable = ViewBag.FaceEnabled == true && FaceConfig.GetValue<bool>("Face:LivenessValidated");
     var account = await AccountDisplay.Load(Accounts, Model.Employee.UserId);
@@ -93,7 +93,7 @@ else
                         <ol class="attendance-home-punches">
                             @foreach (var punch in punches)
                             {
-                                <li data-action="@(punch.CheckIn ? "in" : "out")"><span class="attendance-log-marker"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="@(punch.CheckIn ? "#enter" : "#exit")"/></svg></span><div><strong>@ClockTime(punch)</strong><span>@(punch.CheckIn ? "Clock In" : "Clock Out") · @punch.At.ToOffset(offset).ToString("dd MMM yyyy")</span></div><span class="attendance-punch-tag">@(punch.CheckIn ? "In" : "Out")</span></li>
+                                <li data-action="@(punch.CheckIn ? "in" : "out")"><span class="attendance-log-marker"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="@(punch.CheckIn ? "#enter" : "#exit")"/></svg></span><div><strong>@ClockTime(punch)</strong><span>@(punch.CheckIn ? "Clock In" : "Clock Out") · @punch.At.ToOffset(offset).ToString("dd MMM yyyy")@(punch.Approval == "Pending" ? " · Waiting for HR approval" : "")</span></div><span class="attendance-punch-tag">@(punch.CheckIn ? "In" : "Out")</span></li>
                             }
                         </ol>
                     }

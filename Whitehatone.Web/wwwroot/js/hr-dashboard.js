@@ -135,6 +135,7 @@
 
     const routes = {
         request:{url:id => "/attendance/admin/requests/" + id + "/decision", noun:"attendance request"},
+        punch:{url:id => "/attendance/admin/punches/" + id + "/decision", noun:"attendance entry"},
         correction:{url:id => "/attendance/admin/corrections/" + id + "/decision", noun:"attendance correction"},
         leave:{url:id => "/leave/requests/" + id + "/decision", noun:"leave request"}
     };

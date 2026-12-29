@@ -3,11 +3,12 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Whitehatone.Endpoints;
 
-public readonly record struct CameraPose(double Yaw, double Width, double X, double Y);
+/// <summary>HeadTop is the top of the head as a share of the frame height, 0 being the top edge.</summary>
+public readonly record struct CameraPose(double Yaw, double Width, double X, double Y, double HeadTop = 0);
 
 public sealed record PunchCameraResult(bool InFrame, bool Ready, int Step, string Message,
     string? Ticket = null, bool? Liveness = null, bool? Face = null, int? HoldSecondsRemaining = null,
-    string? Action = null, int TotalSteps = 0);
+    string? Action = null, int TotalSteps = 0, double? HeadTop = null);
 
 public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock)
 {
@@ -119,9 +120,9 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
                 cache.Set(Key(ticket), capture, TimeSpan.FromMinutes(2));
                 action = CurrentAction(capture, capture.Step);
                 return Result(capture, capture.Step, inFrame, false,
-                    "Passive check needs a quick confirmation. " + Prompt(action), ticket, false, null);
+                    Prompt(action), ticket, false, null);
             }
-            return Result(capture, step, inFrame, false, "Final live check is retrying. Look straight with even light on your face.", ticket, false);
+            return Result(capture, step, inFrame, false, "Look straight with even light on your face.", ticket, false);
         }
         catch (FaceMismatchError)
         {
@@ -140,7 +141,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
             cache.Set(Key(ticket), capture, TimeSpan.FromMinutes(2));
             capture.Step = 1;
             return Result(capture, capture.FinalStep, true, true,
-                "Passive live verification completed. Recording attendance.", ticket, true, true);
+                "Hold on while we record your attendance.", ticket, true, true) with { HeadTop = pose.HeadTop };
         }
 
         lock (capture)
@@ -159,7 +160,7 @@ public sealed class PunchCaptureChallenge(IMemoryCache cache, TimeProvider clock
             capture.AcceptedAt = now;
             capture.Step++;
             if (capture.Step > capture.FinalStep)
-                return Result(capture, capture.FinalStep, true, true, "Live challenge completed. Recording attendance.", ticket, true, true);
+                return Result(capture, capture.FinalStep, true, true, "Hold on while we record your attendance.", ticket, true, true) with { HeadTop = pose.HeadTop };
             action = CurrentAction(capture, capture.Step);
             return Result(capture, capture.Step, true, false, Prompt(action), ticket, null, true);
         }

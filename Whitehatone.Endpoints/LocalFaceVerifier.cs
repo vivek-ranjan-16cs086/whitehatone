@@ -189,7 +189,9 @@ public sealed class LocalFaceVerifier(IConfiguration config, IDataProtectionProv
             var yaw = (faces.At<float>(0, 8) - (eyeLeft + eyeRight) / 2) / Math.Max(1, eyeRight - eyeLeft);
             observe(new CameraPose(yaw, faceWidth / scaled.Width,
                 (faceX + faceWidth / 2) / scaled.Width,
-                (faceY + faceHeight / 2) / scaled.Height));
+                (faceY + faceHeight / 2) / scaled.Height,
+                // The detector's box starts at the forehead; the hair above it is about a quarter of its height.
+                Math.Max(0, (faceY - faceHeight / 4) / scaled.Height)));
         }
 
         // YuNet landmarks in SFace order: eyes, nose and mouth corners.

@@ -551,7 +551,7 @@ static class HttpChecks
             using (var landing = await member.GetAsync("/attendance"))
                 if (landing.Headers.Location?.OriginalString != "/account/password") throw new Exception("Only the password page is left.");
             await Expect("/account/password", allowed);
-            foreach (var path in new[] { "/attendance/punch-time", "/account/profile", "/leave/my" })
+            foreach (var path in new[] { "/attendance/punch-camera", "/account/profile", "/leave/my" })
             {
                 using var refused = await member.PostAsync(path, new FormUrlEncodedContent(new Dictionary<string,string> { ["CheckIn"]="true", ["__RequestVerificationToken"]=await Token(member, "/account/password") }));
                 if (refused.StatusCode != System.Net.HttpStatusCode.Forbidden) throw new Exception(path + " still accepts data: " + refused.StatusCode);
@@ -648,19 +648,6 @@ static class HttpChecks
             if (!capture.Contains("Record attendance") || !(await member.GetStringAsync("/attendance/my-shift")).Contains("<strong>Company</strong>"))
                 throw new Exception("Employee capture or shift module.");
             var punchToken = await Token(member, "/attendance/punch");
-            var punchId = Guid.NewGuid().ToString();
-            Task<HttpResponseMessage> Preflight(string path, Dictionary<string, string> fields)
-            {
-                fields["__RequestVerificationToken"] = punchToken;
-                return member.PostAsync(path, new FormUrlEncodedContent(fields));
-            }
-            var wrongOrder = await Preflight("/attendance/punch-time", new() { ["RequestId"]=punchId, ["CheckIn"]="true" });
-            var correctOrder = await Preflight("/attendance/punch-time", new() { ["RequestId"]=punchId, ["CheckIn"]="false" });
-            var wrongLocation = await Preflight("/attendance/punch-location", new() { ["Latitude"]="0", ["Longitude"]="0" });
-            var correctLocation = await Preflight("/attendance/punch-location", new() { ["Latitude"]="20", ["Longitude"]="80" });
-            if ((int)wrongOrder.StatusCode != 400 || !correctOrder.IsSuccessStatusCode ||
-                (int)wrongLocation.StatusCode != 400 || !correctLocation.IsSuccessStatusCode)
-                throw new Exception("Attendance time and location preflight checks failed.");
             var monthly = await member.GetStringAsync("/attendance/history");
             if (Regex.Matches(monthly, "data-attendance-day=").Count != DateTime.DaysInMonth(today.Year, today.Month) ||
                 !monthly.Contains(month.ToString("MMMM yyyy")) || !monthly.Contains("aria-label=\"Previous month\""))
@@ -674,6 +661,8 @@ static class HttpChecks
             if (redirected.Headers.Location?.OriginalString != "/attendance") throw new Exception("Employee dashboard access was not restricted.");
             if ((await member.PostAsync("/admin-records/offices/1/delete", new FormUrlEncodedContent(new Dictionary<string,string> { ["__RequestVerificationToken"]=punchToken }))).IsSuccessStatusCode)
                 throw new Exception("Employee accessed admin deletes.");
+            var decided = await member.PostAsync("/attendance/admin/punches/1/decision", new FormUrlEncodedContent(new Dictionary<string,string> { ["decision"]="Approved", ["__RequestVerificationToken"]=punchToken }));
+            if (decided.Headers.Location?.OriginalString.Contains("/Account/AccessDenied") != true) throw new Exception("Employee could decide on a punch: " + decided.StatusCode);
             if ((await member.GetAsync("/attendance/manual")).IsSuccessStatusCode)
                 throw new Exception("Employee accessed manual attendance.");
             if ((await member.GetAsync(calendarPath)).IsSuccessStatusCode || (await member.GetAsync(timecardPath)).IsSuccessStatusCode)
@@ -708,6 +697,23 @@ static class HttpChecks
             var approvedTimecard = await hr.GetStringAsync(timecardPath);
             if (!approvedTimecard.Contains("Witnessed employee departure") || !approvedTimecard.Contains("hr@example.org"))
                 throw new Exception("Timecard did not show the manual attendance approval.");
+            var reviewDay = DateOnly.FromDateTime(DateTime.UtcNow.AddMinutes(330)).AddDays(-45);
+            var review = new PunchReview { Punch = new Punch(1, reviewDay, true, DateTimeOffset.UtcNow.AddDays(-45), 900, Guid.NewGuid(), 1, 1), Reason = "Outside the office (900 m away)" };
+            data.Add(review);
+            await data.SaveChangesAsync();
+            var reviewCard = $"/attendance/timecard?employeeId=1&day={reviewDay:yyyy-MM-dd}";
+            if (!(await hr.GetStringAsync("/dashboard/data")).Contains("900 m away") || !(await hr.GetStringAsync(reviewCard)).Contains("Waiting for HR approval"))
+                throw new Exception("HR does not see the punch that waits for approval.");
+            async Task<System.Net.HttpStatusCode> DecidePunch() => (await hr.PostAsync($"/attendance/admin/punches/{review.Id}/decision", new FormUrlEncodedContent(new Dictionary<string,string> {
+                ["decision"]="Approved", ["__RequestVerificationToken"]=await Token(hr,manualPage) }))).StatusCode;
+            if (await DecidePunch() != System.Net.HttpStatusCode.OK || await DecidePunch() != System.Net.HttpStatusCode.BadRequest) throw new Exception("HR approval of a punch.");
+            if ((await hr.GetStringAsync("/dashboard/data")).Contains("900 m away") || !(await hr.GetStringAsync(reviewCard)).Contains("Approved by HR"))
+                throw new Exception("The approved punch still waits.");
+            data.ChangeTracker.Clear();
+            data.Remove(await data.Set<PunchReview>().SingleAsync());
+            await data.SaveChangesAsync();
+            data.Remove(await data.Set<Punch>().SingleAsync(p => p.Id == review.PunchId));
+            await data.SaveChangesAsync();
         }
         static async Task<string> Token(HttpClient client, string path)
         {

@@ -109,10 +109,11 @@ static async Task RunChecks(string[] args)
                 return await challenge.CheckFrame("employee", requestId, true, [255, 216, 255, value], ticket,
                     (checkLiveness, observe) =>
                     {
-                        observe(new CameraPose(yaw, .3, .5, .5));
+                        observe(new CameraPose(yaw, .3, .5, .5, .2));
                         if (checkLiveness)
                         {
-                            if (ticket == null) throw new Exception("Passive verification ran before the live movement.");
+                            // An inconclusive passive check starts the head-turn challenge.
+                            if (ticket == null) throw new FaceLivenessError();
                             if (rejectFinalLiveness) throw new FaceLivenessError();
                             sawFinalLiveness = true;
                         }
@@ -147,10 +148,14 @@ static async Task RunChecks(string[] args)
             var finalFrame = frameId;
             var final = await Frame(neutralYaw);
             if (!final.Ready || !sawFinalLiveness || final.TotalSteps != 2) throw new Exception("Final passive liveness retry did not complete.");
+            if (final.HeadTop != .2 || rejected.HeadTop != null) throw new Exception("The scan needs the top of the head.");
             var valid = submission with { FaceImage = [255, 216, 255, finalFrame] };
             MustReject(() => challenge.Consume("other", valid));
             MustReject(() => challenge.Consume("employee", submission));
             MustReject(() => challenge.Consume("employee", valid with { RequestId = Guid.NewGuid() }));
+            // The scan on the photo gives the server these two seconds.
+            MustReject(() => challenge.Consume("employee", valid));
+            challengeClock.AdvanceSeconds(2);
             challenge.Consume("employee", valid);
             MustReject(() => challenge.Consume("employee", valid));
         }
@@ -279,13 +284,14 @@ static async Task RunChecks(string[] args)
         var faceOnly = new Attendance(db, clock, new TestFaces());
         await faceOnly.EnrollSelf("one", [1], true);
         var request = new PunchRequest(true, 0, 0, Guid.NewGuid(), [1]);
-        try { await faceOnly.Record("one", request); throw new Exception("GPS check was skipped in normal mode."); }
-        catch (AttendanceError e) when (e.Message.Contains("Outside the assigned office radius")) { }
+        var away = await faceOnly.Record("one", request with { RequestId = Guid.NewGuid() });
+        if (away is not { Status: "Waiting for approval", Punches: [{ Approval: "Pending" } outside] } || !outside.ApprovalReason!.Contains("Outside the assigned office radius"))
+            throw new Exception("GPS check was skipped in normal mode.");
+        await faceOnly.DecidePunch((await db.Set<PunchReview>().SingleAsync()).Id, "Rejected", "hr");
         try { await faceOnly.Record("one", request with { FaceImage = [2] }, faceOnlyTest: true); throw new Exception("Wrong face accepted."); }
         catch (AttendanceError e) when (e.Message == "No match") { }
-        var checks = new PunchChecks();
-        var recorded = await faceOnly.Record("one", request, checks, faceOnlyTest: true);
-        if (recorded.Punches.Single().DistanceMeters != Attendance.FaceOnlyTestDistance || checks.Location != null || checks.Face != true)
+        var recorded = await faceOnly.Record("one", request, faceOnlyTest: true);
+        if (recorded.Punches.Single().DistanceMeters != Attendance.FaceOnlyTestDistance || recorded.Punches.Single().Approval != null)
             throw new Exception("Face-only punch did not accurately record its checks.");
         if ((await faceOnly.Record("one", request, faceOnlyTest: true)).Punches.Length != 1)
             throw new Exception("Duplicate face-only punch.");
@@ -306,12 +312,17 @@ static async Task RunChecks(string[] args)
             await db.SaveChangesAsync();
             db.ChangeTracker.Clear();
         }
-        async Task Refused(string text)
+        // Outside its time a clock-in is recorded, but waits for HR. A rejected one leaves the day empty.
+        async Task Waits(string text)
         {
-            foreach (var attempt in new Func<Task>[] { () => enrolled.CheckPunchTime("one", Guid.NewGuid(), true), () => enrolled.Record("one", new(true, 20, 80, Guid.NewGuid(), [1])) })
-                try { await attempt(); throw new Exception("Clock-in was accepted outside its time."); }
-                catch (AttendanceError e) when (e.Message.Contains(text)) { }
+            try { await enrolled.CheckPunchTime("one", Guid.NewGuid(), true); throw new Exception("Clock-in was accepted outside its time."); }
+            catch (AttendanceError e) when (e.Message.Contains(text)) { }
             if ((await enrolled.Profile("one")).ClockInNotice?.Contains(text) != true) throw new Exception("The employee is not told about the clock-in time.");
+            var report = await enrolled.Record("one", new(true, 20, 80, Guid.NewGuid(), [1]));
+            if (report is not { Status: "Waiting for approval", Punches: [{ Approval: "Pending" } waiting] } || waiting.ApprovalReason?.Contains(text) != true)
+                throw new Exception("A clock-in outside its time does not wait for HR.");
+            await enrolled.DecidePunch((await db.Set<PunchReview>().SingleAsync(r => r.Status == "Pending")).Id, "Rejected", "hr");
+            if ((await enrolled.Profile("one")).Today.Punches.Length != 0) throw new Exception("A rejected clock-in still counts.");
         }
         // Without clock-in times a shift opens at its start and closes 30 minutes later.
         async Task Starts(string start)
@@ -322,8 +333,8 @@ static async Task RunChecks(string[] args)
             await db.SaveChangesAsync();
             db.ChangeTracker.Clear();
         }
-        await Starts("10:42"); await Refused("opens at 10:42 AM");
-        await Starts("10:10"); await Refused("closed at 10:40 AM");
+        await Starts("10:42"); await Waits("opens at 10:42 AM");
+        await Starts("10:10"); await Waits("closed at 10:40 AM");
         foreach (var start in new[] { "10:11", "10:41" })
         {
             await Starts(start);
@@ -332,19 +343,55 @@ static async Task RunChecks(string[] args)
         var late = new Shift("Night", new TimeOnly(23, 45), 0, 1, 2, true);
         if (late.ClockInUntil != new TimeOnly(23, 59) || !late.ValidClockIn) throw new Exception("A late shift has no clock-in time.");
         await Reject(() => service.AddShift(new("Outside", new TimeOnly(9, 0), 0, 1, 2, true) { ClockInFrom = new(9, 30), ClockInUntil = new(10, 0) }));
-        await Window("10:45", "11:00"); await Refused("opens at 10:45 AM");
-        await Window("09:30", "10:40"); await Refused("closed at 10:40 AM");
+        await Window("10:45", "11:00"); await Waits("opens at 10:45 AM");
+        await Window("09:30", "10:40"); await Waits("closed at 10:40 AM");
         // HR enters the actual arrival, but never the future or a time before the previous entry.
         await Reject(() => service.RecordManual(member.Id, true, Guid.NewGuid(), "hr", "Missed", new TimeOnly(10, 42)));
         await service.RecordManual(member.Id, true, Guid.NewGuid(), "hr", "Missed", new TimeOnly(10, 5));
         await Reject(() => service.RecordManual(member.Id, false, Guid.NewGuid(), "hr", "Left", new TimeOnly(10, 0)));
-        var entry = await db.Set<Punch>().SingleAsync();
+        var entry = (await db.Set<ManualEntry>().Include(m => m.Punch).SingleAsync()).Punch;
         if (entry.At.ToUniversalTime() != new DateTimeOffset(2026, 12, 21, 4, 35, 0, TimeSpan.Zero)) throw new Exception("The entered time was not stored.");
         // Clock-out and the next session are not limited.
         await enrolled.Record("one", new(false, 20, 80, Guid.NewGuid(), [1]));
         clock.Advance(5);
         await enrolled.Record("one", new(true, 20, 80, Guid.NewGuid(), [1]));
         Console.WriteLine("Clock-in time, HR entries with the actual time, clock-out and later sessions passed.");
+        return;
+    }
+    if (args.Contains("--punch-review-check"))
+    {
+        var enrolled = new Attendance(db, clock, new TestFaces());
+        await enrolled.EnrollSelf("one", [1], true);
+        Task<DayReport> Add(bool enter, double latitude = 20) => enrolled.Record("one", new(enter, latitude, 80, Guid.NewGuid(), [1]));
+        async Task Decide(string decision) => await enrolled.DecidePunch((await db.Set<PunchReview>().SingleAsync(r => r.Status == "Pending")).Id, decision, "hr");
+        async Task<int> Paid() => PunchReviews.Counted(await db.Set<Punch>().OrderBy(p => p.Id).ToListAsync(), await PunchReviews.Load(db, enrolled.Today, enrolled.Today), approvedOnly: true).Length;
+        void Expect(bool valid, string message) { if (!valid) throw new Exception(message); }
+
+        await Reject(() => enrolled.Record("one", new(true, 21, 80, Guid.NewGuid(), [2])));
+        Expect(!await db.Set<Punch>().AnyAsync() && !await db.Set<PunchReview>().AnyAsync(), "A wrong face reached HR.");
+        await Reject(() => Add(false, 21));
+        var retried = new PunchRequest(true, 21, 80, Guid.NewGuid(), [1]);
+        await enrolled.Record("one", retried);
+        Expect((await enrolled.Record("one", retried)).Punches.Length == 1 && await db.Set<PunchReview>().CountAsync() == 1, "A retry was recorded twice.");
+        Expect(await Paid() == 0, "A waiting punch counts for the salary.");
+        await Reject(() => enrolled.DecidePunch(1, "Approved", "one"));
+        await Reject(() => enrolled.DecidePunch(1, "Maybe", "hr"));
+        clock.Advance(60);
+        // The clock-out matches, so only the clock-in waits. Without it, the clock-out does not count either.
+        Expect(await Add(false) is { Status: "Waiting for approval", WorkedMinutes: 60, Punches: [_, { Approval: null }] }, "Clock-out after a waiting clock-in.");
+        Expect(await Paid() == 0, "A clock-out without an approved clock-in counts.");
+        await Decide("Approved");
+        await Reject(() => enrolled.DecidePunch(1, "Rejected", "hr"));
+        Expect((await enrolled.Profile("one")).Today is { Status: "Short day", Punches: [{ Approval: "Approved" }, _] } && await Paid() == 2, "Approval.");
+        await Add(true);
+        clock.Advance(30);
+        var refused = new PunchRequest(false, 21, 80, Guid.NewGuid(), [1]);
+        await enrolled.Record("one", refused);
+        await Decide("Rejected");
+        Expect((await enrolled.Profile("one")).Today is { Status: "Checked in", Punches.Length: 3 }, "A rejected clock-out leaves the session open.");
+        await Reject(() => enrolled.Record("one", refused));
+        Expect((await Add(false)).Punches.Length == 4, "Clock-out after a rejected one.");
+        Console.WriteLine("HR approval of punches: waiting, approved, rejected, own entry, retry and salary passed.");
         return;
     }
     if (args.Contains("--manual-check"))

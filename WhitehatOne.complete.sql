@@ -102,6 +102,7 @@ BEGIN
     DROP TABLE IF EXISTS hr_access_records;
     DROP TABLE IF EXISTS hr_security_audit;
     DROP TABLE IF EXISTS hr_manual_entries;
+    DROP TABLE IF EXISTS hr_punch_reviews;
     DROP TABLE IF EXISTS hr_attendance_corrections;
     DROP TABLE IF EXISTS hr_attendance_requests;
     DROP TABLE IF EXISTS hr_attendance_statuses;
@@ -271,6 +272,11 @@ CREATE TABLE hr_manual_entries (
     Reason varchar(300) NOT NULL,
     FOREIGN KEY (PunchId) REFERENCES hr_punches(Id) ON DELETE CASCADE
 );
+CREATE TABLE hr_punch_reviews (
+ Id INT AUTO_INCREMENT PRIMARY KEY, PunchId INT NOT NULL UNIQUE, Reason VARCHAR(300) NOT NULL, Status VARCHAR(20) NOT NULL,
+ ReviewedBy VARCHAR(255) NULL, ReviewedUtc DATETIME(6) NULL, INDEX ix_punch_review(Status),
+ FOREIGN KEY(PunchId) REFERENCES hr_punches(Id) ON DELETE CASCADE
+) ENGINE=InnoDB;
 CREATE TABLE hr_face_audit (
     Id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, EmployeeId INT NOT NULL,
     Actor VARCHAR(255) NOT NULL, Action VARCHAR(40) NOT NULL, Reason VARCHAR(300) NULL,

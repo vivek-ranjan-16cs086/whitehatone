@@ -96,6 +96,15 @@ public sealed class AttendanceManagementController(Accounts db, TimeProvider clo
         return Ok(new { request.Id, request.Status });
     }
 
+    /// <summary>A clock-in or clock-out whose time or location did not match.</summary>
+    [HttpPost("punches/{id:int}/decision"), Permit("attendance", "Approve")]
+    public async Task<IActionResult> DecidePunch(int id, [FromForm] string decision, [FromServices] Attendance attendance)
+    {
+        try { await attendance.DecidePunch(id, decision, User.FindFirstValue(ClaimTypes.NameIdentifier)!, User.IsInRole("SuperAdmin")); }
+        catch (AttendanceError e) { return BadRequest(e.Message); }
+        return Ok(new { id, Status = decision });
+    }
+
     [HttpPost("corrections"), Permit("attendance", "Create")]
     public async Task<IActionResult> RequestCorrection([FromForm] int punchId, [FromForm] DateTimeOffset correctedAt,
         [FromForm] bool correctedCheckIn, [FromForm] string reason)

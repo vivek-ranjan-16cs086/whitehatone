@@ -153,7 +153,9 @@ base URL on physical devices. Never ship the registration invitation in an app.
    server's camera prompt. When `ready` is true, POST `/api/v1/attendance/me/punches`
    with the same request UUID and action, final `faceImage`, `captureTicket`,
    and current decimal coordinates.
-   Reuse the UUID only when retrying the same action. Read the returned day report.
+   Reuse the UUID only when retrying the same action. Read the returned day report:
+   a punch with `approval` "Pending" did not match the office radius or the clock-in
+   time (`approvalReason`) and counts for the salary only after HR approves it.
 4. GET `/api/v1/attendance/me/history?from=2026-12-01&to=2026-12-21` using
    YYYY-MM-DD dates ending no later than today. Use the problem detail for
    rejected punches (400), sign in again on 401 and respect role restrictions (403).

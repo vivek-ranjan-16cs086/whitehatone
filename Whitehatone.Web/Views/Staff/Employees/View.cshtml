@@ -72,7 +72,7 @@
         {
             <div class="table-responsive"><table>
                 <thead><tr><th>Date</th><th>Time</th><th>Type</th></tr></thead>
-                <tbody>@foreach (var punch in Model.Attendance) { var at = punch.At.ToOffset(TimeSpan.FromMinutes(330)); <tr><td>@at.ToString("dd MMM yyyy")</td><td>@at.ToString("HH:mm")</td><td>@(punch.CheckIn ? "Check in" : "Check out")</td></tr> }</tbody>
+                <tbody>@foreach (var punch in Model.Attendance) { var at = punch.At.ToOffset(TimeSpan.FromMinutes(330)); <tr><td>@at.ToString("dd MMM yyyy")</td><td>@at.ToString("HH:mm")</td><td>@(punch.CheckIn ? "Check in" : "Check out")@(punch.Approval switch { "Pending" => " · Waiting for approval", "Rejected" => " · Rejected", _ => "" })</td></tr> }</tbody>
             </table></div>
         }
     }

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,13 +29,13 @@ public sealed record Shift(string Name, TimeOnly Start, int GraceMinutes, int Ha
     public TimeOnly? ClockInUntil { get => field ?? (Start < new TimeOnly(23, 30) ? Start.AddMinutes(30) : new TimeOnly(23, 59)); init; }
     [System.Text.Json.Serialization.JsonIgnore] public bool ValidClockIn => ClockInFrom <= Start && Start <= ClockInUntil;
 
-    /// <summary>Why an employee cannot clock in at this time, or null. The last minute counts in full.</summary>
+    /// <summary>Why a clock-in at this time needs HR approval, or null. The last minute counts in full.</summary>
     public string? ClockInProblem(TimeOnly time)
     {
         static string Show(TimeOnly value) => value.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture);
         return time < ClockInFrom ? $"Clock-in opens at {Show(ClockInFrom.Value)}."
             : new TimeOnly(time.Hour, time.Minute) > ClockInUntil
-                ? $"Clock-in closed at {Show(ClockInUntil.Value)}. Ask HR to add your attendance." : null;
+                ? $"Clock-in closed at {Show(ClockInUntil.Value)}." : null;
     }
 }
 
@@ -71,6 +72,9 @@ public sealed record Punch(int EmployeeId, DateOnly Day, bool CheckIn, DateTimeO
 {
     public int Id { get; init; }
     public byte[]? Photo { get; set; }
+    /// <summary>"Pending" or "Approved" when HR had to review this punch; null when it was approved automatically.</summary>
+    [NotMapped] public string? Approval { get; set; }
+    [NotMapped] public string? ApprovalReason { get; set; }
 }
 public sealed record DayReport(int EmployeeId, DateOnly Day, int WorkedMinutes, bool Late,
     string Status, Punch[] Punches);
@@ -81,13 +85,6 @@ public sealed record Roster(Employee[] Employees, Office[] Offices, Shift[] Shif
 public class AttendanceError(string message) : Exception(message);
 public sealed class FaceMismatchError() : AttendanceError("Your face did not match the enrolled photo. Look directly at the camera and retry. If this persists, ask HR to check your enrollment.");
 public sealed class FaceLivenessError() : AttendanceError("Live capture could not be confirmed. Face the camera in even lighting and retry.");
-public sealed class PunchChecks
-{
-    public bool? Location { get; internal set; }
-    public bool? Time { get; internal set; }
-    public bool? Face { get; internal set; }
-    public bool? Liveness { get; internal set; }
-}
 
 public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? verifier = null, PunchCaptureChallenge? challenge = null,
     FaceRetryTracker? retries = null, IDataProtectionProvider? protectionProvider = null)
@@ -329,7 +326,8 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         return new(e, (await db.Set<Office>().FindAsync(e.OfficeId))!, shift, report,
             await db.Set<EmployeeDetails>().AnyAsync(d => d.EmployeeId == e.Id && d.ProtectedFace != null),
             retries == null ? 0 : await retries.RemainingSeconds(e.Id),
-            report.Punches.Length == 0 ? shift.ClockInProblem(LocalTime(clock.GetUtcNow())) : null);
+            report.Punches.Length == 0 && shift.ClockInProblem(LocalTime(clock.GetUtcNow())) is { } problem
+                ? problem + " HR will need to approve your clock-in." : null);
     }
 
     public async Task<AttendanceDashboard> Dashboard(string userId, DateOnly? from, DateOnly? to)
@@ -374,15 +372,14 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
 
     private static TimeOnly LocalTime(DateTimeOffset time) => TimeOnly.FromDateTime(time.ToOffset(Offset).DateTime);
 
-    /// <summary>Employees may start their day only within the clock-in time of the shift; HR entries are not limited.</summary>
-    private async Task<Punch?> ValidatePunchOrder(Employee e, DateOnly day, Shift shift, bool checkIn, bool byHr = false)
+    /// <summary>A punch out of order is refused. TimeProblem is set when the day starts outside the clock-in time of the shift.</summary>
+    private async Task<(Punch? Last, string? TimeProblem)> ValidatePunchOrder(Employee e, DateOnly day, Shift shift, bool checkIn)
     {
-        var last = await db.Set<Punch>().Where(p => p.EmployeeId == e.Id && p.Day == day)
-            .OrderByDescending(p => p.Id).FirstOrDefaultAsync();
+        var punches = await db.Set<Punch>().AsNoTracking().Where(p => p.EmployeeId == e.Id && p.Day == day).OrderBy(p => p.Id).ToListAsync();
+        var last = PunchReviews.Counted(punches, await PunchReviews.Load(db, day, day, e.Id)).LastOrDefault();
         Require(checkIn != (last?.CheckIn ?? false), "Punches must alternate, starting with check-in.");
         Require(!checkIn || last == null || shift.MultiplePunches, "Only one session allowed today.");
-        if (checkIn && last == null && !byHr && shift.ClockInProblem(LocalTime(clock.GetUtcNow())) is { } problem) throw new AttendanceError(problem);
-        return last;
+        return (last, checkIn && last == null ? shift.ClockInProblem(LocalTime(clock.GetUtcNow())) : null);
     }
 
     public async Task CheckPunchTime(string userId, Guid requestId, bool checkIn, bool faceOnlyTest = false)
@@ -397,26 +394,28 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             return;
         }
         var shift = (await db.Set<Shift>().FindAsync(employee.ShiftId))!;
-        await ValidatePunchOrder(employee, Today, shift, checkIn);
+        if ((await ValidatePunchOrder(employee, Today, shift, checkIn)).TimeProblem is { } problem) throw new AttendanceError(problem);
     }
 
     public async Task CheckPunchLocation(string userId, double latitude, double longitude, bool faceOnlyTest = false)
     {
         var employee = await Find(userId);
         var office = (await db.Set<Office>().FindAsync(employee.OfficeId))!;
-        if (!faceOnlyTest) MeasureOfficeDistance(office, latitude, longitude);
+        if (faceOnlyTest) return;
+        Require(Coordinates(latitude, longitude), "Supply valid coordinates.");
+        if (LocationProblem(office, OfficeDistance(office, latitude, longitude)) is { } problem) throw new AttendanceError(problem);
     }
 
-    private static int MeasureOfficeDistance(Office office, double latitude, double longitude)
+    private static string? LocationProblem(Office office, double distance) => distance <= office.RadiusMeters ? null
+        : $"Outside the assigned office radius ({Math.Round(distance)} m away, limit {office.RadiusMeters} m).";
+
+    private static double OfficeDistance(Office office, double latitude, double longitude)
     {
-        Require(Coordinates(latitude, longitude), "Supply valid coordinates.");
         const double rad = Math.PI / 180;
         var a = Math.Pow(Math.Sin((latitude - office.Latitude) * rad / 2), 2)
             + Math.Cos(latitude * rad) * Math.Cos(office.Latitude * rad)
             * Math.Pow(Math.Sin((longitude - office.Longitude) * rad / 2), 2);
-        var measuredDistance = 12742000 * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
-        Require(measuredDistance <= office.RadiusMeters, $"Outside the assigned office radius ({Math.Round(measuredDistance)} m away, limit {office.RadiusMeters} m).");
-        return (int)Math.Round(measuredDistance);
+        return 12742000 * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
     }
 
     public async Task RecordManual(int employeeId, bool checkIn, Guid requestId, string actor, string reason, TimeOnly? time = null)
@@ -435,7 +434,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         var now = clock.GetUtcNow();
         var day = DateOnly.FromDateTime(now.ToOffset(Offset).DateTime);
         var shift = (await db.Set<Shift>().FindAsync(employee.ShiftId))!;
-        var last = await ValidatePunchOrder(employee, day, shift, checkIn, byHr: true);
+        var (last, _) = await ValidatePunchOrder(employee, day, shift, checkIn);
         var at = time is { } entered ? new DateTimeOffset(day.ToDateTime(entered), Offset) : now;
         Require(at <= now, "The time cannot be in the future.");
         Require(last == null || at > last.At, "The time must be after the previous clock-in or clock-out.");
@@ -472,9 +471,9 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         Require(to >= from && to.DayNumber - from.DayNumber < 31 && to <= Today, "Choose up to 31 days ending today or earlier.");
         var staff = await db.Set<Employee>().Where(e => employeeId == null || e.Id == employeeId).ToListAsync();
         var shifts = await db.Set<Shift>().ToDictionaryAsync(s => s.Id);
-        var logs = (await db.Set<Punch>().Where(p => p.Day >= from && p.Day <= to &&
-            (employeeId == null || p.EmployeeId == employeeId)).OrderBy(p => p.Id).ToListAsync())
-            .ToLookup(p => (p.EmployeeId, p.Day));
+        var logs = PunchReviews.ByDay(await db.Set<Punch>().Where(p => p.Day >= from && p.Day <= to &&
+            (employeeId == null || p.EmployeeId == employeeId)).OrderBy(p => p.Id).ToListAsync(),
+            await PunchReviews.Load(db, from, to, employeeId));
         var result = new List<DayReport>();
         var now = clock.GetUtcNow();
         var off = await LeaveService.DaysOff(db, from, to, employeeId);
@@ -484,6 +483,7 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
             var punches = logs[(e.Id, day)].ToArray();
             var shiftId = punches.FirstOrDefault()?.ShiftId ?? e.ShiftId;
             var report = Calculate(e.Id, day, shifts[shiftId], punches, now);
+            if (punches.Any(p => p.Approval == "Pending")) report = report with { Status = "Waiting for approval" };
             result.Add(punches.Length == 0 && off(e.Id, day) is { } reason ? report with { Status = reason } : report);
         }
         return result.ToArray();
@@ -523,9 +523,11 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         return result;
     }
 
-    public async Task<DayReport> Record(string userId, PunchRequest input, PunchChecks? checks = null, bool faceOnlyTest = false)
+    /// <summary>The face and live checks must pass. A time or location that does not match is recorded and waits for HR.</summary>
+    public async Task<DayReport> Record(string userId, PunchRequest input, bool faceOnlyTest = false)
     {
         Require(input.RequestId != Guid.Empty, "Supply a request UUID.");
+        Require(faceOnlyTest || Coordinates(input.Latitude, input.Longitude), "Supply valid coordinates.");
         var e = await Find(userId);
         var now = clock.GetUtcNow();
         var day = DateOnly.FromDateTime(now.ToOffset(Offset).DateTime);
@@ -534,27 +536,13 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         {
             Require(prior.CheckIn == input.CheckIn && (prior.DistanceMeters >= 0 ||
                 (faceOnlyTest && prior.DistanceMeters == FaceOnlyTestDistance)), "Request ID already used for another action.");
-            Require(faceOnlyTest || Coordinates(input.Latitude, input.Longitude), "Supply valid coordinates.");
-            if (checks != null)
-            {
-                checks.Location = prior.DistanceMeters >= 0 ? true : null;
-                checks.Time = checks.Face = true;
-                if (verifier is LocalFaceVerifier) checks.Liveness = true;
-            }
-            return (await Reports(prior.Day, prior.Day, e.Id)).Single();
+            var saved = (await Reports(prior.Day, prior.Day, e.Id)).Single();
+            Require(saved.Punches.Any(p => p.Id == prior.Id), "HR did not approve this entry. Refresh the page and try again.");
+            return saved;
         }
         var office = (await db.Set<Office>().FindAsync(e.OfficeId))!;
         var shift = (await db.Set<Shift>().FindAsync(e.ShiftId))!;
-        if (checks != null) checks.Time = false;
-        await ValidatePunchOrder(e, day, shift, input.CheckIn);
-        if (checks != null) checks.Time = true;
-        var distance = FaceOnlyTestDistance;
-        if (!faceOnlyTest)
-        {
-            if (checks != null) checks.Location = false;
-            distance = MeasureOfficeDistance(office, input.Latitude, input.Longitude);
-            if (checks != null) checks.Location = true;
-        }
+        var (_, timeProblem) = await ValidatePunchOrder(e, day, shift, input.CheckIn);
         var face = await db.Set<EmployeeDetails>().Where(d => d.EmployeeId == e.Id)
             .Select(d => d.ProtectedFace).SingleOrDefaultAsync();
         if (face == null) throw new AttendanceError("Complete live face enrollment before recording attendance.");
@@ -576,32 +564,49 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         }
         catch (AttendanceError error)
         {
-            if (checks != null)
-            {
-                if (error is FaceLivenessError) checks.Liveness = false;
-                else
-                {
-                    checks.Face = false;
-                    if (error is FaceMismatchError && verifier is LocalFaceVerifier) checks.Liveness = true;
-                }
-            }
             Audit(e.Id, userId, "Verification rejected", error.GetType().Name);
             await Save();
             throw;
         }
         Audit(e.Id, userId, input.CheckIn ? "Clock-in verified" : "Clock-out verified", null);
-        if (checks != null)
+
+        var problems = new List<string>();
+        if (timeProblem != null) problems.Add(timeProblem);
+        var distance = FaceOnlyTestDistance;
+        if (!faceOnlyTest)
         {
-            checks.Face = true;
-            if (verifier is LocalFaceVerifier) checks.Liveness = true;
+            var measured = OfficeDistance(office, input.Latitude, input.Longitude);
+            distance = (int)Math.Round(measured);
+            if (LocationProblem(office, measured) is { } locationProblem) problems.Add(locationProblem);
         }
         e.Revision++;
         var photo = protectionProvider == null
             ? input.FaceImage
             : protectionProvider.CreateProtector("AttendancePunchPhoto.v1", userId).Protect(input.FaceImage!);
-        db.Add(new Punch(e.Id, day, input.CheckIn, now, distance, input.RequestId, office.Id, shift.Id) { Photo = photo });
-        await Save();
+        var punch = new Punch(e.Id, day, input.CheckIn, now, distance, input.RequestId, office.Id, shift.Id) { Photo = photo };
+        if (problems.Count == 0) db.Add(punch);
+        else db.Add(new PunchReview { Punch = punch, Reason = string.Join(" ", problems) });
+        try { await Save(); }
+        catch (DbUpdateException ex) when (problems.Count > 0 && ex.InnerException is MySql.Data.MySqlClient.MySqlException { Number: 1146 })
+        {
+            // The site was updated before its database: nothing is saved, as before HR approval existed.
+            throw new AttendanceError(string.Join(" ", problems) + " Ask HR to add your attendance.");
+        }
         return (await Reports(day, day, e.Id)).Single();
+    }
+
+    /// <summary>HR's decision on a punch whose time or location did not match.</summary>
+    public async Task DecidePunch(int reviewId, string decision, string actor, bool superAdmin = false)
+    {
+        Require(decision is "Approved" or "Rejected", "Decision must be Approved or Rejected.");
+        var review = await db.Set<PunchReview>().SingleOrDefaultAsync(r => r.Id == reviewId) ?? throw new AttendanceError("Attendance entry not found.");
+        Require(review.Status == "Pending", "This attendance entry has already been reviewed.");
+        Require(superAdmin || !await db.Set<Punch>().AnyAsync(p => p.Id == review.PunchId &&
+            db.Set<Employee>().Any(e => e.Id == p.EmployeeId && e.UserId == actor)), "Somebody else must review your own attendance.");
+        review.Status = decision;
+        review.ReviewedBy = actor;
+        review.ReviewedUtc = clock.GetUtcNow().UtcDateTime;
+        await Save();
     }
 
 }

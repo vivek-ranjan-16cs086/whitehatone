@@ -95,7 +95,7 @@ internal static class AttendanceApi
             service.Record(user.FindFirstValue("sub")!, input))
             .AddEndpointFilter(EmployeeApi.Own("own-attendance"))
             .WithSummary("Check in (true) or out (false) with current GPS")
-            .WithDescription("Complete the punch-frames challenge for the request UUID and action, then submit its captureTicket and final faceImage with current GPS. Reuse the UUID on retry. Server time is authoritative.")
+            .WithDescription("Complete the punch-frames challenge for the request UUID and action, then submit its captureTicket and final faceImage with current GPS. A punch outside the office radius or the clock-in time is recorded with approval Pending until HR decides; the others need no approval. Reuse the UUID on retry. Server time is authoritative.")
             .ProducesProblem(400).Produces(401);
 
         var hr = group.MapGroup("/admin").WithTags("HR administration")

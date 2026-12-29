@@ -43,6 +43,13 @@ public sealed class EmployeeController(Accounts db, AccessPolicy policy) : Contr
 
         var managers = sections.SelectMany(s => s.Rows).Where(r => r.ManagerId != null).Select(r => r.ManagerId!.Value).ToArray();
         var offices = await db.Set<Office>().ToDictionaryAsync(o => o.Id, o => o.Name);
+        var attendance = await HttpContext.Can("attendance", "View") ? await db.Set<Punch>().AsNoTracking().Where(p => p.EmployeeId == id)
+            .OrderByDescending(p => p.At).Take(10).ToArrayAsync() : null;
+        if (attendance is { Length: > 0 })
+        {
+            var reviews = await PunchReviews.Load(db, attendance.Min(p => p.Day), attendance.Max(p => p.Day), id);
+            foreach (var punch in attendance) punch.Approval = reviews.GetValueOrDefault(punch.Id)?.Status;
+        }
         return View("~/Views/Staff/Employees/View.cshtml", new EmployeeView(person, details,
             await db.Set<JobRole>().Where(r => r.Id == employee.JobRoleId).Select(r => r.Name).FirstOrDefaultAsync(),
             offices, await db.Set<Shift>().Where(s => s.Id == employee.ShiftId).Select(s => s.Name).FirstOrDefaultAsync(),
@@ -50,8 +57,7 @@ public sealed class EmployeeController(Accounts db, AccessPolicy policy) : Contr
             admin || edit ? await (from m in policy.Live join r in policy.Live on m.RoleId equals (int?)r.Id
                 where m.Page == "employee-roles" && m.EmployeeId == id select r.Name).ToArrayAsync() : [],
             sections,
-            await HttpContext.Can("attendance", "View") ? await db.Set<Punch>().AsNoTracking().Where(p => p.EmployeeId == id)
-                .OrderByDescending(p => p.At).Take(10).ToArrayAsync() : null,
+            attendance,
             // Contact details are on the edit form, so whoever may open that form may read them here.
             ShowPersonal: admin || edit || employee.UserId == actor,
             CanEdit: edit && person.Active,

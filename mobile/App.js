@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, CameraView } from 'expo-camera';
 import * as Location from 'expo-location';
@@ -8,7 +8,13 @@ import { File } from 'expo-file-system';
 
 const origin = process.env.EXPO_PUBLIC_API_ORIGIN?.replace(/\/$/, '');
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
-const speakPrompt = () => Promise.resolve();
+const scanTime = 3500;
+
+async function locate() {
+  const position = await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), delay(15000)]);
+  if (!position) throw new Error('Location lookup timed out. Please try again.');
+  return position.coords;
+}
 
 function Button({ title, disabled, onPress, tone = 'primary' }) {
   return <Pressable
@@ -20,6 +26,26 @@ function Button({ title, disabled, onPress, tone = 'primary' }) {
       tone === 'secondary' && styles.secondaryButton, (pressed || disabled) && styles.dimmed]}>
     <Text style={[styles.buttonText, tone === 'secondary' && styles.secondaryText]}>{title}</Text>
   </Pressable>;
+}
+
+// The captured photo with a line that rises from the bottom to the top of the head.
+function FaceScan({ photo, headTop }) {
+  const window = useWindowDimensions();
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animation = Animated.loop(Animated.timing(progress,
+      { toValue: 1, duration: scanTime, easing: Easing.linear, useNativeDriver: true }));
+    animation.start();
+    return () => animation.stop();
+  }, [progress]);
+  const height = photo.height * Math.max(window.width / photo.width, window.height / photo.height);
+  const top = Math.max(0, (window.height - height) / 2 + (headTop ?? 0.1) * height);
+  return <View style={StyleSheet.absoluteFill}>
+    <Image source={{ uri: 'data:image/jpeg;base64,' + photo.base64 }} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.mirrored]} />
+    <Animated.View style={[styles.scanLine, { transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [window.height, top] }) }] }]}>
+      <View style={styles.scanTrail} />
+    </Animated.View>
+  </View>;
 }
 
 export default function App() {
@@ -35,6 +61,7 @@ export default function App() {
   const [cameraVisible, setCameraVisible] = useState(false);
   const [cameraPrompt, setCameraPrompt] = useState('');
   const [cameraResult, setCameraResult] = useState(null);
+  const [scan, setScan] = useState(null);
   const [pictureSize, setPictureSize] = useState(undefined);
   const camera = useRef(null);
   const cameraSession = useRef(null);
@@ -139,18 +166,16 @@ export default function App() {
     if (pending.current?.checkIn !== checkIn)
       pending.current = { checkIn, requestId: Crypto.randomUUID(), ticket: null };
     const { requestId } = pending.current;
-    setMessage('Checking attendance time.');
-    await post('attendance/me/punch-time', {requestId, checkIn});
-    setMessage('Checking office location.');
     if (!(await Location.requestForegroundPermissionsAsync()).granted) throw new Error('Location access is required for a punch.');
-    const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-    await post('attendance/me/punch-location', {latitude:coords.latitude, longitude:coords.longitude});
+    // Wakes the GPS up, so that the position is ready when the scan needs it. Errors are reported there.
+    locate().catch(() => {});
     if (!(await Camera.requestCameraPermissionsAsync()).granted) throw new Error('Camera access is required for a punch.');
     const session = { cancelled: false, ready: null, submitting: false };
     const cameraReady = new Promise(resolve => { session.ready = resolve; });
     cameraSession.current = session;
-    setCameraPrompt('Face verification. Look straight at the camera.');
+    setCameraPrompt('Look straight at the camera.');
     setCameraResult(null);
+    setScan(null);
     setPictureSize(undefined);
     setCameraVisible(true);
     try {
@@ -164,9 +189,6 @@ export default function App() {
         .sort((a,b) => a.dimensions[0] * a.dimensions[1] - b.dimensions[0] * b.dimensions[1]);
       if (smallSizes.length) { setPictureSize(smallSizes[0].size); await delay(500); }
       if (session.cancelled) return;
-      void speakPrompt('Look straight at the camera.');
-      let lastSpokenAction = 'match';
-      let matchedAnnounced = false;
       const deadline = Date.now() + 135000;
       while (!session.cancelled && Date.now() < deadline) {
         await delay(160);
@@ -179,42 +201,25 @@ export default function App() {
           const result = await post('attendance/me/punch-frames', { requestId, checkIn, ticket, frame: photo.base64 });
           if (session.cancelled) return;
           pending.current.ticket = result.ticket || ticket;
-          const progress = result.action === 'match' || !result.totalSteps ? 'Face verification'
-            : result.action === 'finish' || result.ready ? 'Finishing live check' : `Live check ${result.step} of ${result.totalSteps}`;
-          setCameraPrompt(`${progress}. ${result.message}`);
-          if (!result.ready && result.face === true && result.action !== lastSpokenAction) {
-            const action = result.action;
-            lastSpokenAction = action;
-            const prompts = {
-              left:'Turn your head slightly left.',
-              right:'Turn your head slightly right.',
-              straight:'Look straight at the camera.',
-              finish:'Look straight briefly to finish verification.'
-            };
-            const prefix = matchedAnnounced ? '' : 'Face matched. Now verifying liveness and anti-spoofing. ';
-            matchedAnnounced = true;
-            if (prompts[action] && !session.cancelled && lastSpokenAction === action)
-              void speakPrompt(prefix + prompts[action]);
-          }
-          if (!result.ready) continue;
+          if (!result.ready) { setCameraPrompt(result.message); continue; }
           session.submitting = true;
-          const width = photo.width || 0;
-          const height = photo.height || 0;
-          setCameraPrompt(`Scanning capture · 2s · ${width}×${height} · 8-bit JPEG`);
-          await delay(1000);
-          if (session.cancelled) return;
-          setCameraPrompt(`Scanning capture · 1s · ${width}×${height} · 8-bit JPEG`);
-          await delay(1000);
-          if (session.cancelled) return;
-          if (width <= 0 || height <= 0) throw new Error('The capture dimensions could not be verified.');
-          setCameraPrompt(`Capture approved · ${width}×${height} · 8-bit JPEG`);
-          await post('attendance/me/punches', { requestId, checkIn, latitude:coords.latitude, longitude:coords.longitude,
+          const started = Date.now();
+          setCameraPrompt('Scanning. Please wait a moment.');
+          setScan({ photo, headTop: result.headTop });
+          // The server accepts the photo no sooner than two seconds after the face check.
+          const [coords] = await Promise.all([locate(), delay(2200)]);
+          const day = await post('attendance/me/punches', { requestId, checkIn, latitude:coords.latitude, longitude:coords.longitude,
             faceImage:photo.base64, captureTicket:result.ticket });
           pending.current = null;
-          setCameraResult('passed');
-          setCameraPrompt(checkIn ? 'Clocked in successfully.' : 'Clocked out successfully.');
-          setMessage(checkIn ? 'Clocked in successfully.' : 'Clocked out successfully.');
-          await Promise.all([delay(2300), speakPrompt(checkIn ? 'Liveness verified. Clocked in successfully.' : 'Liveness verified. Clocked out successfully.')]);
+          await delay(scanTime - (Date.now() - started));
+          const saved = day.punches.find(item => item.requestId === requestId);
+          const waiting = saved?.approval === 'Pending';
+          const text = waiting ? 'Sent to HR for approval. ' + saved.approvalReason
+            : checkIn ? 'Approved. You are clocked in.' : 'Approved. You are clocked out.';
+          setCameraResult(waiting ? 'pending' : 'approved');
+          setCameraPrompt(text);
+          setMessage(text);
+          await delay(waiting ? 3500 : 2300);
           return;
         } finally {
           if (photo?.uri) { const file = new File(photo.uri); if (file.exists) file.delete(); }
@@ -226,11 +231,12 @@ export default function App() {
       if (session.cancelled) return;
       setCameraResult('failed');
       setCameraPrompt(error.message);
-      await Promise.all([delay(2300), speakPrompt('Verification failed. Please try again.')]);
+      await delay(2300);
       throw error;
     } finally {
       if (pending.current) pending.current.ticket = null;
       cameraSession.current = null;
+      setScan(null);
       setCameraVisible(false);
     }
   }
@@ -267,10 +273,11 @@ export default function App() {
       <View style={styles.cameraPage}>
         {!cameraResult && <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="front" pictureSize={pictureSize}
           onCameraReady={() => cameraSession.current?.ready?.(true)} onMountError={() => cameraSession.current?.ready?.(false)} />}
-        {!cameraResult && <View pointerEvents="none" style={styles.faceGuide} />}
-        {cameraResult && <View style={styles.resultArea}><View style={[styles.resultCircle, cameraResult === 'failed' && styles.failedCircle]}><Text style={styles.resultSymbol}>{cameraResult === 'passed' ? '✓' : '×'}</Text></View></View>}
+        {!cameraResult && !scan && <View pointerEvents="none" style={styles.faceGuide} />}
+        {!cameraResult && scan && <FaceScan {...scan} />}
+        {cameraResult && <View style={styles.resultArea}><View style={[styles.resultCircle, cameraResult === 'failed' && styles.failedCircle, cameraResult === 'pending' && styles.pendingCircle]}><Text style={[styles.resultSymbol, cameraResult === 'pending' && styles.pendingSymbol]}>{{ approved: '✓', pending: '…', failed: '×' }[cameraResult]}</Text></View></View>}
         <View style={styles.cameraFooter}><Text style={styles.cameraPrompt} accessibilityLiveRegion="polite">{cameraPrompt}</Text>
-          {!cameraResult && <Button title="Cancel" tone="secondary" onPress={cancelPunch} />}</View>
+          {!cameraResult && !scan && <Button title="Cancel" tone="secondary" onPress={cancelPunch} />}</View>
       </View>
     </Modal>
   </SafeAreaView>;
@@ -292,7 +299,12 @@ const styles = StyleSheet.create({
   cameraFooter: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 24, gap: 12, backgroundColor: '#090b0ed9' },
   cameraPrompt: { color: '#fff', fontSize: 18, fontWeight: '600', textAlign: 'center' },
   resultArea: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  resultCircle: { width: 110, height: 110, borderRadius: 55, backgroundColor: '#0c1c66', alignItems: 'center', justifyContent: 'center' },
+  resultCircle: { width: 110, height: 110, borderRadius: 55, backgroundColor: '#15803d', alignItems: 'center', justifyContent: 'center' },
   failedCircle: { backgroundColor: '#c94040' },
+  pendingCircle: { backgroundColor: '#ccd3f0' },
+  pendingSymbol: { color: '#0c1c66' },
+  mirrored: { transform: [{ scaleX: -1 }] },
+  scanLine: { position: 'absolute', left: 0, right: 0, top: 0, height: 3, backgroundColor: '#fff' },
+  scanTrail: { position: 'absolute', left: 0, right: 0, top: 3, height: 70, backgroundColor: '#8ea2ff40' },
   resultSymbol: { color: '#fff', fontSize: 65, fontWeight: '700' }
 });

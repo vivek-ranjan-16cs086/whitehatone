@@ -7,7 +7,7 @@
     const frameStatus = document.getElementById("camera-frame-status");
     const heading = document.getElementById("camera-step");
     const message = document.getElementById("camera-status");
-    const list = document.getElementById("punch-checks");
+    const scan = document.getElementById("face-scan");
     const button = document.getElementById("punch-button");
     const dashboardFeedback = document.getElementById("dashboard-punch-feedback");
     const cancel = document.getElementById("cancel-camera");
@@ -18,17 +18,11 @@
     const cameraStage = document.querySelector(".attendance-camera-stage");
     const camera = window.attendanceCamera;
     const faceOnly = form.dataset.faceOnly === "true";
-    const checkKeys = ["time", "location", "face", "liveness"];
-    let checkStates = {};
+    const scanTime = 3500;
     let captureSession;
-    let shiftComplete = button.disabled;
+    const shiftComplete = button.disabled;
     let cooldownUntil = 0;
     let cooldownTimer;
-    let lastSpoken = "";
-
-    function speak(prompt, key = prompt) {
-        return Promise.resolve();
-    }
 
     const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
@@ -67,18 +61,19 @@
     video.addEventListener("resize", sizePreview);
     window.addEventListener("resize", sizePreview);
 
-    function show(checks = null) {
-        if (checks === null) checkStates = {};
-        else for (const key of checkKeys) {
-            if (checks[key] !== undefined && checks[key] !== null) checkStates[key] = checks[key];
-        }
-        for (const key of checkKeys) {
-            const state = key === "location" && faceOnly ? "skipped"
-                : checkStates[key] === true ? "passed" : checkStates[key] === false ? "failed" : "pending";
-            const item = list.querySelector('[data-check="' + key + '"]');
-            item.dataset.state = state;
-            item.querySelector("strong").textContent = {skipped:"Skipped (test)", passed:"Passed", failed:"Failed", pending:"Pending"}[state];
-        }
+    // The line rises from the bottom of the photo to the top of the head. The photo may be letterboxed or cropped.
+    function startScan(headTop) {
+        const box = image.getBoundingClientRect();
+        const fit = getComputedStyle(canvas).objectFit === "cover" ? Math.max : Math.min;
+        const height = canvas.height * fit(box.width / canvas.width, box.height / canvas.height);
+        const top = (box.height - height) / 2;
+        const position = share => Math.min(100, Math.max(0, (top + share * height) / box.height * 100)) + "%";
+        scan.style.setProperty("--scan-from", position(1));
+        scan.style.setProperty("--scan-to", position(headTop ?? 0.1));
+        scan.hidden = false;
+        setFrameState("scanning", "Scanning");
+        heading.textContent = "Scanning";
+        message.textContent = "Please wait a moment.";
     }
     function stopCamera() {
         video.srcObject?.getTracks().forEach(track => track.stop());
@@ -91,19 +86,18 @@
         success.removeAttribute("data-result");
         cameraStage?.removeAttribute("data-complete");
         canvas.hidden = true;
+        scan.hidden = true;
         image.style.width = image.style.height = "100%";
         setFrameState("idle");
     }
     cancel.onclick = () => {
         captureSession?.abort();
-        window.speechSynthesis?.cancel();
         resetPreview();
         heading.textContent = "Capture cancelled";
         message.textContent = "Click the attendance button when you are ready.";
     };
     window.addEventListener("pagehide", () => {
         captureSession?.abort();
-        window.speechSynthesis?.cancel();
         stopCamera();
         clearInterval(cooldownTimer);
     });
@@ -123,21 +117,17 @@
         return result;
     }
 
-    async function preflight(url, data, signal) {
-        const response = await fetch(url, {method:"POST", body:data, headers:{Accept:"application/json"}, redirect:"manual", signal});
-        const result = await readJson(response);
-        if (!response.ok || !result.passed) throw new Error(result.message || "Attendance verification failed.");
-    }
-
-    async function showResult(passed, title, note, time, audioPrompt) {
+    // result: approved (green), pending (waits for HR) or failed.
+    async function showResult(result, title, note, time) {
         cancel.hidden = true;
-        success.dataset.result = passed ? "passed" : "failed";
+        scan.hidden = true;
+        success.dataset.result = result;
         successTitle.textContent = title;
         successTime.textContent = time || "";
-        if (resultNote) resultNote.textContent = note;
+        resultNote.textContent = note;
         success.hidden = false;
-        cameraStage?.setAttribute("data-complete", "true");
-        await Promise.all([delay(2200), speak(audioPrompt, passed ? "result-success" : "result-failed")]);
+        cameraStage.setAttribute("data-complete", "true");
+        await delay(result === "pending" ? 3500 : 2200);
     }
 
     async function capture(signal) {
@@ -155,11 +145,9 @@
             sizePreview();
             heading.textContent = "Face verification";
             message.textContent = "Center your face in the guide and look straight ahead.";
-            void speak("Look straight at the camera.", "step-1");
             const context = canvas.getContext("2d");
             const deadline = Date.now() + 135000;
             let ticket = "";
-            let matchedAnnounced = false;
             function sampleFrame() {
                 camera.draw(video, canvas, context);
                 return camera.jpeg(canvas);
@@ -181,53 +169,14 @@
                 if (signal.aborted) return;
                 if (!response.ok) throw new Error(result.message || "Camera verification is unavailable.");
                 ticket = result.ticket || ticket;
-                const totalSteps = result.totalSteps;
-                const liveStep = Math.min(result.step, totalSteps);
-                heading.textContent = result.action === "match" || !totalSteps ? "Face verification"
-                    : result.action === "finish" || result.ready ? "Finishing live check" : `Live check ${liveStep} of ${totalSteps}`;
-                setFrameState(result.inFrame ? "ready" : "searching");
-                message.textContent = result.message || "Center your face in the guide.";
-                const prompts = {
-                    left: "Turn your head slightly left.",
-                    right: "Turn your head slightly right.",
-                    straight: "Look straight at the camera.",
-                    finish: "Look straight briefly to finish verification."
-                };
-                show({face: result.face, liveness: result.liveness === false && !result.ready ? null : result.liveness});
-                if (result.face === false || result.liveness === false) setFrameState("searching", result.face === false ? "Face mismatch" : "Adjust lighting");
-                if (!matchedAnnounced && result.face === true) {
-                    matchedAnnounced = true;
-                    void speak("Face matched. Now verifying liveness and anti-spoofing. " + (prompts[result.action] || ""), result.action);
-                } else if (!result.ready && prompts[result.action] && result.face === true) {
-                    void speak(prompts[result.action], result.action);
-                }
                 if (result.ready) {
+                    // The canvas holds the accepted frame: it replaces the live picture while the scan runs.
+                    stopCamera();
                     canvas.hidden = false;
-                    heading.textContent = "Scanning capture";
-                    message.textContent = "Quality scan: 2 seconds remaining.";
-                    setFrameState("ready", "Scanning · 2s");
-                    await delay(1000);
-                    if (signal.aborted) return;
-                    message.textContent = "Quality scan: 1 second remaining.";
-                    setFrameState("ready", "Scanning · 1s");
-                    await delay(1000);
-                    if (signal.aborted) return;
-                    const width = canvas.width;
-                    const height = canvas.height;
-                    const pixels = context.getImageData(0, 0, Math.min(width, 1), Math.min(height, 1)).data;
-                    const approved = width > 0 && height > 0 && pixels.length === 4;
-                    if (!approved) {
-                        setFrameState("failed", "Capture rejected");
-                        heading.textContent = "Capture rejected";
-                        message.textContent = "The camera frame dimensions or pixel data could not be verified.";
-                        throw new Error("The camera capture failed the quality scan.");
-                    }
-                    const scan = `${width}×${height} · 8-bit RGBA`;
-                    setFrameState("captured", `Approved · ${scan}`);
-                    heading.textContent = "Capture approved";
-                    message.textContent = `Quality scan passed: ${scan}.`;
-                    return { photo: encoded, ticket };
+                    return { photo: encoded, ticket, headTop: result.headTop };
                 }
+                setFrameState(result.inFrame && result.face !== false ? "ready" : "searching");
+                message.textContent = result.message || "Center your face in the guide.";
             }
             if (!signal.aborted) throw new Error("Capture timed out. Center your face and try again.");
         } finally {
@@ -236,13 +185,13 @@
         }
     }
 
-    function locate() {
+    function locate(maximumAge = 0) {
         return new Promise((resolve, reject) => {
             if (!navigator.geolocation) return reject(new Error("Location is unavailable in this browser."));
             navigator.geolocation.getCurrentPosition(resolve, error => reject(new Error(
                 error.code === 1 ? "Location access was denied. Allow access and retry."
                 : error.code === 3 ? "Location lookup timed out. Please retry." : "Your device could not determine its location."
-            )), {enableHighAccuracy: true, timeout: 15000, maximumAge: 0});
+            )), {enableHighAccuracy: true, timeout: 15000, maximumAge});
         });
     }
 
@@ -259,96 +208,51 @@
         const session = new AbortController();
         captureSession = session;
         const action = button.textContent.trim();
+        const clockIn = form.elements.CheckIn.value === "true";
         let recorded = false;
-        let activeCheck = "time";
-        lastSpoken = "";
-        show();
+        // Wakes the GPS up, so that the position is ready when the scan needs it. Errors are reported there.
+        if (!faceOnly) locate().catch(() => {});
         try {
-            const data = new FormData(form);
-            heading.textContent = "Checking time";
-            message.textContent = "Verifying your attendance punch order.";
-            void speak("Checking attendance time.", "preflight-time");
-            await preflight(form.dataset.timeUrl, data, session.signal);
-            if (session.signal.aborted) return;
-            show({time:true});
-            activeCheck = "location";
-            heading.textContent = "Checking location";
-            message.textContent = "Verifying your assigned office location.";
-            if (!faceOnly) {
-                const {coords} = await locate();
-                if (session.signal.aborted) return;
-                data.set("Latitude", coords.latitude);
-                data.set("Longitude", coords.longitude);
-                await preflight(form.dataset.locationUrl, data, session.signal);
-                if (session.signal.aborted) return;
-                show({location:true});
-            }
-            activeCheck = "face";
             heading.textContent = "Opening camera";
             message.textContent = "Allow camera access to continue.";
             const captured = await capture(session.signal);
             if (session.signal.aborted || !captured) return;
+            const started = Date.now();
+            startScan(captured.headTop);
+            // The server accepts the photo no sooner than two seconds after the face check.
+            const [position] = await Promise.all([faceOnly ? null : locate(15000), delay(2200)]);
+            if (session.signal.aborted) return;
             cancel.hidden = true;
+            const data = new FormData(form);
+            if (position) {
+                data.set("Latitude", position.coords.latitude);
+                data.set("Longitude", position.coords.longitude);
+            }
             data.set("FaceImage", captured.photo);
             data.set("CaptureTicket", captured.ticket);
-            activeCheck = "liveness";
-            heading.textContent = "Verifying attendance";
-            message.textContent = "Saving your verified attendance.";
             const response = await fetch(form.action, {
                 method: "POST", body: data, headers: {Accept: "application/json"}, redirect: "manual"
             });
             const result = await readJson(response);
-            show(result.checks);
-            if (!response.ok) {
-                setFrameState("failed", result.checks?.liveness === false ? "Live check failed" : result.checks?.face === false ? "Face verification failed" : "Attendance failed");
-                heading.textContent = action + " failed";
-                message.textContent = result.message || "Refresh the page and retry.";
-                await showResult(false, "Verification failed", message.textContent, "", "Verification failed. Please try again.");
-                return;
-            }
-            if (dashboardFeedback) {
-                recorded = true;
-                const clockedIn = action.toLowerCase() === "clock in";
-                const title = clockedIn ? "Clocked in successfully" : "Clocked out successfully";
-                dashboardFeedback.textContent = result.message || title;
-                await showResult(true, title, "Liveness and anti-spoofing verified.", result.recordedAt,
-                    "Liveness verified. " + title + ".");
-                window.location.reload();
-                return;
-            }
-            setFrameState("captured", "Face matched");
-            successTitle.textContent = action.toLowerCase() === "clock in" ? "Clocked in successfully" : "Clocked out successfully";
-            successTime.textContent = result.recordedAt;
-            success.hidden = false;
-            cameraStage?.setAttribute("data-complete", "true");
-            form.elements.RequestId.value = result.requestId;
-            form.elements.CheckIn.value = String(result.nextIn);
-            button.textContent = result.nextIn ? "Clock In" : "Clock Out";
-            shiftComplete = result.nextIn && form.dataset.multiple === "false";
-            heading.textContent = shiftComplete ? "Shift completed" : result.nextIn ? "Ready for clock-in" : "Ready for clock-out";
-            message.textContent = shiftComplete ? "Your shift attendance is complete." : "Use the button when you are ready for your next punch.";
-            const worked = Math.floor(result.workedMinutes / 60) + "h " + result.workedMinutes % 60 + "m";
-            document.getElementById("today-status").textContent = result.status;
-            document.getElementById("today-worked").textContent = worked;
-            document.querySelector('.attendance-history')?.dispatchEvent(
-                new CustomEvent('attendance:punch', {detail: {...result, worked}}));
-            document.querySelector('.attendance-punch-details table')?.dispatchEvent(
-                new CustomEvent('attendance:punch', {detail: {...result, worked}}));
+            if (!response.ok) throw new Error(result.message || "Refresh the page and retry.");
+            recorded = true;
+            await delay(scanTime - (Date.now() - started));
+            dashboardFeedback.textContent = result.message;
+            if (result.pending) await showResult("pending", "Sent to HR for approval", result.reason, result.recordedAt);
+            else await showResult("approved", "Approved", clockIn ? "You are clocked in." : "You are clocked out.", result.recordedAt);
+            window.location.reload();
         } catch (error) {
             if (session.signal.aborted) return;
-            if (activeCheck === "face" && checkStates.face === true) activeCheck = "liveness";
-            show({[activeCheck]:false});
             if (error.retryAfterSeconds > 0) {
                 setCooldown(error.retryAfterSeconds);
-                await showResult(false, "Verification paused", message.textContent, "", "Verification failed. Please try again later.");
+                await showResult("failed", "Verification paused", message.textContent);
                 return;
             }
             setFrameState("failed");
             heading.textContent = action + " failed";
             message.textContent = error.name === "NotAllowedError" ? "Camera access was denied. Allow access and retry."
                 : error instanceof TypeError ? "Connection failed. Retry to confirm attendance." : error.message;
-            await showResult(false, activeCheck === "time" ? "Time check failed" : activeCheck === "location" ? "Location check failed" : "Verification failed",
-                message.textContent, "", "Verification failed. Please try again.");
+            await showResult("failed", heading.textContent, message.textContent);
         } finally {
             cancel.hidden = true;
             captureSession = null;

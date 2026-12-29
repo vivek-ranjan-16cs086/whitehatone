@@ -93,6 +93,10 @@
                         <div>
                             <strong>@TimeText(punch)</strong>
                             <small>@(punch.DistanceMeters == Attendance.FaceOnlyTestDistance ? "Local face-only test" : punch.DistanceMeters < 0 ? "Manual attendance" : $"Office distance · {punch.DistanceMeters} m")</small>
+                            @if (punch.Approval != null)
+                            {
+                                <p class="admin-timecard-reason"><strong>@(punch.Approval == "Pending" ? "Waiting for HR approval" : "Approved by HR")</strong><span>@punch.ApprovalReason</span></p>
+                            }
                             @if (manual.TryGetValue(punch.Id, out var entry))
                             {
                                 <p class="admin-timecard-reason"><strong>Approved by @(Model.Approvers.GetValueOrDefault(entry.ApprovedBy, "Former user"))</strong><span>@entry.Reason</span></p>

@@ -456,10 +456,12 @@ public sealed class SalaryService(Accounts db, TimeProvider clock)
         var (first, today, now) = (run.Month, Today, clock.GetUtcNow());
         var shifts = await db.Set<Shift>().AsNoTracking().ToDictionaryAsync(s => s.Id);
         // Selecting the columns keeps the stored punch photos out of memory.
-        var logs = (await db.Set<Punch>().AsNoTracking().Where(p => p.Day >= first && p.Day <= last).OrderBy(p => p.Id)
+        // A punch that waits for HR is paid only once it is approved.
+        var logs = PunchReviews.ByDay((await db.Set<Punch>().AsNoTracking().Where(p => p.Day >= first && p.Day <= last).OrderBy(p => p.Id)
             .Select(p => new { p.Id, p.EmployeeId, p.Day, p.CheckIn, p.At, p.DistanceMeters, p.OfficeId, p.ShiftId }).ToListAsync())
             .Where(p => staff.ContainsKey(p.EmployeeId))
-            .Select(p => new Punch(p.EmployeeId, p.Day, p.CheckIn, p.At, p.DistanceMeters, Guid.Empty, p.OfficeId, p.ShiftId) { Id = p.Id }).ToLookup(p => (p.EmployeeId, p.Day));
+            .Select(p => new Punch(p.EmployeeId, p.Day, p.CheckIn, p.At, p.DistanceMeters, Guid.Empty, p.OfficeId, p.ShiftId) { Id = p.Id }),
+            await PunchReviews.Load(db, first, last), approvedOnly: true);
         var open = logs.Select(p => p.Key.Day).ToHashSet();
         var leave = (await (from r in db.Set<LeaveRequest>().AsNoTracking() join p in db.Set<LeavePolicy>() on r.PolicyId equals p.Id
                             where r.Status == "Approved" && r.StartDate <= last && r.EndDate >= first

@@ -55,6 +55,12 @@ main footer { padding:var(--space); justify-content:space-between; }
     box-shadow:0 0 0 1px #0004;
 }
 .camera-viewport:is([data-state="idle"],[data-state="captured"],[data-state="failed"]) .camera-guide { display:none; }
+.camera-viewport[data-state="scanning"] { --indicator-bg:#0c1c66; border-color:#8ea2ff; }
+.camera-viewport[data-state="scanning"] .camera-guide { display:none; }
+.face-scan { position:absolute; left:0; right:0; top:var(--scan-to); height:3px; background:#fff; box-shadow:0 0 16px 4px #8ea2ff; pointer-events:none; animation:face-scan 3.5s linear infinite; }
+.face-scan::after { content:""; position:absolute; left:0; right:0; top:100%; height:90px; background:linear-gradient(#8ea2ff73,transparent); }
+@keyframes face-scan { from { top:var(--scan-from); } to { top:var(--scan-to); } }
+@media(prefers-reduced-motion:reduce) { .face-scan { animation:none; } }
 .camera-frame-status {
     position:absolute; top:10px; left:10px; padding:5px 9px; border-radius:var(--radius);
     background:var(--indicator-bg); color:#fff; font-size:12px; font-weight:700;
@@ -69,12 +75,6 @@ main footer { padding:var(--space); justify-content:space-between; }
 .camera-actions { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:10px; }
 .camera-actions button { min-height:36px; justify-content:center; }
 #cancel-camera { color:var(--brand); border:1px solid var(--line); border-radius:var(--radius); background:white; padding:7px 12px; }
-#punch-checks { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:0; padding:0; list-style:none; }
-#punch-checks li { display:grid; gap:4px; align-content:center; min-height:53px; padding:7px 5px; text-align:center; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--muted); font-size:11px; line-height:1.2; }
-#punch-checks li strong { font-size:11.5px; }
-#punch-checks li[data-state="passed"] { background:#eff1fa; border-color:#939ecf; color:#0c1c66; }
-#punch-checks li[data-state="failed"] { background:#fff1f2; border-color:#fca5a5; color:#b91c1c; }
-#punch-checks li[data-state="skipped"] { background:#f3f4f8; color:#64748b; }
 .attendance-camera-stage { position:relative; min-width:0; }
 .attendance-camera-stage[data-complete="true"] #camera-viewport { display:none; }
 .attendance-camera-stage[data-complete="true"] .punch-success {
@@ -98,7 +98,6 @@ main footer { padding:var(--space); justify-content:space-between; }
 #gps #punch-button { justify-self:center; width:55%; }
 #gps #cancel-camera { position:absolute; right:0; top:0; width:21%; padding-inline:4px; }
 @media(max-width:650px) {
-    #punch-checks { grid-template-columns:repeat(2,minmax(0,1fr)); }
     #gps { width:100%; padding:0 8px; }
     #gps .camera-controls { width:100%; }
     #gps .camera-viewport { aspect-ratio:3 / 4; max-height:min(62vh,560px); border-radius:var(--radius); }
@@ -253,7 +252,7 @@ main footer { padding:var(--space); justify-content:space-between; }
 /* Use the shared application radius for attendance controls and indicators. */
 .attendance-punch-section,.stats article,
 .camera-viewport,.camera-instructions,.camera-actions button,#gps,#punch-session,
-#punch-checks li,.punch-success,section,.hr { border-radius:var(--card-radius) !important; }
+.punch-success,section,.hr { border-radius:var(--card-radius) !important; }
 .attendance-history { border-radius:var(--card-radius)!important; }
 .attendance-status-dot,.attendance-total-marker span,.attendance-today,
 .punch-success-icon { border-radius:var(--radius) !important; }
@@ -363,14 +362,6 @@ main footer { padding:var(--space); justify-content:space-between; }
 .my-attendance-punch .camera-viewport[data-state="failed"] .camera-frame-status { color:#fecaca; background:#352023; }
 .my-attendance-camera-icon { display:none; }
 .my-attendance-punch .attendance-camera-stage:has(#camera-viewport:is([data-state="idle"],[data-state="failed"])):not([data-complete="true"]) .my-attendance-camera-icon { display:block; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:72px; height:72px; padding:16px; border:1px solid #353b45; border-radius:var(--radius); background:#171a20; color:#929caa; pointer-events:none; }
-.my-attendance-punch #punch-checks { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding-top:16px; border-top:1px solid #353b45; }
-.my-attendance-punch #punch-checks li { min-height:72px; padding:12px; gap:5px; text-align:left; border-radius:var(--radius)!important; font-size:12px; border-color:#3a4049; background:#24282e; color:#bcc3ce; }
-.my-attendance-punch #punch-checks strong { font-size:12px; color:#f1f3f5; }
-.my-attendance-punch #punch-checks li[data-state="passed"] { background:#1e2230; border-color:#424c6b; color:#bbc0d4; }
-.my-attendance-punch #punch-checks li[data-state="passed"] strong { color:#afb6d7; }
-.my-attendance-punch #punch-checks li[data-state="failed"] { background:#372225; border-color:#86454b; color:#f1b5b9; }
-.my-attendance-punch #punch-checks li[data-state="failed"] strong { color:#fecaca; }
-.my-attendance-punch #punch-checks li[data-state="skipped"] strong { color:#a8b0bc; }
 @media(max-width:650px) {
     .my-attendance-summary article { padding:10px 8px; font-size:11px; }
     .my-attendance-summary strong { font-size:16px; }
@@ -384,7 +375,6 @@ main footer { padding:var(--space); justify-content:space-between; }
 }
 @media(max-width:350px) {
     .my-attendance-summary strong { font-size:14px; }
-    .my-attendance-punch #punch-checks li { padding:9px; }
 }
 
 @media(max-width:1000px) { .manual-attendance-layout { grid-template-columns:1fr; } }
@@ -497,12 +487,6 @@ body:has(#gps[data-dashboard]:not([hidden])) { overflow:hidden; }
 }
 #gps[data-dashboard] #camera-step { font-size:18px; }
 #gps[data-dashboard] #camera-status { font-size:14px; line-height:1.4; color:white; }
-#gps[data-dashboard] #punch-checks { position:absolute; top:calc(58px + env(safe-area-inset-top)); left:12px; right:12px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; padding:0; border:0; max-width:560px; margin:0 auto; }
-#gps[data-dashboard] #punch-checks li { min-height:58px; gap:3px; padding:6px 3px; text-align:center; font-size:10px; background:#1c222be8; }
-#gps[data-dashboard] #punch-checks strong { display:flex; justify-content:center; align-items:center; gap:4px; font-size:10px; }
-#gps[data-dashboard] #punch-checks li:is([data-state="passed"],[data-state="failed"]) strong::before { display:grid; place-items:center; width:15px; height:15px; flex:none; border-radius:50%; font-weight:bold; color:white; }
-#gps[data-dashboard] #punch-checks li[data-state="passed"] strong::before { content:"✓"; background:#0c1c66; }
-#gps[data-dashboard] #punch-checks li[data-state="failed"] strong::before { content:"×"; background:#c94040; }
 #gps[data-dashboard] .attendance-camera-stage[data-complete="true"] .punch-success { height:100%; min-height:0; border-radius:0!important; background:#0c1117; padding:28px; }
 #gps[data-dashboard] .punch-success-icon { position:relative; width:100px; height:100px; border-radius:50%!important; margin-bottom:15px; background:var(--brand); box-shadow:0 0 0 4px #ffffff55; }
 #gps[data-dashboard] .punch-success-icon::after { width:24px; height:42px; border-width:0 6px 6px 0; }
@@ -511,7 +495,12 @@ body:has(#gps[data-dashboard]:not([hidden])) { overflow:hidden; }
 #gps[data-dashboard] .punch-success[data-result="failed"] .punch-success-icon::after { content:""; position:absolute; width:46px; height:6px; border:0; background:white; border-radius:3px; transform:rotate(45deg); }
 #gps[data-dashboard] .punch-success[data-result="failed"] .punch-success-icon::after { transform:rotate(-45deg); }
 #gps[data-dashboard] .punch-success[data-result="failed"] .punch-success-note { color:#fecaca; }
-#gps[data-dashboard]:has(.attendance-camera-stage[data-complete="true"]) :is(.attendance-capture-details,#punch-checks) { display:none; }
+#gps[data-dashboard] .attendance-camera-stage[data-complete="true"] .punch-success[data-result="approved"] { background:#15803d; }
+#gps[data-dashboard] .punch-success[data-result="approved"] .punch-success-icon { background:#166534; }
+#gps[data-dashboard] .punch-success[data-result="approved"] .punch-success-note { color:white; }
+#gps[data-dashboard] .punch-success[data-result="pending"] .punch-success-icon { color:#0c1c66; background:#d1d6eb; }
+#gps[data-dashboard] .punch-success[data-result="pending"] .punch-success-icon::after { content:"…"; width:auto; height:auto; border:0; transform:none; font-size:52px; line-height:1; }
+#gps[data-dashboard]:has(.attendance-camera-stage[data-complete="true"]) .attendance-capture-details { display:none; }
 #gps[data-dashboard] #cancel-camera { min-height:44px; }
 @media(max-width:900px), (hover:none) and (pointer:coarse) {
     #gps[data-dashboard] .camera-image { width:100%!important; height:100%!important; }
@@ -542,20 +531,6 @@ body:has(#gps[data-dashboard]:not([hidden])) { overflow:hidden; }
     .my-attendance-punch #gps[data-dashboard] .attendance-camera-stage { position:relative; inset:auto; width:auto; height:auto; }
     .my-attendance-punch #gps[data-dashboard] #camera-viewport { height:auto; aspect-ratio:16 / 9; max-height:none; border-width:3px; border-radius:var(--radius)!important; background:#182232; }
     .my-attendance-punch #gps[data-dashboard] .camera-guide { width:44%; height:84%; border:2px dashed var(--frame-color); border-radius:50%; box-shadow:0 0 0 1px #0004; }
-    .my-attendance-punch #gps[data-dashboard] #punch-checks {
-        position:static;
-        grid-template-columns:repeat(4,minmax(0,1fr));
-        max-width:none;
-        gap:6px;
-        padding:0;
-        border:0;
-    }
-    .my-attendance-punch #gps[data-dashboard] #punch-checks li { min-height:53px; padding:7px 5px; gap:4px; text-align:center; border-color:var(--line); background:var(--surface); color:var(--muted); }
-    .my-attendance-punch #gps[data-dashboard] #punch-checks strong { display:block; font-size:11px; color:inherit; }
-    .my-attendance-punch #gps[data-dashboard] #punch-checks li[data-state="passed"] { background:#eff1fa; border-color:#939ecf; color:#0c1c66; }
-    .my-attendance-punch #gps[data-dashboard] #punch-checks li[data-state="failed"] { background:#fff1f2; border-color:#fca5a5; color:#b91c1c; }
-    .my-attendance-punch #gps[data-dashboard] #punch-checks li[data-state="skipped"] { background:#f3f4f8; color:#64748b; }
-    .my-attendance-punch #gps[data-dashboard] #punch-checks li:is([data-state="passed"],[data-state="failed"]) strong::before { display:none; }
     .my-attendance-punch #gps[data-dashboard] .attendance-capture-details {
         position:relative;
         inset:auto;
