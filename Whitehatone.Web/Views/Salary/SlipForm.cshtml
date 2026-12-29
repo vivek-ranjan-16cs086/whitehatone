@@ -3,7 +3,7 @@
 @{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var slip = (Payslip)ViewBag.Slip; }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Payroll Processing", ("/salary/runs/" + slip.RunId))' />
 <section class="hr admin-page">
-    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/salary/runs/" + slip.RunId)">
+    <form class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/salary/runs/" + slip.RunId)">
         @Html.AntiForgeryToken()
         <div class="admin-fields">
             <p><strong>@slip.Name</strong> · @slip.Month.ToString("MMMM yyyy") · @slip.UnpaidDays.ToString("0.#") of @slip.MonthDays days unpaid</p>

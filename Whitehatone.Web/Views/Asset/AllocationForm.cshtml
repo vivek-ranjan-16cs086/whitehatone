@@ -3,7 +3,7 @@
 @{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var current = ViewBag.Allocation as AllocationRow; var assets = ViewBag.Assets as Asset[] ?? []; }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Asset Inventory", "/assets/allocations")' />
 <section class="hr admin-page">
-    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/assets/allocations")">
+    <form class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/assets/allocations")">
         @Html.AntiForgeryToken()
         <div class="admin-fields">
             @if (current != null)

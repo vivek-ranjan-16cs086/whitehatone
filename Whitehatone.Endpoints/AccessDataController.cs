@@ -107,24 +107,26 @@ public abstract partial class AccessDataController(Accounts db, AccessPolicy pol
         return Json(cells);
     }
 
+    /// <summary>Employees to choose from. With an id, only that one, so a form can show the name of a saved choice.</summary>
     [HttpGet("employees")]
-    public async Task<IActionResult> Employees(string? search)
+    public async Task<IActionResult> Employees(string? search,int? id=null)
     {
         if (!await policy.Administrator(Actor)) return StatusCode(403);
         var query = db.Set<Employee>().Where(e=>!db.UserClaims.Any(c=>c.UserId==e.UserId && c.ClaimType=="whitehatone:removed-employee"));
-        if (!string.IsNullOrWhiteSpace(search)) query=query.Where(e=>e.Name.Contains(search));
-        return Json(await query.OrderBy(e=>e.Name).ThenBy(e=>e.Id).Take(100).Select(e=>new {e.Id,e.Name}).ToArrayAsync());
+        if (id!=null) query=db.Set<Employee>().Where(e=>e.Id==id);
+        else if (!string.IsNullOrWhiteSpace(search)) query=query.Where(e=>e.Name.Contains(search));
+        return Json(await query.OrderBy(e=>e.Name).ThenBy(e=>e.Id).Take(100).Select(e=>new {e.Id,e.Name,Detail=e.Department}).ToArrayAsync());
     }
 
     /// <summary>Suggestions for the employee, transfer and promotion forms.</summary>
     [HttpGet("choices/{kind}")]
-    public async Task<IActionResult> Choices(string kind,string? search)
+    public async Task<IActionResult> Choices(string kind,string? search,int? id=null)
     {
         if (!await policy.Administrator(Actor) && !await policy.HasGrant(Actor,"workforce","Create") && !await policy.HasGrant(Actor,"workforce","Edit") &&
             !await policy.HasGrant(Actor,"transfers","Create") && !await policy.HasGrant(Actor,"promotions","Create")) return StatusCode(403);
         search = search?.Trim() ?? "";
-        if (kind=="offices") return Json(await db.Set<Office>().Where(o=>o.Active && o.Name.Contains(search)).OrderBy(o=>o.Name).Take(100).Select(o=>new {o.Id,o.Name}).ToArrayAsync());
-        if (kind=="shifts") return Json(await db.Set<Shift>().Where(s=>s.Name.Contains(search)).OrderBy(s=>s.Name).Take(100).Select(s=>new {s.Id,s.Name}).ToArrayAsync());
+        if (kind=="offices") return Json(await db.Set<Office>().Where(o=>id!=null ? o.Id==id : o.Active && o.Name.Contains(search)).OrderBy(o=>o.Name).Take(100).Select(o=>new {o.Id,o.Name}).ToArrayAsync());
+        if (kind=="shifts") return Json(await db.Set<Shift>().Where(s=>id!=null ? s.Id==id : s.Name.Contains(search)).OrderBy(s=>s.Name).Take(100).Select(s=>new {s.Id,s.Name}).ToArrayAsync());
         var staff = await policy.Allowed(Actor,"workforce","View");
         var names = kind switch {
             "departments" => staff.Select(e=>e.Department), "designations" => staff.Select(e=>e.Designation),

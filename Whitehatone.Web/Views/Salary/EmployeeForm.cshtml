@@ -3,7 +3,7 @@
 @{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var employee = (Employee)ViewBag.Employee; var history = (EmployeeSalary[])ViewBag.History; }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Employee Salaries", "/salary/employees")' />
 <section class="hr admin-page">
-    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/salary/employees")">
+    <form class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/salary/employees")">
         @Html.AntiForgeryToken()
         <div class="admin-fields">
             <p><strong>@employee.Name</strong> · @employee.Department</p>

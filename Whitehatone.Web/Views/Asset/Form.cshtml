@@ -3,7 +3,7 @@
 @{ var asset = (Asset?)ViewBag.Record; var record = JsonSerializer.Serialize(asset, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var allocated = asset?.Status == Asset.Allocated; }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Asset Inventory", "/assets/inventory")' />
 <section class="hr admin-page">
-    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/assets/inventory")">
+    <form class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/assets/inventory")">
         @Html.AntiForgeryToken()
         <div class="admin-fields">
             <label>Asset name<input name="Name" maxlength="120" placeholder="For example Dell Latitude 5440" required></label>

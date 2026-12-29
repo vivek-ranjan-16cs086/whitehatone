@@ -16,7 +16,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
         ["roles"] = ["Name","Code","Description","Active"],
         ["permissions"] = ["Module","Action","Company","Description"],
         ["role-permissions"] = ["RoleId","PermissionId","Scope"],
-        ["responsibilities"] = ["Name","Code","Company","Description","Department","Designation","RoleId","Category","Priority","Frequency","Outcome","Kpi","ManagerId","EffectiveDate"],
+        ["responsibilities"] = ["Name","Code","Company","Category","Department","Designation","RoleId","ManagerId","Priority","Frequency","Outcome","Kpi","EffectiveDate","Description"],
         ["role-responsibilities"] = ["RoleId","ResponsibilityId"],
         ["employee-roles"] = ["EmployeeId","RoleId"],
         ["employee-responsibilities"] = ["EmployeeId","ResponsibilityId"],
@@ -27,7 +27,7 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
         ["contacts"] = ["Name","EmployeeId","Category","Description"],
         ["transfers"] = ["EmployeeId","OfficeId","Department","EffectiveDate","Description"],
         ["promotions"] = ["EmployeeId","Designation","EffectiveDate","Description"],
-        ["employee-devices"] = ["Name","EmployeeId","Category","Description","EffectiveDate"],
+        ["employee-devices"] = ["Name","EmployeeId","Category","EffectiveDate","Description"],
         ["departments"] = ["Name","Company","Description","Active"],
         ["company-policies"] = ["Name","Company","Category","EffectiveDate","Description","Active"],
     };

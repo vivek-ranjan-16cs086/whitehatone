@@ -3,7 +3,7 @@
 @{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var staff = ViewBag.Staff as (int Id, string Name, string Policies)[]; var policies = (LeavePolicy[])ViewBag.Policies; var balances = ViewBag.Balances as Dictionary<int, LeaveBalance>; var mine = staff == null; }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], mine ? "My leave" : "Leave Management", mine ? "/leave/my" : "/leave/requests")' />
 <section class="hr admin-page">
-    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@(mine ? "/leave/my" : "/leave/requests")">
+    <form class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@(mine ? "/leave/my" : "/leave/requests")">
         @Html.AntiForgeryToken()
         <div class="admin-fields">
             @if (staff != null)
@@ -16,9 +16,11 @@
                 @foreach (var policy in policies) { <option value="@policy.Id" data-half="@(policy.HalfDay ? "yes" : "no")">@policy.Name@(mine ? "" : " · " + LeaveService.Label(policy.Company))@(balances != null && balances.TryGetValue(policy.Id, out var balance) ? balance.Left is { } left ? $" ({left:0.#} days left)" : " (no limit)" : "")</option> }
             </select></label>
             @if (policies.Length == 0) { <p>There are no leave types yet. @(mine ? "Ask HR to add them." : "Add them under Leave Policies first.")</p> }
+            @* Without the employee field, the length completes the first row. *@
+            @if (mine) { <label>Length<select name="HalfDay"><option value="false">Full days</option><option value="true">Half day</option></select></label> }
             <label>From<input name="StartDate" type="date" required></label>
             <label>To<input name="EndDate" type="date" required></label>
-            <label>Length<select name="HalfDay"><option value="false">Full days</option><option value="true">Half day</option></select></label>
+            @if (!mine) { <label>Length<select name="HalfDay"><option value="false">Full days</option><option value="true">Half day</option></select></label> }
             <label>Reason<textarea name="Reason" rows="3" maxlength="500" required></textarea></label>
         </div>
         <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="@(mine ? "/leave/my" : "/leave/requests")">Back to List</a></div>

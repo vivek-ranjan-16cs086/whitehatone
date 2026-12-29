@@ -2,7 +2,7 @@
 @{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Companies", "/attendance/manage")' />
 <section class="hr admin-page">
-    <form id="office-form" class="admin-form admin-form-pairs" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/attendance/manage">
+    <form id="office-form" class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/attendance/manage">
         @Html.AntiForgeryToken()
         <div class="admin-fields">
             <h2>Company details</h2>

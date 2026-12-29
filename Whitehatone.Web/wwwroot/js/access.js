@@ -69,7 +69,6 @@
         OfficeId:"offices",ShiftId:"shifts",Department:"departments",Designation:"designations"};
     if(cfg.page==="workforce"){references.Category="employment-types";labels.Category="Employment type";labels.EffectiveDate="Joining date";}
     const suggestions = ["offices","shifts","departments","designations","employment-types"];
-    const wide = form?.classList.contains("admin-form-wide");
     if(cfg.page==="roles") labels.Code="Slug";
     if(cfg.page==="modules") {labels.Name="Module name";labels.Category="Group";labels.Description="Short description";}
     if(cfg.page==="transfers") labels.OfficeId="Company";
@@ -77,6 +76,80 @@
     if(cfg.page==="departments") labels.Name="Department name";
     if(cfg.page==="company-policies") {labels.Name="Policy title";labels.Category="Type";labels.EffectiveDate="Effective from";labels.Description="Policy text";}
     const slugOf=name=>name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+/,"").slice(0,64).replace(/-+$/,"");
+    // One searchable dropdown. The original field stays in the form, hidden, and keeps the value that is saved.
+    // Ids can only be chosen from the list; names such as a department may also be typed.
+    async function combo(input,label,key,readOnly) {
+        const target=references[key], byId=key.endsWith("Id");
+        const rows=async query=>{
+            const url=target==="employees"?"/access/employees?":suggestions.includes(target)?"/access/choices/"+target+"?":"/access/"+target+"/list?length=100&";
+            const result=await request(url+new URLSearchParams(query));
+            return (result.data || result).filter(r=>r.active!==false && !(r.isSystem && r.code==="SUPERADMIN"));
+        };
+        const text=document.createElement("input"), box=document.createElement("div"), list=document.createElement("div");
+        const title=label.textContent.trim();
+        text.type="text";text.className="form-control ui-combo-input";text.autocomplete="off";text.placeholder="Select "+title.toLowerCase();text.disabled=readOnly;
+        text.setAttribute("aria-label",title);text.setAttribute("role","combobox");text.setAttribute("aria-expanded","false");text.setAttribute("aria-autocomplete","list");
+        list.className="ui-combo-list";list.id="access-options-"+key;list.hidden=true;list.setAttribute("role","listbox");text.setAttribute("aria-controls",list.id);
+        box.className="ui-combo";
+        let chosen=input.value;
+        try {
+            if(!byId || !input.value) {if(!readOnly) await rows({search:""});}
+            else if(target==="employees" || suggestions.includes(target)) chosen=(await rows({id:input.value}))[0]?.name || "No. "+input.value;
+            else chosen=(await request("/access/"+target+"/record/"+input.value)).name;
+        }
+        // Without permission for the list, the plain field remains.
+        catch {return;}
+        text.value=chosen;input.hidden=true;box.append(text,list);label.append(box);
+        let options=[],active=-1,turn=0,timer;
+        const mark=index=>{
+            active=index;
+            [...list.querySelectorAll("[role=option]")].forEach((node,n)=>{node.setAttribute("aria-selected",n===index);if(n===index){text.setAttribute("aria-activedescendant",node.id);node.scrollIntoView({block:"nearest"});}});
+            if(index<0)text.removeAttribute("aria-activedescendant");
+        };
+        const close=()=>{turn++;clearTimeout(timer);list.hidden=true;text.setAttribute("aria-expanded","false");mark(-1);};
+        const pick=row=>{chosen=text.value=row.name;input.value=byId?row.id:row.name;close();};
+        async function show(search) {
+            const mine=++turn;
+            let found;
+            try {found=await rows({search});} catch(e) {if(mine===turn)toast(e.message,true);return;}
+            if(mine!==turn)return;
+            options=found;
+            list.replaceChildren(...found.map((row,index)=>{
+                const node=document.createElement("div");node.id=list.id+"-"+index;node.setAttribute("role","option");node.textContent=row.name;
+                if(row.detail){const small=document.createElement("small");small.textContent=row.detail;node.append(small);}
+                node.onclick=()=>pick(row);
+                return node;
+            }));
+            if(!found.length){const none=document.createElement("p");none.textContent=byId || !search?"No matches.":"Not in the list yet. It is saved as typed.";list.append(none);}
+            list.hidden=false;text.setAttribute("aria-expanded","true");mark(-1);
+        }
+        // Keeps the cursor in the field, and the label from opening the list again.
+        list.onmousedown=event=>event.preventDefault();
+        list.addEventListener("click",event=>event.preventDefault());
+        text.onclick=()=>{if(list.hidden){text.select();show("");}};
+        text.oninput=()=>{
+            if(!byId)input.value=chosen=text.value.trim();
+            clearTimeout(timer);turn++;timer=setTimeout(()=>show(text.value.trim()),200);
+        };
+        text.onkeydown=event=>{
+            if(event.key==="ArrowDown" || event.key==="ArrowUp"){
+                event.preventDefault();
+                if(list.hidden)show("");
+                else if(options.length)mark((active+(event.key==="ArrowDown"?1:active<0?0:-1)+options.length)%options.length);
+            } else if(event.key==="Enter"){
+                event.preventDefault();
+                const row=options[active] || (byId && !list.hidden && text.value.trim()?options[0]:null);
+                if(row && !list.hidden)pick(row); else close();
+            } else if(event.key==="Escape" && !list.hidden){event.preventDefault();close();}
+        };
+        text.onblur=()=>{
+            close();
+            if(!byId)return;
+            // Text that was not chosen from the list goes back to the last choice; an empty field clears it.
+            if(!text.value.trim())input.value=chosen="";
+            text.value=chosen;
+        };
+    }
     async function open(id,readOnly) {
         current = id ? await request(base+"/record/"+id) : {company:cfg.companies && !cfg.companies.includes("WhitehatOne") ? cfg.companies[0] : "WhitehatOne",priority:0,active:true,employeeId:employee};
         const wrapper=get("access-fields"); wrapper.replaceChildren();
@@ -94,7 +167,7 @@
             const choices=own || {Company:readOnly || !cfg.companies ? null : [...new Set([...cfg.companies,...(id ? [value] : [])])],Frequency:cfg.frequencies,Module:Object.keys(cfg.modules),Action:cfg.page==="authorities"?["Approve","Reject"]:cfg.actions,Scope:cfg.scopes}[key];
             const label=document.createElement("label"); label.className="d-block mb-2";
             label.textContent=labels[key] || key.replace(/([a-z])([A-Z])/g,"$1 $2");
-            const input=document.createElement(choices?"select":key==="Description" && wide?"textarea":"input"); input.name=key; input.disabled=readOnly;
+            const input=document.createElement(choices?"select":key==="Description" && cfg.page!=="contacts"?"textarea":"input"); input.name=key; input.disabled=readOnly;
             input.className=choices?"form-select":"form-control";
             if(choices) for(const c of choices) input.add(new Option(key==="Module"?cfg.modules[c]:c,c));
             if(key.endsWith("Id") || key==="Priority") {input.type="number";input.min=key==="Priority"?0:1;}
@@ -121,18 +194,7 @@
                 };
             }
             if(employee && key==="EmployeeId") {label.hidden=true;label.className="";continue;}
-            if(references[key] && !readOnly) {
-                const list=document.createElement("datalist"); list.id="access-options-"+key; wrapper.append(list);input.setAttribute("list",list.id);
-                const filter=document.createElement("input"); filter.type="search";filter.placeholder="Find by name";filter.className="form-control form-control-sm";
-                label.insertBefore(filter,input);
-                const load=async()=>{
-                    const target=references[key], q=encodeURIComponent(filter.value);
-                    const result=await request(target==="employees"?"/access/employees?search="+q:suggestions.includes(target)?"/access/choices/"+target+"?search="+q:"/access/"+target+"/list?length=100&search="+q);
-                    list.replaceChildren(...(result.data || result).filter(r=>r.active!==false && !(r.isSystem && r.code==="SUPERADMIN")).map(r=>new Option(r.name,key.endsWith("Id")?r.id:r.name)));
-                };
-                filter.onchange=()=>load().catch(e=>toast(e.message));
-                load().catch(()=>{filter.hidden=true;});
-            }
+            if(references[key]) await combo(input,label,key,readOnly);
         }
         for(const area of wrapper.querySelectorAll("textarea")) {area.rows=3;area.maxLength=500;}
         if(cfg.page==="roles" && !readOnly) {

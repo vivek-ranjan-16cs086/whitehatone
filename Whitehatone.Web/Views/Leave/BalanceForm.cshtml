@@ -3,7 +3,7 @@
 @{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var balance = (LeaveBalance)ViewBag.Balance; }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Leave Balances", "/leave/balances")' />
 <section class="hr admin-page">
-    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/leave/balances")">
+    <form class="admin-form" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/leave/balances")">
         @Html.AntiForgeryToken()
         <div class="admin-fields">
             <p><strong>@balance.Employee</strong> · @balance.Policy · @ViewBag.Year · @($"{balance.Left:0.#}") days left</p>

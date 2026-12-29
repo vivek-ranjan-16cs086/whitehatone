@@ -8,9 +8,9 @@
  @Html.AntiForgeryToken()
  <input type="hidden" name="Id" value="0">
  <div class="admin-fields">
-            <div class="mb-3"><label class="form-label">Type</label><select class="form-select" name="Type"><option>MissedPunch</option><option>Regularisation</option><option>WorkFromHome</option></select></div>
-            <div class="mb-3"><label class="form-label">Date</label><input class="form-control" type="date" name="RequestDate" required></div>
-            <div class="mb-3"><label class="form-label">Reason</label><textarea class="form-control" name="Reason" required></textarea></div>
+            <label>Type<select name="Type"><option>MissedPunch</option><option>Regularisation</option><option>WorkFromHome</option></select></label>
+            <label>Date<input type="date" name="RequestDate" required></label>
+            <label>Reason<textarea name="Reason" rows="3" required></textarea></label>
         </div>
  <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a href="/attendance/admin/management" class="btn btn-secondary">Back to List</a></div>
  </form>

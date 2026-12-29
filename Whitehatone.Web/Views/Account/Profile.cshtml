@@ -1,15 +1,15 @@
 @model EditProfile
 @{ ViewData["Title"] = "Edit profile"; }
 <partial name="_PageHeader" model='new PageHeader("Edit profile", "My profile", "/account/profile", "Edit profile")' />
-<section class="hr">
-    <div class="heading"><h2>Personal details</h2></div>
-    <form method="post" asp-action="Profile" class="account-form">
+<section class="hr admin-page">
+    <form method="post" asp-action="Profile" class="admin-form">
         <div asp-validation-summary="All" role="alert"></div>
-        <label>Sign-in email<input type="email" value="@User.Identity?.Name" readonly></label>
-        <label asp-for="DisplayName"></label>
-        <input asp-for="DisplayName" required maxlength="80" autocomplete="name">
-        <label asp-for="Phone"></label>
-        <input asp-for="Phone" maxlength="25" autocomplete="tel">
-        <button class="primary">Save changes</button>
+        <div class="admin-fields">
+            <h2>Personal details</h2>
+            <label>Display name<input asp-for="DisplayName" required maxlength="80" autocomplete="name"></label>
+            <label>Phone number<input asp-for="Phone" maxlength="25" autocomplete="tel"></label>
+            <label>Sign-in email<input type="email" value="@User.Identity?.Name" readonly></label>
+        </div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save changes</button></div>
     </form>
 </section>

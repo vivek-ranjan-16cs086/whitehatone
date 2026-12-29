@@ -64,23 +64,35 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #overview main .admin-page, #access-manager { border-radius:var(--radius); }
 #overview main .heading { display:flex; justify-content:space-between; align-items:center; }
 #overview main .heading h1 { font-size:20px; line-height:1.4; font-weight:600; margin:0; }
-#overview main .admin-form { padding:20px; max-width:1000px; }
+/* The one layout of all Add/Edit forms: two fields in a row, one on very small screens. Headings, notes and long texts take a full row. */
+#overview main .admin-form { padding:24px clamp(16px,4%,48px); }
 .admin-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 24px; }
-.admin-fields > label, .admin-fields .form-label { display:block; font-size:13px; color:#394762; }
+.admin-fields > :is(h2,p), .admin-fields > label:has(textarea:not([rows="1"])), .admin-field-full { grid-column:1/-1; }
+.admin-fields > label, .office-position > label { display:block; font-size:13px; color:#394762; }
 .admin-fields :is(input:not([type=checkbox]),select,textarea) { display:block; width:100%; height:auto; min-height:36px; line-height:1.4; box-sizing:border-box; padding:8px 10px; margin-top:5px; border:1px solid #dfe1ea; border-radius:var(--radius); font-size:13px; background:#fff; color:#0c1c66; }
-#overview .admin-fields textarea { min-height:95px; }
-.admin-fields select:not([multiple]) { appearance:none; padding-right:32px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2346536b' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 11px center/12px; }
+#overview .admin-fields textarea { min-height:36px; resize:vertical; }
+.admin-fields :is(select:not([multiple]),.ui-combo-input) { appearance:none; padding-right:32px; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2346536b' stroke-width='2'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 11px center/12px; }
 .admin-form > [role=alert]:empty { display:none; }
 .admin-fields input[type=checkbox] { width:16px; height:16px; min-height:0; padding:0; flex:none; appearance:auto; }
 .admin-fields .form-check { display:flex; align-items:center; gap:8px; padding-left:0; }
 .admin-fields .form-check input { float:none; margin:0; }
+.admin-fields > .form-check { align-self:end; min-height:36px; margin:0; }
+/* Searchable dropdown. */
+.ui-combo { position:relative; }
+.ui-combo-list { position:absolute; z-index:20; top:calc(100% + 3px); left:0; right:0; max-height:230px; overflow-y:auto; padding:4px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--card-shadow); }
+.ui-combo-list [role=option] { display:flex; justify-content:space-between; gap:12px; padding:8px 10px; border-radius:var(--radius); color:#0c1c66; font-size:13px; cursor:pointer; }
+.ui-combo-list [role=option]:is(:hover,[aria-selected=true]) { background:var(--surface-strong); }
+.ui-combo-list small { color:#63708a; }
+#overview main .ui-combo-list p { margin:0; padding:8px 10px; color:#63708a; font-size:13px; }
+#overview #access-fields > label { margin:0!important; }
+#access-fields > :is(.nav,section) { grid-column:1/-1; }
 .admin-form-actions { display:flex; gap:8px; border-top:1px solid #eff0f5; margin-top:22px; padding-top:16px; }
 .admin-secondary { margin:12px 18px; font-size:13px; }
 #overview main .admin-page table th { font-size:12px; }
-@media(max-width:660px) { .admin-fields { grid-template-columns:1fr; } #overview main .admin-form { padding:16px; } }
+@media(max-width:575.98px) { .admin-fields { grid-template-columns:minmax(0,1fr); } #overview main .admin-form { padding:16px; } }
 .admin-summary { margin:0; padding:12px 18px 0; font-size:13px; color:#63708a; }
-#overview main .admin-fields > h2 { grid-column:1/-1; margin:0; padding-bottom:8px; border-bottom:1px solid #eff0f5; font-size:15px; font-weight:600; }
-.admin-fields > p { margin:0; font-size:13px; }
+#overview main .admin-fields > h2 { margin:0; padding-bottom:8px; border-bottom:1px solid #eff0f5; font-size:15px; font-weight:600; }
+#overview main .admin-fields > p { margin:0; padding:0; font-size:13px; }
 .admin-form + .admin-form { border-top:1px solid #eff0f5; }
 
 /* Shared module standard: page header, toolbar, table, row actions and confirmation. Do not restyle these per module. */
@@ -188,10 +200,7 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #overview main table.dataTable :is(th,td) { height:38px; padding:5px 10px; }
 #overview main table.dataTable th { height:36px; }
 #overview main table td .ui-action { height:28px; min-height:28px; }
-#overview main .admin-form { padding:16px; }
-.admin-fields { gap:12px 20px; }
 .admin-form-actions { margin-top:16px; padding-top:12px; }
-@media(min-width:1200px) { .admin-fields { grid-template-columns:repeat(3,minmax(0,1fr)); } #overview main .admin-form { max-width:none; } }
 @media(max-width:660px) {
     #overview main .role-access :is(th,td) { padding-inline:6px; }
     #overview main .role-access th:first-child { position:sticky; left:0; z-index:1; }
@@ -200,21 +209,9 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
     .role-access-bar select { flex:1; min-width:0; }
 }
 
-/* Role and module forms: one full-width field per line, with equal space on both sides. */
-#overview main .admin-form-wide { padding:24px clamp(16px,8%,130px); }
-.admin-form-wide .admin-fields { grid-template-columns:minmax(0,1fr); }
-@media(min-width:900px) { .admin-form-wide > * { width:70%; margin-inline:auto; } }
-/* Forms with two fields in a row, and one on very small screens. */
-#overview main .admin-form-pairs { padding:24px clamp(16px,4%,48px); }
-.admin-form-pairs .admin-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 24px; }
-.admin-form-pairs .admin-fields > label, .office-position > label { display:block; font-size:13px; color:#394762; }
-.admin-form-pairs .admin-fields > .form-check { display:flex; align-self:end; min-height:36px; margin:0; }
-#overview .admin-form-pairs textarea { min-height:36px; resize:vertical; }
-@media(max-width:575.98px) { .admin-form-pairs .admin-fields { grid-template-columns:minmax(0,1fr); } }
 /* Inputs never get a shadow or an outline; the focused one has a blue border. */
 #overview main :is(input:not([type=checkbox],[type=radio]),select,textarea) { box-shadow:none!important; outline:0!important; }
 #overview main :is(input:not([type=checkbox],[type=radio]),select,textarea):focus { border-color:var(--brand)!important; }
-#overview .admin-form-wide textarea { min-height:0; resize:vertical; }
 
 /* Everything about one employee on one page. */
 #overview main .employee-view { padding:14px 18px 18px; }
@@ -239,7 +236,6 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .module-tabs a[aria-current] { background:var(--brand); color:white; }
 
 /* My leave: one tile per leave type, then the requests and the next holidays. */
-#overview main .admin-form-wide .admin-fields > p { padding:0; }
 .leave-balances { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:0 0 10px; }
 .leave-balances > div { padding:12px 16px; background:white; border:1px solid var(--line); border-left:3px solid var(--brand); border-radius:var(--radius); }
 .leave-balances :is(span,strong,small) { display:block; }
