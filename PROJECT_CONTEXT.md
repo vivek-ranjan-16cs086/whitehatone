@@ -39,7 +39,7 @@ Set `EXPO_PUBLIC_API_ORIGIN` to the HTTPS API origin before using a physical dev
 
 ## Attendance and face verification
 
-Employees must have an office and shift. The web and mobile flows send attendance actions with current GPS. Enrolled employees require face matching for check-in and check-out. The employee sees no list of checks. The face and live checks run first and must pass. Then the captured photo is scanned from the bottom to the top of the head for 3–5 seconds while the location and time are checked. When both match, the punch is approved automatically (green result). Otherwise it is stored with a `hr_punch_reviews` row and HR approves or rejects it under Pending approvals on the dashboard (attendance Approve right, never one's own unless Super Admin). A waiting punch is shown to the employee but is paid only once approved; a rejected one does not count (`PunchReviews.cs`). Location and face matching reduce risk but do not prove physical presence or prevent every replay attack; validate against the target devices and retain a manual HR fallback.
+Employees must have an office and shift. The web and mobile flows send attendance actions with current GPS. Enrolled employees require face matching for check-in and check-out. The employee sees no list of checks. The face and live checks run first and must pass. Then the captured photo is scanned from the bottom to the top of the head for 3–5 seconds while the location and time are checked. When both match, the punch is approved automatically (green result). Otherwise it is stored with a `hr_punch_reviews` row and HR approves or rejects it under Pending approvals on the dashboard or in the mobile app (`/api/v1/attendance/approvals`; attendance Approve right, never one's own unless Super Admin). A waiting punch is shown to the employee but is paid only once approved; a rejected one does not count (`PunchReviews.cs`). Location and face matching reduce risk but do not prove physical presence or prevent every replay attack; validate against the target devices and retain a manual HR fallback.
 
 Local Windows x64 face verification is the default and uses OpenCV/SFace plus MiniFASNet-V2 liveness components. The optional DeepFace service runs from `face-service` on port `8100`. AWS Rekognition is another supported provider. Keep face images and request bodies out of logs, obtain consent before enrollment, protect encrypted enrollment data and Data Protection keys, and provide a human review path for failed matches.
 
@@ -171,6 +171,7 @@ Role management should follow the reference’s compact **Modules** and **Operat
 - `GET /api/v1/me` — authenticated profile.
 - `GET /api/v1/attendance/me` — assigned office, shift, and today’s punches.
 - `POST /api/v1/attendance/me/punch-frames` and `/punches` — camera verification and punch submission.
+- `GET /api/v1/attendance/approvals` and `POST /api/v1/attendance/approvals/{id}` — waiting punches and the decision (attendance Approve right).
 - `GET /api/v1/attendance/me/history?from=YYYY-MM-DD&to=YYYY-MM-DD` — employee history.
 
 Passwords require 12–128 characters with uppercase, lowercase, number, and symbol. API tokens expire after 15 minutes; web sessions use a 30-minute cookie.

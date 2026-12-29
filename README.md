@@ -154,6 +154,12 @@ base URL on physical devices. Never ship the registration invitation in an app.
    YYYY-MM-DD dates ending no later than today. Use the problem detail for
    rejected punches (400), sign in again on 401 and respect role restrictions (403).
 
+5. Super Admin, HR, and roles with the attendance Approve right:
+   GET `/api/v1/attendance/approvals` lists the waiting punches, and POST
+   `/api/v1/attendance/approvals/{id}` with `{"decision":"Approved"}` or
+   `"Rejected"` decides one. Others receive 403. One's own punch is refused,
+   except for a Super Admin.
+
 The server uses India time and same-day shifts. Completed sessions exclude breaks.
 An open session counts until the current time on that day. After midnight it is
 flagged as missing checkout and only completed sessions count. GPS comes from

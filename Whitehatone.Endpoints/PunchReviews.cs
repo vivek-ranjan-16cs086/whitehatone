@@ -15,6 +15,10 @@ public sealed class PunchReview
     public DateTime? ReviewedUtc { get; set; }
 }
 
+/// <summary>A waiting punch as the approver sees it. CanDecide is false for one's own.</summary>
+public sealed record WaitingPunch(int Id, string Employee, string Department, bool CheckIn, DateTimeOffset At, string Reason, bool CanDecide);
+public sealed record PunchDecision([property: Required] string Decision);
+
 public static class PunchReviews
 {
     /// <summary>The reviews by punch. Attendance keeps working while the database has no review table yet.</summary>

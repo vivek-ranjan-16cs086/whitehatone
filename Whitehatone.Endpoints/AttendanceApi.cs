@@ -98,6 +98,27 @@ internal static class AttendanceApi
             .WithDescription("Complete the punch-frames challenge for the request UUID and action, then submit its captureTicket and final faceImage with current GPS. A punch outside the office radius or the clock-in time is recorded with approval Pending until HR decides; the others need no approval. Reuse the UUID on retry. Server time is authoritative.")
             .ProducesProblem(400).Produces(401);
 
+        // Super Admin, HR, and every role with the attendance Approve right, as on the website.
+        var approvals = group.MapGroup("/approvals").WithTags("Attendance approvals").AddEndpointFilter(async (context, next) =>
+        {
+            var user = context.HttpContext.User;
+            var allowed = user.IsInRole("SuperAdmin") || user.IsInRole("HR");
+            if (!allowed)
+                try { allowed = (await context.HttpContext.RequestServices.GetRequiredService<AccessPolicy>().ModuleGrants(user.FindFirstValue("sub")!)).Contains("attendance/Approve"); }
+                catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { }
+            return allowed ? await next(context) : Results.Problem("You may not approve attendance.", statusCode: 403);
+        });
+        approvals.MapGet("", ([FromServices] Attendance service, ClaimsPrincipal user) =>
+            service.WaitingPunches(user.FindFirstValue("sub")!, user.IsInRole("SuperAdmin")))
+            .WithSummary("Clock-ins and clock-outs that wait for approval").ProducesProblem(403);
+        approvals.MapPost("/{id:int}", async (int id, [FromServices] Attendance service, ClaimsPrincipal user, PunchDecision input) =>
+        {
+            await service.DecidePunch(id, input.Decision, user.FindFirstValue("sub")!, user.IsInRole("SuperAdmin"));
+            return TypedResults.NoContent();
+        }).WithSummary("Approve or reject a waiting clock-in or clock-out")
+            .WithDescription("Decision is Approved or Rejected. Your own attendance needs somebody else, unless you are Super Admin.")
+            .ProducesProblem(400).ProducesProblem(403);
+
         var hr = group.MapGroup("/admin").WithTags("HR administration")
             .RequireAuthorization(policy => policy.RequireRole("SuperAdmin", "HR"));
         hr.MapPost("/employees/{id:int}/reset-face", async (int id, FaceReset input, Attendance service, ClaimsPrincipal user) =>

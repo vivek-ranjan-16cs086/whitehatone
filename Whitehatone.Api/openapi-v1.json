@@ -673,6 +673,94 @@
         }
       }
     },
+    "/api/v1/attendance/approvals": {
+      "get": {
+        "tags": [
+          "Attendance approvals"
+        ],
+        "summary": "Clock-ins and clock-outs that wait for approval",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WaitingPunch"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/approvals/{id}": {
+      "post": {
+        "tags": [
+          "Attendance approvals"
+        ],
+        "summary": "Approve or reject a waiting clock-in or clock-out",
+        "description": "Decision is Approved or Rejected. Your own attendance needs somebody else, unless you are Super Admin.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PunchDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/attendance/admin/employees/{id}/reset-face": {
       "post": {
         "tags": [
@@ -2210,6 +2298,18 @@
         },
         "additionalProperties": false
       },
+      "PunchDecision": {
+        "required": [
+          "decision"
+        ],
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "PunchLocationRequest": {
         "required": [
           "latitude",
@@ -2461,6 +2561,43 @@
           "expiresIn": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WaitingPunch": {
+        "required": [
+          "employee",
+          "department",
+          "checkIn",
+          "at",
+          "reason",
+          "canDecide"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "employee": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "checkIn": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "canDecide": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

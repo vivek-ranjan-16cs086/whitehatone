@@ -595,6 +595,21 @@ public sealed class Attendance(Accounts db, TimeProvider clock, IFaceVerifier? v
         return (await Reports(day, day, e.Id)).Single();
     }
 
+    /// <summary>The punches that wait for a decision, oldest first.</summary>
+    public async Task<WaitingPunch[]> WaitingPunches(string actor, bool superAdmin)
+    {
+        try
+        {
+            var rows = await (from r in db.Set<PunchReview>().AsNoTracking()
+                              join e in db.Set<Employee>() on r.Punch.EmployeeId equals e.Id
+                              where r.Status == "Pending" && !RemovedUsers.Contains(e.UserId)
+                              orderby r.Id
+                              select new { r.Id, e.Name, e.Department, e.UserId, r.Punch.CheckIn, r.Punch.At, r.Reason }).Take(100).ToListAsync();
+            return [..rows.Select(r => new WaitingPunch(r.Id, r.Name, r.Department, r.CheckIn, r.At, r.Reason, superAdmin || r.UserId != actor))];
+        }
+        catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { return []; }
+    }
+
     /// <summary>HR's decision on a punch whose time or location did not match.</summary>
     public async Task DecidePunch(int reviewId, string decision, string actor, bool superAdmin = false)
     {

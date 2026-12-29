@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, Easing, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, CameraView } from 'expo-camera';
 import * as Location from 'expo-location';
@@ -23,9 +23,36 @@ function Button({ title, disabled, onPress, tone = 'primary' }) {
     disabled={disabled}
     onPress={onPress}
     style={({ pressed }) => [styles.button, tone === 'punch' && styles.punchButton,
-      tone === 'secondary' && styles.secondaryButton, (pressed || disabled) && styles.dimmed]}>
+      tone === 'secondary' && styles.secondaryButton, tone === 'reject' && styles.rejectButton, (pressed || disabled) && styles.dimmed]}>
     <Text style={[styles.buttonText, tone === 'secondary' && styles.secondaryText]}>{title}</Text>
   </Pressable>;
+}
+
+// The time of a punch in India, whatever the time zone of the phone.
+function punchTime(at) {
+  const time = new Date(new Date(at).getTime() + 330 * 60000);
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][time.getUTCMonth()];
+  const two = value => String(value).padStart(2, '0');
+  return two(time.getUTCDate()) + ' ' + month + ', ' + two(time.getUTCHours()) + ':' + two(time.getUTCMinutes());
+}
+
+// Clock-ins and clock-outs whose time or location did not match.
+function Approvals({ items, busy, onDecide, onRefresh }) {
+  return <View style={styles.approvals}>
+    <Text style={styles.subheading} accessibilityRole="header">Waiting for approval ({items.length})</Text>
+    {items.length === 0 && <Text style={styles.muted}>Nothing is waiting for you.</Text>}
+    {items.map(item => <View key={item.id} style={styles.approval}>
+      <Text style={styles.approvalName}>{item.employee}</Text>
+      <Text style={styles.muted}>{item.department}</Text>
+      <Text style={styles.approvalText}>{item.checkIn ? 'Clock-in' : 'Clock-out'} at {punchTime(item.at)}</Text>
+      <Text style={styles.approvalText}>{item.reason}</Text>
+      {item.canDecide ? <View style={styles.decisions}>
+        <View style={styles.decision}><Button title="Approve" disabled={busy} onPress={() => onDecide(item, 'Approved')} /></View>
+        <View style={styles.decision}><Button title="Reject" tone="reject" disabled={busy} onPress={() => onDecide(item, 'Rejected')} /></View>
+      </View> : <Text style={styles.muted}>Somebody else must review your own attendance.</Text>}
+    </View>)}
+    <Button title="Refresh list" tone="secondary" disabled={busy} onPress={onRefresh} />
+  </View>;
 }
 
 // The captured photo with a line that rises from the bottom to the top of the head.
@@ -55,6 +82,10 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [registered, setRegistered] = useState(false);
+  // An HR account does not have to be an employee; then it only approves.
+  const [employee, setEmployee] = useState(true);
+  // null when this account may not approve attendance.
+  const [approvals, setApprovals] = useState(null);
   const [retryUntil, setRetryUntil] = useState(0);
   const [retrySeconds, setRetrySeconds] = useState(0);
   const [step, setStep] = useState(0);
@@ -108,21 +139,56 @@ export default function App() {
     if (response.status === 401) {
       pending.current = null;
       setToken('');
+      setApprovals(null);
       throw new Error('Sign in with your employee email and password.');
     }
     const data = await response.json().catch(() => ({}));
     if (response.status === 429 && data.retryAfterSeconds > 0) startCooldown(data.retryAfterSeconds);
-    if (!response.ok) throw new Error(data.message || data.detail || data.title || 'Attendance server unavailable.');
+    if (!response.ok) throw Object.assign(new Error(data.message || data.detail || data.title || 'Attendance server unavailable.'), { status: response.status });
     return data;
+  }
+
+  // 403: not an approver. 404: the server is older than this app.
+  async function loadApprovals(session) {
+    try { return await post('attendance/approvals', undefined, session); }
+    catch (error) {
+      if (error.status === 403 || error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  function decide(item, decision) {
+    const verb = decision === 'Approved' ? 'Approve' : 'Reject';
+    const action = item.checkIn ? 'clock-in' : 'clock-out';
+    Alert.alert(verb + ' ' + action + '?', item.employee + ', ' + punchTime(item.at) + '. ' + (decision === 'Approved'
+      ? 'It will count as attendance.' : 'It will not count as attendance.'), [
+      { text: 'Cancel', style: 'cancel' },
+      { text: verb, style: decision === 'Approved' ? 'default' : 'destructive', onPress: () => run(async () => {
+        try { await post('attendance/approvals/' + item.id, { decision }); }
+        catch (error) {
+          // Somebody else may have decided it meanwhile, so the list is loaded again before the reason is shown.
+          if (error.status === 400) setApprovals(await loadApprovals());
+          throw error;
+        }
+        setApprovals(items => items?.filter(other => other.id !== item.id) ?? null);
+        setMessage((decision === 'Approved' ? 'Approved: ' : 'Rejected: ') + action + ' of ' + item.employee + '.');
+      }) }
+    ]);
   }
 
   async function login() {
     const data = await post('auth/login', { email: email.trim(), password });
     if (!data.accessToken) throw new Error('The server did not return a session.');
     setPassword('');
-    const profile = await post('attendance/me', undefined, data.accessToken);
-    startCooldown(profile.retryAfterSeconds || 0);
-    setRegistered(profile.faceRequired);
+    // A problem with the approvals must not keep anybody from clocking in.
+    const waiting = await loadApprovals(data.accessToken).catch(() => null);
+    let profile = null;
+    try { profile = await post('attendance/me', undefined, data.accessToken); }
+    catch (error) { if (!waiting || error.status !== 400) throw error; }
+    startCooldown(profile?.retryAfterSeconds || 0);
+    setEmployee(!!profile);
+    setRegistered(!!profile?.faceRequired);
+    setApprovals(waiting);
     setStep(0);
     ticket.current = '';
     setToken(data.accessToken);
@@ -253,15 +319,16 @@ export default function App() {
   return <SafeAreaView style={styles.page}><ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
     <Text style={styles.heading}>WhitehatOne attendance</Text>
     {token ? <>
-      {registered ? <>
+      {employee && (registered ? <>
       <Button tone="punch" disabled={busy || retrySeconds > 0} title="Clock in" onPress={() => run(() => punch(true))} />
       <Button tone="secondary" disabled={busy || retrySeconds > 0} title="Clock out" onPress={() => run(() => punch(false))} />
       {retrySeconds > 0 && <Text accessibilityLiveRegion="polite">Try again in {Math.floor(retrySeconds / 60)}:{String(retrySeconds % 60).padStart(2, '0')}</Text>}
       </> : <>
         <Text>Register your face for attendance. Step {step + 1} of 5. {poses[step]}.</Text>
         <Button disabled={busy} title={step === 0 ? 'I consent to face enrollment. Open camera' : 'Capture pose'} onPress={() => run(enroll)} />
-      </>}
-      <Button tone="secondary" disabled={busy} title="Sign out" onPress={() => { setToken(''); pending.current = null; setMessage(''); startCooldown(0); }} />
+      </>)}
+      {approvals && <Approvals items={approvals} busy={busy} onDecide={decide} onRefresh={() => run(async () => setApprovals(await loadApprovals()))} />}
+      <Button tone="secondary" disabled={busy} title="Sign out" onPress={() => { setToken(''); setApprovals(null); pending.current = null; setMessage(''); startCooldown(0); }} />
     </> : <>
       <TextInput style={styles.input} accessibilityLabel="Employee email" placeholder="Employee email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
       <TextInput style={styles.input} accessibilityLabel="Password" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
@@ -293,6 +360,15 @@ const styles = StyleSheet.create({
   secondaryButton: { backgroundColor: '#f3f4f8', borderWidth: 1, borderColor: '#e3e5ef' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center' },
   secondaryText: { color: '#0c1c66' },
+  rejectButton: { backgroundColor: '#d71920' },
+  approvals: { gap: 12, borderTopWidth: 1, borderColor: '#e3e5ef', paddingTop: 16 },
+  subheading: { fontSize: 18, fontWeight: '700', color: '#0c1c66' },
+  approval: { gap: 4, padding: 14, borderWidth: 1, borderColor: '#e3e5ef', backgroundColor: '#f3f4f8' },
+  approvalName: { fontSize: 16, fontWeight: '700', color: '#0c1c66' },
+  approvalText: { color: '#20212b' },
+  muted: { color: '#63708a' },
+  decisions: { flexDirection: 'row', gap: 10, marginTop: 8 },
+  decision: { flex: 1 },
   dimmed: { opacity: 0.55 },
   cameraPage: { flex: 1, backgroundColor: '#090b0e', alignItems: 'center', justifyContent: 'center' },
   faceGuide: { width: '76%', height: '54%', borderWidth: 3, borderStyle: 'dashed', borderColor: '#ccd3f0', borderRadius: 240 },

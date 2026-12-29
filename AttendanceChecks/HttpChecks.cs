@@ -977,6 +977,54 @@ static class HttpChecks
         // The administration routes stay with Super Admin and HR.
         foreach (var name in names)
             if ((int)(await Send(clients[name], "GET", "attendance/admin/directory", null)).StatusCode != (name is "super" or "hrmanager" ? 200 : 403)) throw new Exception(name + " and the administration API.");
+        // Waiting punches: Super Admin, HR and the Approve right decide them, never one's own.
+        async Task<int> Waiting(string name)
+        {
+            using var scope = app.Services.CreateScope();
+            var store = scope.ServiceProvider.GetRequiredService<Accounts>();
+            var person = await store.Set<Employee>().SingleAsync(e => e.Id == ids[name]);
+            var review = new PunchReview { Punch = new(person.Id, today, true, DateTimeOffset.UtcNow, 350, Guid.NewGuid(), person.OfficeId, person.ShiftId), Reason = "Outside the office radius." };
+            store.Add(review);
+            await store.SaveChangesAsync();
+            return review.Id;
+        }
+        const string waiting = "attendance/approvals";
+        async Task<JsonElement?> Row(string name, int id) =>
+            (await clients[name].GetFromJsonAsync<JsonElement>(api + waiting)).EnumerateArray().Where(r => r.GetProperty("id").GetInt32() == id).Select(r => (JsonElement?)r).SingleOrDefault();
+        async Task Decide(HttpClient client, int id, string decision, int status)
+        {
+            using var reply = await Send(client, "POST", $"{waiting}/{id}", new { decision });
+            if ((int)reply.StatusCode != status) throw new Exception($"Decision {decision} answered {(int)reply.StatusCode}, expected {status}. {await reply.Content.ReadAsStringAsync()}");
+        }
+        int ofWriter = await Waiting("writer"), ofHr = await Waiting("hrmanager"), another = await Waiting("writer");
+        foreach (var (client, status) in new[] { (nobody, 401), (forged, 401), (clients["writer"], 403), (clients["developer"], 403) })
+        {
+            if ((int)(await Send(client, "GET", waiting, null)).StatusCode != status) throw new Exception("Waiting punches are open to everyone.");
+            await Decide(client, ofWriter, "Approved", status);
+        }
+        if ((await Row("hrmanager", ofWriter))?.GetProperty("canDecide").GetBoolean() != true || (await Row("hrmanager", ofHr))?.GetProperty("canDecide").GetBoolean() != false ||
+            (await Row("super", ofHr))?.GetProperty("canDecide").GetBoolean() != true) throw new Exception("Who may decide a waiting punch.");
+        await Decide(clients["hrmanager"], ofHr, "Approved", 400);
+        await Decide(clients["hrmanager"], ofWriter, "Maybe", 400);
+        await Decide(clients["hrmanager"], ofWriter, "Approved", 204);
+        await Decide(clients["hrmanager"], ofWriter, "Rejected", 400);
+        await Decide(clients["super"], ofHr, "Rejected", 204);
+        if (await Row("super", ofWriter) != null || await Row("super", ofHr) != null) throw new Exception("A decided punch is still waiting.");
+        // A role with the Approve right works like HR, with the token it already has.
+        using (var scope = app.Services.CreateScope())
+        {
+            var store = scope.ServiceProvider.GetRequiredService<Accounts>();
+            var right = new AccessRecord { Page = "permissions", Name = "Attendance / Approve", Code = "api-attendance-approve", Module = "attendance", Action = "Approve", Revision = 1 };
+            store.Add(right);
+            await store.SaveChangesAsync();
+            store.Add(new AccessRecord { Page = "role-permissions", Name = "Approve", RoleId = await store.Set<AccessRecord>().Where(r => r.Code == "api-developer" && r.Page == "roles").Select(r => r.Id).SingleAsync(),
+                PermissionId = right.Id, Scope = "All Companies", Revision = 1 });
+            await store.SaveChangesAsync();
+        }
+        await Decide(clients["developer"], another, "Approved", 204);
+        await Decide(clients["writer"], another, "Approved", 403);
+        using (var scope = app.Services.CreateScope())
+            if (await scope.ServiceProvider.GetRequiredService<Accounts>().Set<PunchReview>().CountAsync(r => (r.Id == ofWriter || r.Id == another) && r.Status == "Approved" || r.Id == ofHr && r.Status == "Rejected") != 3) throw new Exception("Saved decisions.");
         foreach (var client in clients.Values) client.Dispose();
         Console.WriteLine($"Own-page API: {routes.Length} requests checked with {names.Length} role tokens, no token and a forged token.");
     }
