@@ -14,13 +14,13 @@ public static class PermissionCatalog
 {
     /// <summary>The sidebar groups a module can be placed in. Groups typed by an administrator are added to the sidebar as well.</summary>
     public static readonly string[] Groups = ["Company Management", "Access Management", "Employees", "Attendance",
-        "Leave & Holidays", "Payroll", "Performance Management", "Asset Management", "Reports", "My account"];
+        "Leave & Holidays", "Payroll", "Performance Management", "Reports", "My account"];
 
-    /// <summary>The group as the sidebar spells it. "People" and "Organisation" are former names.</summary>
+    /// <summary>The group as the sidebar spells it. "People", "Asset Management" and "Organisation" are former names.</summary>
     public static string Group(string? name)
     {
         name = string.IsNullOrWhiteSpace(name) ? "Other" : name.Trim();
-        if (name.Equals("People", StringComparison.OrdinalIgnoreCase)) return "Employees";
+        if (name.Equals("People", StringComparison.OrdinalIgnoreCase) || name.Equals("Asset Management", StringComparison.OrdinalIgnoreCase)) return "Employees";
         if (name.Equals("Organisation", StringComparison.OrdinalIgnoreCase)) return "Company Management";
         return Groups.FirstOrDefault(g => g.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? name;
     }
@@ -44,7 +44,7 @@ public static class PermissionCatalog
         new("transfers", "Transfers", "Employees", History),
         new("promotions", "Promotions", "Employees", History),
         new("employee-devices", "Devices", "Employees", Lists),
-        new("asset-records", "Assets", "Employees", Lists),
+        new("asset-inventory", "Asset Inventory", "Employees", Lists, true),
         new("attendance", "Attendance", "Attendance", Lists, true),
         new("attendance-setup", "Shifts & companies", "Attendance", Lists, true),
         new("leave-management", "Leave Management", "Leave & Holidays", Lists, true),
@@ -69,7 +69,8 @@ public static class PermissionCatalog
     public static readonly string[] Retired =
     [
         "leave", "leave-records", "payroll", "salary-records", "performance", "performance-records", "tasks", "recruitment", "hr-requests",
-        "organisation", "companies", "branches", "locations", "designations", "teams", "employment-types", "grades"
+        "organisation", "companies", "branches", "locations", "designations", "teams", "employment-types", "grades",
+        "asset-records", "asset-allocation-return"
     ];
 
     public static bool BuiltIn(string key) => Modules.Concat(OwnPages).Any(m => m.Key.Equals(key, StringComparison.OrdinalIgnoreCase));

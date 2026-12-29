@@ -1,0 +1,20 @@
+@using System.Text.Json
+@using Whitehatone.Endpoints
+@{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var current = (AllocationRow)ViewBag.Allocation; }
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Asset Inventory", "/assets/allocations")' />
+<section class="hr admin-page">
+    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/assets/allocations")">
+        @Html.AntiForgeryToken()
+        <div class="admin-fields">
+            <label>Asset<input value="@(current.Asset + " · " + current.Tag)" readonly></label>
+            <label>Employee<input value="@(current.Employee + " · " + current.Department)" readonly></label>
+            <label>Given on<input value="@current.GivenOn.ToString("dd MMM yyyy")" readonly></label>
+            <label>Returned on<input name="ReturnedOn" type="date" min="@current.GivenOn.ToString("yyyy-MM-dd")" max="@ViewBag.Today" value="@ViewBag.Today" required></label>
+            <label>Condition<select name="Condition" required>@foreach (var name in Asset.Conditions) { <option>@name</option> }</select></label>
+            <label>Status after the return<select name="Status" required>@foreach (var status in Asset.Statuses) { <option value="@status">@(status == "UnderRepair" ? "Under Repair" : status)</option> }</select></label>
+            <label>Note<textarea name="Note" rows="3" maxlength="300" placeholder="For example damage or missing parts"></textarea></label>
+        </div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="@("/assets/allocations")">Back to List</a></div>
+    </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>

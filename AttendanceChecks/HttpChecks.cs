@@ -220,14 +220,14 @@ static class HttpChecks
             await store.SaveChangesAsync();
             var full = await http.GetStringAsync("/dashboard");
             string[] agreed = ["Company Management: Companies, Departments, Company Policies", "Access Management: Modules, Roles, Permissions",
-                "Employees: Employee Directory, Job Responsibilities, Onboarding, Offboarding", "Attendance: Attendance Records, Shifts & Rosters, Attendance Requests, Attendance Settings",
+                "Employees: Employee Directory, Job Responsibilities, Asset Inventory, Onboarding, Offboarding", "Attendance: Attendance Records, Shifts & Rosters, Attendance Requests, Attendance Settings",
                 "Leave & Holidays: Leave Management, Leave Policies, Holiday Calendar", "Payroll: Salary Structures, Payroll Processing, Salary Advances, Reimbursements & Adjustments",
-                "Performance Management: Goals & KPIs, Performance Reviews, Appraisals", "Asset Management: Asset Inventory, Asset Allocation & Return",
+                "Performance Management: Goals & KPIs, Performance Reviews, Appraisals",
                 "Reports: HR Reports, Attendance & Leave Reports, Payroll Reports", "My account: My attendance, Profile, Photo, Password"];
             var menu = Regex.Matches(full, "data-nav-group=\"([^\"]+)\".*?</details>", RegexOptions.Singleline).Select(g => System.Net.WebUtility.HtmlDecode(g.Groups[1].Value + ": " +
                 string.Join(", ", Regex.Matches(g.Value, "<a href=\"[^\"]+\" title=\"([^\"]+)\"").Select(m => m.Groups[1].Value)))).ToArray();
             if (!menu.SequenceEqual(agreed)) throw new Exception("Default modules: " + string.Join(" | ", menu));
-            foreach (var name in new[] { "Employee Management", "Attendance Management", "Payroll Management", "Performance Management", "Asset Management", "Pay Adjustments", "Allocation &amp; Return" })
+            foreach (var name in new[] { "Employee Management", "Attendance Management", "Payroll Management", "Performance Management", "Pay Adjustments" })
                 if (!full.Contains("-label\">" + name + "</span>")) throw new Exception("Sidebar name: " + name);
             foreach (var module in pending) await http.GetStringAsync("/modules/" + module.Code);
             store.RemoveRange(pending);
@@ -236,9 +236,9 @@ static class HttpChecks
         // The final menu: titles per group, with related pages as tabs of one entry.
         string[] Titles(string group) => [..Regex.Matches(Regex.Match(rail, "data-nav-group=\"" + group + "\".*?</details>", RegexOptions.Singleline).Value, "<a href=\"[^\"]+\" title=\"([^\"]+)\"").Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value))];
         foreach (var (group, titles) in new (string, string[])[] { ("Company Management", ["Companies", "Departments", "Company Policies"]), ("Access Management", ["Modules", "Roles", "Permissions"]),
-            ("Employees", ["Employee Directory", "Job Responsibilities"]), ("Attendance", ["Attendance Records", "Shifts & Rosters", "Attendance Requests"]), ("My account", ["My attendance", "Profile", "Photo", "Password"]) })
+            ("Employees", ["Employee Directory", "Job Responsibilities", "Asset Inventory"]), ("Attendance", ["Attendance Records", "Shifts & Rosters", "Attendance Requests"]), ("My account", ["My attendance", "Profile", "Photo", "Password"]) })
             if (!Titles(group).SequenceEqual(titles)) throw new Exception(group + " menu: " + string.Join(", ", Titles(group)));
-        foreach (var (page, tabs) in new (string, string[])[] { ("/attendance/calendar", ["/attendance/reports", "/attendance/calendar", "/attendance/manual"]) })
+        foreach (var (page, tabs) in new (string, string[])[] { ("/attendance/calendar", ["/attendance/reports", "/attendance/calendar", "/attendance/manual"]), ("/assets/allocations", ["/assets/inventory", "/assets/allocations"]) })
         {
             var bar = Regex.Match(await http.GetStringAsync(page), "<nav class=\"module-tabs\".*?</nav>", RegexOptions.Singleline).Value;
             if (!Regex.Matches(bar, "href=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual(tabs) || !Regex.IsMatch(bar, "href=\"" + page + "\" aria-current=\"page\"")) throw new Exception("Tabs of " + page + ": " + bar);
@@ -254,7 +254,7 @@ static class HttpChecks
             throw new Exception("Initial roles");
         // The Employees menu stays short; the other records are sections of the employee page.
         var employeesMenu = Regex.Match(rail, "data-nav-group=\"Employees\".*?</details>", RegexOptions.Singleline).Value;
-        if (!Regex.Matches(employeesMenu, "<a href=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual([directory, rolesPath])) throw new Exception("Employees menu: " + employeesMenu);
+        if (!Regex.Matches(employeesMenu, "<a href=\"([^\"]+)\"").Select(m => m.Groups[1].Value).SequenceEqual([directory, rolesPath, "/assets/inventory"])) throw new Exception("Employees menu: " + employeesMenu);
         await http.GetStringAsync(rolesPath + "/add");
         await Post(rolesPath + "/add", new() { ["Name"] = "Operations" });
         await http.GetStringAsync(rolesPath + "/4/edit");
@@ -645,6 +645,53 @@ static class HttpChecks
             if (!(await member.GetStringAsync("/salary/slips/" + slipId)).Contains("26,700.00")) throw new Exception("The employee cannot see the final payslip.");
             foreach (var path in new[] { "/salary/employees", "/salary/employees/1/edit", "/salary/rules/add", "/salary/rules/1/edit", "/salary/runs", "/salary/runs/add", "/salary/runs/" + payroll, "/salary/slips/" + slipId, "/salary/advances", "/salary/advances/add", "/salary/advances/1/edit", "/salary/adjustments", "/salary/adjustments/add", "/salary/adjustments/1/edit", "/salary/my" }) await http.GetStringAsync(path);
             foreach (var path in new[] { "/salary/my", "/salary/my/data" }) await member.GetStringAsync(path);
+            // Assets: added, allocated once, returned, and kept as history.
+            foreach (var path in new[] { "/assets/inventory", "/assets/inventory/data", "/assets/allocations", "/assets/allocations/data", "/assets/allocations/add" })
+                if ((await member.GetAsync(path)).IsSuccessStatusCode) throw new Exception("Assets open to every employee: " + path);
+            async Task Refuse(string path, params (string, string)[] fields)
+            {
+                var reply = await Send(http, adminLeave, path, fields);
+                if ((int)reply.StatusCode != 400) throw new Exception(path + " was accepted: " + string.Join(", ", fields));
+            }
+            async Task<JsonElement> Only(string path) => (await http.GetFromJsonAsync<JsonElement>(path)).EnumerateArray().Single();
+            (string, string)[] laptop = [("Name", "Dell Latitude"), ("Category", "Laptop"), ("SerialNumber", "SN-1"), ("Condition", "New"), ("Status", "Available"), ("Cost", "65000.50")];
+            await Refuse("/assets/inventory/0", ("Name", "No category"), ("Condition", "Good"), ("Status", "Available"));
+            await Refuse("/assets/inventory/0", ("Name", "Cheat"), ("Category", "Laptop"), ("Condition", "Good"), ("Status", "Allocated"));
+            await Pay("/assets/inventory/0", laptop);
+            await Refuse("/assets/inventory/0", laptop);
+            var stock = await Only("/assets/inventory/data");
+            var assetId = stock.GetProperty("id").GetInt32();
+            if (stock.GetProperty("tag").GetString() != "AST-" + assetId.ToString("D5")) throw new Exception("Asset tag: " + stock);
+            (string, string)[] give = [("AssetId", assetId.ToString()), ("EmployeeId", "1"), ("GivenOn", leaveDay), ("Note", "With charger")];
+            if ((await Send(member, ownLeave, "/assets/allocations/0", give)).IsSuccessStatusCode) throw new Exception("An employee allocated an asset.");
+            await Refuse("/assets/allocations/0", ("AssetId", assetId.ToString()), ("EmployeeId", "9999"), ("GivenOn", leaveDay));
+            await Pay("/assets/allocations/0", give);
+            await Refuse("/assets/allocations/0", give);
+            var given = await Only("/assets/allocations/data");
+            var allocation = "/assets/allocations/" + given.GetProperty("id").GetInt32();
+            stock = await Only("/assets/inventory/data");
+            if (given.GetProperty("status").GetString() != "Allocated" || stock.GetProperty("status").GetString() != "Allocated" || stock.GetProperty("employee").GetString() != given.GetProperty("employee").GetString())
+                throw new Exception("Allocated asset: " + stock);
+            await Refuse("/assets/inventory/" + assetId, [..laptop]);
+            await Refuse($"/assets/inventory/{assetId}/delete");
+            foreach (var path in new[] { "/assets/inventory", "/assets/inventory/add", $"/assets/inventory/{assetId}/edit", $"/assets/inventory/{assetId}/view", "/assets/allocations", "/assets/allocations/add", allocation + "/edit", allocation + "/return" }) await http.GetStringAsync(path);
+            var holder = await http.GetStringAsync("/attendance/employees/1/view");
+            if (!holder.Contains("<h2>Assets</h2>") || !holder.Contains("Dell Latitude") || !holder.Contains(allocation + "/return")) throw new Exception("Employee page assets.");
+            await Pay(allocation, ("GivenOn", leaveDay), ("DueOn", leaveDay), ("Note", "Corrected"));
+            await Refuse(allocation + "/return", ("ReturnedOn", "2000-01-01"), ("Condition", "Good"), ("Status", "Available"));
+            await Pay(allocation + "/return", ("ReturnedOn", leaveDay), ("Condition", "Damaged"), ("Status", "UnderRepair"));
+            await Refuse(allocation + "/return", ("ReturnedOn", leaveDay), ("Condition", "Good"), ("Status", "Available"));
+            stock = await Only("/assets/inventory/data");
+            if (stock.GetProperty("status").GetString() != "UnderRepair" || stock.GetProperty("condition").GetString() != "Damaged" || stock.GetProperty("employee").ValueKind != JsonValueKind.Null) throw new Exception("Returned asset: " + stock);
+            await Refuse("/assets/allocations/0", give);
+            await Refuse($"/assets/inventory/{assetId}/delete");
+            await Pay("/assets/inventory/" + assetId, laptop);
+            await Pay("/assets/allocations/0", give);
+            var second = (await http.GetFromJsonAsync<JsonElement>("/assets/allocations/data"))[0].GetProperty("id").GetInt32();
+            await Pay($"/assets/allocations/{second}/delete");
+            if ((await Only("/assets/inventory/data")).GetProperty("status").GetString() != "Available") throw new Exception("Deleting an open allocation must free the asset.");
+            await Pay(allocation + "/delete");
+            await Pay($"/assets/inventory/{assetId}/delete");
             if (!capture.Contains("Record attendance") || !(await member.GetStringAsync("/attendance/my-shift")).Contains("<strong>Company</strong>"))
                 throw new Exception("Employee capture or shift module.");
             var punchToken = await Token(member, "/attendance/punch");

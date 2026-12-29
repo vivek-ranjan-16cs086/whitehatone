@@ -1,5 +1,6 @@
 -- WhitehatOne: adds what is new to a database that is already in use.
--- It never deletes data, changes nothing but a former default name, and can be run more than once.
+-- It never deletes data and can be run more than once. It changes only former default names and groups,
+-- and moves the assets entered on employee pages into the Asset Inventory.
 -- WhitehatOne.complete.sql already contains all of this; it is only for a full reset.
 -- Back up the database, select it, and run this whole file.
 
@@ -98,4 +99,31 @@ CREATE TABLE IF NOT EXISTS hr_punch_reviews (
 -- The module is renamed only while it still has its former default name.
 UPDATE hr_access_records SET Name='Employees & job responsibilities' WHERE Page='modules' AND Code='employees' AND Name='Employees & job roles';
 UPDATE hr_access_records SET Name='Shifts & companies' WHERE Page='modules' AND Code='attendance-setup' AND Name='Shifts & branches';
+-- ===== Asset Inventory: the assets, and who had them from when until when =====
+CREATE TABLE IF NOT EXISTS hr_assets (
+ Id INT AUTO_INCREMENT PRIMARY KEY, Tag VARCHAR(40) NOT NULL UNIQUE, Name VARCHAR(120) NOT NULL, Category VARCHAR(100) NOT NULL, OfficeId INT NULL,
+ Brand VARCHAR(100) NULL, Model VARCHAR(100) NULL, SerialNumber VARCHAR(100) NULL, PurchasedOn DATE NULL, Cost DECIMAL(12,2) NULL,
+ Vendor VARCHAR(120) NULL, WarrantyUntil DATE NULL, `Condition` VARCHAR(20) NOT NULL, Status VARCHAR(20) NOT NULL, Notes VARCHAR(500) NULL,
+ INDEX ix_asset_status(Status), INDEX ix_asset_serial(SerialNumber),
+ FOREIGN KEY(OfficeId) REFERENCES hr_offices(Id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS hr_asset_allocations (
+ Id INT AUTO_INCREMENT PRIMARY KEY, AssetId INT NOT NULL, EmployeeId INT NOT NULL, GivenOn DATE NOT NULL, DueOn DATE NULL,
+ ConditionOut VARCHAR(20) NOT NULL, Note VARCHAR(300) NULL, GivenBy VARCHAR(255) NOT NULL, ReturnedOn DATE NULL, ConditionIn VARCHAR(20) NULL,
+ ReturnNote VARCHAR(300) NULL, ReturnedBy VARCHAR(255) NULL,
+ FOREIGN KEY(AssetId) REFERENCES hr_assets(Id) ON DELETE RESTRICT, FOREIGN KEY(EmployeeId) REFERENCES hr_employees(Id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+-- Assets entered on employee pages until now move into the inventory once, as OLD-<number>, allocated to the same employee.
+-- The former record is kept as archived, so a second run finds nothing to move.
+START TRANSACTION;
+INSERT INTO hr_assets (Tag,Name,Category,OfficeId,`Condition`,Status,Notes)
+SELECT CONCAT('OLD-',r.Id),r.Name,COALESCE(NULLIF(r.Category,''),'Other'),e.OfficeId,'Good',IF(e.Id IS NULL,'Available','Allocated'),r.Description
+FROM hr_access_records r LEFT JOIN hr_employees e ON e.Id=r.EmployeeId WHERE r.Page='asset-records' AND r.Archived=0;
+INSERT INTO hr_asset_allocations (AssetId,EmployeeId,GivenOn,ConditionOut,GivenBy)
+SELECT a.Id,r.EmployeeId,LEAST(DATE(COALESCE(r.EffectiveDate,r.CreatedAt)),CURRENT_DATE),'Good',r.CreatedBy
+FROM hr_access_records r JOIN hr_assets a ON a.Tag=CONCAT('OLD-',r.Id) JOIN hr_employees e ON e.Id=r.EmployeeId WHERE r.Page='asset-records' AND r.Archived=0;
+UPDATE hr_access_records r JOIN hr_assets a ON a.Tag=CONCAT('OLD-',r.Id) SET r.Archived=1 WHERE r.Page='asset-records' AND r.Archived=0;
+COMMIT;
+-- Asset Inventory is now part of Employees and contains allocation and return. The separate module is no longer offered.
+UPDATE hr_access_records SET Category='Employees',Priority=12 WHERE Page='modules' AND Code='asset-inventory' AND Category='Asset Management';
 SELECT 'WhitehatOne is up to date' AS result;

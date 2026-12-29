@@ -10,7 +10,7 @@ namespace Whitehatone.Web.Controllers;
 /// <summary>Everything about one employee on a single page, opened with the eye button in the Employees list.</summary>
 [Authorize(AuthenticationSchemes = "Web")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class EmployeeController(Accounts db, AccessPolicy policy) : Controller
+public sealed class EmployeeController(Accounts db, AccessPolicy policy, AssetService assets) : Controller
 {
     [HttpGet("/attendance/employees/{id:int}/view"), Permit("employees", "View")]
     public async Task<IActionResult> Index(int id)
@@ -50,13 +50,18 @@ public sealed class EmployeeController(Accounts db, AccessPolicy policy) : Contr
             var reviews = await PunchReviews.Load(db, attendance.Min(p => p.Day), attendance.Max(p => p.Day), id);
             foreach (var punch in attendance) punch.Approval = reviews.GetValueOrDefault(punch.Id)?.Status;
         }
+        AllocationRow[]? allocated = null;
+        // The page keeps working before the asset tables are added.
+        if (await HttpContext.Can("asset-inventory", "View"))
+            try { allocated = await assets.Allocations(employeeId: id); }
+            catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { }
         return View("~/Views/Staff/Employees/View.cshtml", new EmployeeView(person, details,
             await db.Set<JobRole>().Where(r => r.Id == employee.JobRoleId).Select(r => r.Name).FirstOrDefaultAsync(),
             offices, await db.Set<Shift>().Where(s => s.Id == employee.ShiftId).Select(s => s.Name).FirstOrDefaultAsync(),
             await db.Set<Employee>().Where(e => managers.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.Name),
             admin || edit ? await (from m in policy.Live join r in policy.Live on m.RoleId equals (int?)r.Id
                 where m.Page == "employee-roles" && m.EmployeeId == id select r.Name).ToArrayAsync() : [],
-            sections,
+            sections, allocated,
             attendance,
             // Contact details are on the edit form, so whoever may open that form may read them here.
             ShowPersonal: admin || edit || employee.UserId == actor,

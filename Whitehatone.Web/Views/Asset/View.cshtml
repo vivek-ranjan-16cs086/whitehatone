@@ -1,0 +1,39 @@
+@using Whitehatone.Endpoints
+@model Asset
+@{
+    ViewData["Title"] = Model.Name;
+    var history = (AllocationRow[])ViewBag.History;
+    var open = history.FirstOrDefault(l => l.ReturnedOn == null);
+    var edit = await Context.Can("asset-inventory", "Edit");
+    var self = "/assets/inventory/" + Model.Id;
+    string? Day(DateOnly? value) => value?.ToString("dd MMM yyyy");
+    var facts = new (string, string?)[] { ("Asset tag", Model.Tag), ("Category", Model.Category), ("Company", (string?)ViewBag.Company), ("Brand", Model.Brand), ("Model", Model.Model),
+        ("Serial number", Model.SerialNumber), ("Condition", Model.Condition), ("Allocated to", open?.Employee), ("Notes", Model.Notes) };
+    var purchase = new (string, string?)[] { ("Purchased on", Day(Model.PurchasedOn)), ("Cost", Model.Cost is { } cost ? "₹" + cost.ToString("N2") : null), ("Supplier", Model.Vendor), ("Warranty until", Day(Model.WarrantyUntil)) };
+}
+<partial name="_PageHeader" model='new PageHeader(Model.Name, "Asset Inventory", "/assets/inventory", "View")' />
+<section class="hr admin-page employee-view">
+    <div class="employee-view-bar">
+        <span class="ui-status @(Model.Status switch { Asset.Available => null, Asset.Allocated or "UnderRepair" => "ui-status-wait", _ => "ui-status-off" })">@(Model.Status == "UnderRepair" ? "Under Repair" : Model.Status)</span>
+        <span class="employee-view-actions">
+            @if (Model.Status == Asset.Available && await Context.Can("asset-inventory", "Create")) { <a class="btn btn-primary" href="/assets/allocations/add?asset=@Model.Id">Allocate</a> }
+            @if (open != null && edit) { <a class="btn btn-primary" href="/assets/allocations/@open.Id/return">Return</a> }
+            @if (edit) { <a class="btn btn-secondary" href="@self/edit">Edit asset</a> }
+            <a class="btn btn-secondary" href="/assets/inventory">Back to List</a>
+        </span>
+    </div>
+    @foreach (var (title, items) in new[] { ("Asset", facts), ("Purchase", purchase) })
+    {
+        <h2>@title</h2>
+        <dl>@foreach (var (label, value) in items) { <div><dt>@label</dt><dd>@(string.IsNullOrWhiteSpace(value) ? "—" : value)</dd></div> }</dl>
+    }
+    <h2>History</h2>
+    @if (history.Length == 0) { <p>This asset was never allocated.</p> }
+    else
+    {
+        <div class="table-responsive"><table>
+            <thead><tr><th>Employee</th><th>Given on</th><th>Condition</th><th>Note</th><th>Returned on</th><th>Condition</th><th>Return note</th><th>Status</th></tr></thead>
+            <tbody>@foreach (var row in history) { <tr><td>@row.Employee</td><td>@Day(row.GivenOn)</td><td>@row.ConditionOut</td><td>@(row.Note ?? "—")</td><td>@(Day(row.ReturnedOn) ?? "—")</td><td>@(row.ConditionIn ?? "—")</td><td>@(row.ReturnNote ?? "—")</td><td>@row.Status</td></tr> }</tbody>
+        </table></div>
+    }
+</section>

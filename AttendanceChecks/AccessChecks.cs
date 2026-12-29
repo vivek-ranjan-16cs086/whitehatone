@@ -30,14 +30,14 @@ internal static class AccessChecks
         // 18:29 and 18:30 UTC are the last minute of 10 March and the first of 11 March in India.
         foreach(var (name,at) in new[]{("Before",new DateTime(2026,3,9,18,29,0)),("Start",new DateTime(2026,3,9,18,30,0)),("End",new DateTime(2026,3,10,18,29,0)),("After",new DateTime(2026,3,10,18,30,0))})
         {
-            db.Add(new AccessRecord{Page="asset-records",Name=name,Code="LD-"+name,Company="Dates",CreatedAt=at,UpdatedAt=at});
+            db.Add(new AccessRecord{Page="employee-devices",Name=name,Code="LD-"+name,Company="Dates",CreatedAt=at,UpdatedAt=at});
         }
         db.Add(new Employee("dated@example.test","Dated employee","Dates","Staff",1,1){Id=890,UserId="dated"});
         db.Add(new EmployeeDetails{EmployeeId=890,Joined=day});
         await db.SaveChangesAsync();db.ChangeTracker.Clear();
         var access=new Whitehatone.Web.Controllers.AccessController(db,policy,changes){ControllerContext=context};
-        Require(Rows(await access.List("asset-records",sort:"createdAt",date:day)),2,"access records");
-        var csv=System.Text.Encoding.UTF8.GetString(((Microsoft.AspNetCore.Mvc.FileContentResult)await access.Output("asset-records","csv",null,"name,createdAt",false,day)).FileContents);
+        Require(Rows(await access.List("employee-devices",sort:"createdAt",date:day)),2,"access records");
+        var csv=System.Text.Encoding.UTF8.GetString(((Microsoft.AspNetCore.Mvc.FileContentResult)await access.Output("employee-devices","csv",null,"name,createdAt",false,day)).FileContents);
         if(!csv.Contains("10 Mar 2026, 23:59") || csv.Contains("After")) throw new Exception("List dates: export "+csv);
         var staff=new Whitehatone.Web.Controllers.StaffController(null!,db,null!,policy,changes){ControllerContext=context};
         Require(Rows(await staff.EmployeeData(sort:"joined",descending:true,date:day)),1,"employees");
@@ -72,7 +72,7 @@ internal static class AccessChecks
         async Task<RoleAccess> Load() => await changes.RoleAccess("root",role.Id) ?? throw new Exception("Missing role.");
         async Task Save(params string[] cells) => await changes.SaveRoleAccess("root",role.Id,new((await Load()).Version,[..cells,..PermissionCatalog.OwnPages.Select(p=>p.Key+"/View")]));
         await changes.SaveEmployeeRole("root",3,new(role.Id,[]));
-        await Save("attendance/View","asset-records/View");
+        await Save("attendance/View","employee-devices/View");
         await changes.RegisterModules("root");
         (await db.Set<AccessRecord>().SingleAsync(r=>r.Page=="modules" && r.Code=="documents")).Category="People";await db.SaveChangesAsync();
         Require((await policy.Modules()).Single(m=>m.Key=="documents").Group=="Employees","the former group name is understood");
@@ -90,12 +90,12 @@ internal static class AccessChecks
             await Change(off,"attendance",r=>r.Active=off!="status");
             Require((await policy.ModuleGrants("u3")).Count==0 && (await policy.Modules()).All(m=>m.Key!="attendance"),off+" stops the ticks");
             await Reject<System.ComponentModel.DataAnnotations.ValidationException>(()=>Save("attendance/View"));
-            await Save("asset-records/View","asset-records/Edit");
+            await Save("employee-devices/View","employee-devices/Edit");
             await Change(on,"attendance",r=>r.Active=true);
             Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View"]),on+" brings the ticks back");
         }
-        await Change("archive","asset-records",_=>{});
-        Require(!await policy.HasGrant("u3","asset-records","View") && !(await policy.VisiblePages("u3")).Contains("asset-records"),"scoped modules stop too");
+        await Change("archive","employee-devices",_=>{});
+        Require(!await policy.HasGrant("u3","employee-devices","View") && !(await policy.VisiblePages("u3")).Contains("employee-devices"),"scoped modules stop too");
 
         var added=await changes.Apply("root","modules","save",0,new AccessRecord{Name="Visitor Desk",Code="roles"});
         Require(added is {Code:"visitor-desk",Category:"Other"},"key comes from the name");

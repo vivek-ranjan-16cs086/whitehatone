@@ -30,7 +30,6 @@ public sealed partial class AccessChanges(Accounts db, AccessPolicy policy, Micr
         ["employee-devices"] = ["Name","EmployeeId","Category","Description","EffectiveDate"],
         ["departments"] = ["Name","Company","Description","Active"],
         ["company-policies"] = ["Name","Company","Category","EffectiveDate","Description","Active"],
-        ["asset-records"] = ["Name","EmployeeId","Category","Description","EffectiveDate"],
     };
 
     public async Task<AccessRecord> Apply(string actor, string page, string operation, int id, AccessRecord input,bool importing=false)

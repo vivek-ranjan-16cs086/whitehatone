@@ -18,7 +18,6 @@ public static class AccessCatalog
         ["transfers"] = "Employee Transfers",
         ["promotions"] = "Employee Promotions",
         ["employee-devices"] = "Authorised Devices",
-        ["asset-records"] = "Assets",
         ["departments"] = "Departments", ["company-policies"] = "Company Policies",
     };
     public static readonly string[] Actions = ["View","Create","Edit","Delete","Restore","Approve","Reject","Assign","Import","Export","Print","Manage"];

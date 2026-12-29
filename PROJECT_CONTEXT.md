@@ -2,7 +2,7 @@
 
 ## Purpose
 
-WhitehatOne is an ASP.NET Core 10 HR and attendance platform with a web admin portal, a standalone API, a React Native mobile client, and optional face-verification services. Its modules are Dashboard, Company Management, Access Management, Employees, Attendance, Leave & Holidays, Payroll, Performance Management, Asset Management, and Reports; see "Agreed WhitehatOne structure" for what is already built. Tasks, recruitment, HR requests, and the activity log were removed; do not add them back unless asked.
+WhitehatOne is an ASP.NET Core 10 HR and attendance platform with a web admin portal, a standalone API, a React Native mobile client, and optional face-verification services. Its modules are Dashboard, Company Management, Access Management, Employees, Attendance, Leave & Holidays, Payroll, Performance Management, and Reports; see "Agreed WhitehatOne structure" for what is already built. Tasks, recruitment, HR requests, and the activity log were removed; do not add them back unless asked.
 
 ## Repository layout
 
@@ -110,7 +110,7 @@ The HR area should follow the inspected WhitehatRealty `Backend` reference at `C
 - Keep only modules that support a real day-to-day HR workflow. Consolidate overlapping modules and remove or hide unused, duplicate, experimental, or confusing features from navigation.
 - Follow the reference’s simple pattern: Dashboard, business modules, and authorization. Use plain business names and only the navigation groups of the agreed structure below. Do not scatter related functions across many menus.
 - Make the dashboard and navigation role-aware: users see only the modules and actions permitted by their role.
-- Keep the Employees menu to **Employees** and **Job Responsibilities** (at most 3–4 entries). Everything else about a person (reporting manager, documents, contacts, transfers, promotions, devices, assets, recent attendance) is a section of the employee page opened with the eye button. Row actions there are View, Edit, and Delete only, and the list shows only the few columns needed to find a person.
+- Keep the Employees menu to **Employees**, **Job Responsibilities** and **Asset Inventory** (at most 3–4 entries, besides Onboarding and Offboarding). Everything else about a person (reporting manager, documents, contacts, transfers, promotions, devices, assets, recent attendance) is a section of the employee page opened with the eye button. Row actions there are View, Edit, and Delete only, and the list shows only the few columns needed to find a person.
 - Keep each module focused on one job: list records, add/edit a record, and perform the few relevant actions. Avoid dense dashboards, unnecessary statistics, long explanatory text, multi-purpose screens, and competing controls.
 - Prefer sensible defaults and short forms. Hide advanced fields and actions unless they are needed by the current role or workflow.
 - Use the same List/Add/Edit layout, toolbar, search, spacing, buttons, table, 5px radius, and delete confirmation popup defined in this document for every HR module.
@@ -126,17 +126,18 @@ At most two levels. The SQL file adds all of these modules by default, in this o
 | Dashboard | (single page) | Available |
 | Company Management | Companies, Departments, Company Policies | Available |
 | Access Management | Modules, Roles, Permissions | Available |
-| Employees | Employee Directory, Job Responsibilities, Onboarding, Offboarding | Onboarding and Offboarding to be built |
+| Employees | Employee Directory, Job Responsibilities, Asset Inventory, Onboarding, Offboarding | Onboarding and Offboarding to be built |
 | Attendance | Attendance Records, Shifts & Rosters, Attendance Requests, Attendance Settings | Attendance Settings and rosters to be built |
 | Leave & Holidays | Leave Management, Leave Policies, Holiday Calendar | Available |
 | Payroll | Salary Structures, Payroll Processing, Salary Advances, Reimbursements & Adjustments | Available |
 | Performance Management | Goals & KPIs, Performance Reviews, Appraisals | To be built |
-| Asset Management | Asset Inventory, Asset Allocation & Return | To be built (assets are on the employee page) |
 | Reports | HR Reports, Attendance & Leave Reports, Payroll Reports | To be built |
 
 Leave rules (`Endpoints/Leave.cs`): balances are always calculated from the policy, manual adjustments, and requests, never stored. Leave types, holidays and weekly offs belong to one company or to all companies (stored as "WhitehatOne"). A leave type of a company replaces the shared one of the same name, and used days are counted by name, so balances survive the change. Holidays and weekly offs are not counted as leave or absence. The Edit tick on Leave Management covers approving, rejecting, and cancelling; only a Super Admin may decide their own leave. Every employee has My leave. Attendance must keep working when the leave tables are missing.
 
 Payroll rules (`Endpoints/Salary.cs`, pages under `/salary`): each company has its own salary rules. `SalaryDay` generates the draft payroll of every company on the last day of the month, or on the Saturday before when that is a Sunday, and catches up for a week. HR checks the draft and finalises it; only then do employees see their payslips and do salaries, entries and advances of that month lock. Advances are recovered by monthly instalments, never more than the salary covers. Nobody but a Super Admin changes their own salary. PF, ESI and tax rates are entered by the company, never assumed.
+
+Asset rules (`Endpoints/Assets.cs`, pages under `/assets`): Asset Inventory is one module with the tabs Assets and Allocation & Return. An asset has at most one open allocation; its status Allocated is set only by allocating and cleared only by the return, which also records the condition. Create covers adding and allocating, Edit covers editing and returning. An asset with history is retired, not deleted. The employee page shows the allocations of that person. The former per-employee list (`asset-records`) was moved into the inventory by the update SQL file.
 
 My account stays last for profile, photo, password, and the manager's own attendance. Closely related pages share one sidebar entry and appear as tabs on it (`NavigationLink.Tabs`, `_ModuleTabs`), for example Daily attendance and Calendar. Create a separate page only for a genuinely independent workflow.
 

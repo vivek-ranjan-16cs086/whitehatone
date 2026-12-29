@@ -1,0 +1,8 @@
+@{ ViewData["Title"] = "Allocation & Return"; }
+<partial name="_PageHeader" model='new PageHeader("Allocation & Return", "Asset Inventory", "/assets/inventory")' />
+<section class="hr admin-page">
+    @Html.AntiForgeryToken()
+    <div class="module-toolbar" data-module-toolbar data-search="Search allocations..."><div class="module-filters"><select data-asset-status aria-label="Filter by status"><option value="">All statuses</option><option>Allocated</option><option>Overdue</option><option>Returned</option></select></div><a class="btn btn-primary module-add" href="/assets/allocations/add">Allocate</a></div>
+    <div class="table-responsive"><table data-asset-grid="allocations" class="table table-striped"><thead><tr><th>Asset tag</th><th>Asset</th><th>Employee</th><th>Department</th><th>Given on</th><th>Return by</th><th>Returned on</th><th>Status</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/assets.js" asp-append-version="true"></script>

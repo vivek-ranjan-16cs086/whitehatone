@@ -3,13 +3,13 @@ using Whitehatone.Endpoints;
 namespace Whitehatone.Web.Models;
 
 public sealed record EmployeeView(AccessRecord Person, EmployeeDetails Details, string? JobRole, Dictionary<int, string> Offices, string? Shift,
-    Dictionary<int, string> Managers, string[] AccessRoles, List<EmployeeSection> Sections, Punch[]? Attendance,
+    Dictionary<int, string> Managers, string[] AccessRoles, List<EmployeeSection> Sections, AllocationRow[]? Assets, Punch[]? Attendance,
     bool ShowPersonal, bool CanEdit, bool CanSwitch);
 
 /// <summary>One kind of record on the employee page, with what the viewer may do with it.</summary>
 public sealed record EmployeeSection(string Page, string Title, AccessRecord[] Rows, bool CanAdd, HashSet<int> Editable, HashSet<int> Removable)
 {
-    public static readonly string[] Pages = ["hierarchy", "documents", "contacts", "transfers", "promotions", "employee-devices", "asset-records"];
+    public static readonly string[] Pages = ["hierarchy", "documents", "contacts", "transfers", "promotions", "employee-devices"];
 
     public bool HasActions => Page == "documents" || Editable.Count + Removable.Count > 0;
 

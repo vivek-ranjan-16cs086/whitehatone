@@ -118,6 +118,17 @@ public sealed class Accounts(DbContextOptions<Accounts> options)
         slips.HasIndex(s => new { s.EmployeeId, s.Month }).IsUnique();
         slips.HasOne<Employee>().WithMany().HasForeignKey(s => s.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         slips.HasOne<SalaryRun>().WithMany().HasForeignKey(s => s.RunId).OnDelete(DeleteBehavior.Restrict);
+        var assets = model.Entity<Asset>().ToTable("hr_assets");
+        assets.Property(a => a.PurchasedOn).HasConversion(date).HasColumnType("date");
+        assets.Property(a => a.WarrantyUntil).HasConversion(date).HasColumnType("date");
+        assets.HasIndex(a => a.Tag).IsUnique();
+        assets.HasOne<Office>().WithMany().HasForeignKey(a => a.OfficeId).OnDelete(DeleteBehavior.Restrict);
+        var allocations = model.Entity<AssetAllocation>().ToTable("hr_asset_allocations");
+        allocations.Property(a => a.GivenOn).HasConversion(date).HasColumnType("date");
+        allocations.Property(a => a.DueOn).HasConversion(date).HasColumnType("date");
+        allocations.Property(a => a.ReturnedOn).HasConversion(date).HasColumnType("date");
+        allocations.HasOne<Asset>().WithMany().HasForeignKey(a => a.AssetId).OnDelete(DeleteBehavior.Restrict);
+        allocations.HasOne<Employee>().WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         details.Property(d => d.ProtectedFace).HasColumnType("longblob");
         details.HasOne(d => d.Employee).WithOne().HasForeignKey<EmployeeDetails>(d => d.EmployeeId);
         var staff = model.Entity<Employee>().ToTable("hr_employees");
@@ -262,6 +273,7 @@ public static class WhitehatApi
         services.AddScoped<DashboardService>();
         services.AddScoped<LeaveService>();
         services.AddScoped<SalaryService>();
+        services.AddScoped<AssetService>();
         services.AddDbContext<Accounts>(o => o.UseMySQL(connection));
         services.AddIdentityCore<IdentityUser>(o =>
         {

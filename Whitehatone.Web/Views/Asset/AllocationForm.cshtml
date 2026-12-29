@@ -1,0 +1,27 @@
+@using System.Text.Json
+@using Whitehatone.Endpoints
+@{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var current = ViewBag.Allocation as AllocationRow; var assets = ViewBag.Assets as Asset[] ?? []; }
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Asset Inventory", "/assets/allocations")' />
+<section class="hr admin-page">
+    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/assets/allocations")">
+        @Html.AntiForgeryToken()
+        <div class="admin-fields">
+            @if (current != null)
+            {
+                <label>Asset<input value="@(current.Asset + " · " + current.Tag)" readonly></label>
+                <label>Employee<input value="@(current.Employee + " · " + current.Department)" readonly></label>
+            }
+            else
+            {
+                <label>Asset<select name="AssetId" required><option value="">Select asset</option>@foreach (var asset in assets) { <option value="@asset.Id">@asset.Name · @asset.Tag</option> }</select></label>
+                @if (assets.Length == 0) { <p>No asset is available. Add one to the inventory or record a return first.</p> }
+                <label>Employee<select name="EmployeeId" required><option value="">Select employee</option>@foreach (var employee in (Employee[])ViewBag.Staff) { <option value="@employee.Id">@employee.Name · @employee.Department</option> }</select></label>
+            }
+            <label>Given on<input name="GivenOn" type="date" max="@ViewBag.Today" required></label>
+            <label>Return by (empty when there is no fixed date)<input name="DueOn" type="date"></label>
+            <label>Note<textarea name="Note" rows="3" maxlength="300" placeholder="For example charger and bag included"></textarea></label>
+        </div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="@("/assets/allocations")">Back to List</a></div>
+    </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>

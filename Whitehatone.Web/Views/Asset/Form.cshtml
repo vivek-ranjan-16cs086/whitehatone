@@ -1,0 +1,33 @@
+@using System.Text.Json
+@using Whitehatone.Endpoints
+@{ var asset = (Asset?)ViewBag.Record; var record = JsonSerializer.Serialize(asset, new JsonSerializerOptions(JsonSerializerDefaults.Web)); var allocated = asset?.Status == Asset.Allocated; }
+<partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Asset Inventory", "/assets/inventory")' />
+<section class="hr admin-page">
+    <form class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="@("/assets/inventory")">
+        @Html.AntiForgeryToken()
+        <div class="admin-fields">
+            <label>Asset name<input name="Name" maxlength="120" placeholder="For example Dell Latitude 5440" required></label>
+            <label>Category<input name="Category" maxlength="100" list="asset-categories" autocomplete="off" required></label>
+            <datalist id="asset-categories">@foreach (var name in (string[])ViewBag.Categories) { <option value="@name"></option> }</datalist>
+            <label>Asset tag (empty to generate it)<input name="Tag" maxlength="40"></label>
+            <label>Company<select name="OfficeId"><option value="">Not assigned</option>@foreach (var office in (Office[])ViewBag.Offices) { <option value="@office.Id">@office.Name</option> }</select></label>
+            <label>Brand<input name="Brand" maxlength="100"></label>
+            <label>Model<input name="Model" maxlength="100"></label>
+            <label>Serial number<input name="SerialNumber" maxlength="100"></label>
+            <label>Condition<select name="Condition" required>@foreach (var name in Asset.Conditions) { <option selected="@(name == "Good")">@name</option> }</select></label>
+            @if (allocated) { <p>This asset is allocated. Its status changes when you record the return.</p> }
+            else
+            {
+                <label>Status<select name="Status" required>@foreach (var status in Asset.Statuses) { <option value="@status">@(status == "UnderRepair" ? "Under Repair" : status)</option> }</select></label>
+            }
+            <h2>Purchase</h2>
+            <label>Purchased on<input name="PurchasedOn" type="date" max="@ViewBag.Today"></label>
+            <label>Cost (₹)<input name="Cost" type="number" min="0" max="9999999999" step="0.01"></label>
+            <label>Supplier<input name="Vendor" maxlength="120"></label>
+            <label>Warranty until<input name="WarrantyUntil" type="date"></label>
+            <label>Notes<textarea name="Notes" rows="3" maxlength="500"></textarea></label>
+        </div>
+        <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="@("/assets/inventory")">Back to List</a></div>
+    </form>
+</section>
+<script src="~/js/admin-form.js" asp-append-version="true"></script>

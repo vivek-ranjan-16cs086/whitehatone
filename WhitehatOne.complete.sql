@@ -110,6 +110,8 @@ BEGIN
     DROP TABLE IF EXISTS hr_punches;
     DROP TABLE IF EXISTS hr_employee_companies;
     DROP TABLE IF EXISTS hr_employee_details;
+    DROP TABLE IF EXISTS hr_asset_allocations;
+    DROP TABLE IF EXISTS hr_assets;
     DROP TABLE IF EXISTS hr_salary_recoveries;
     DROP TABLE IF EXISTS hr_payslips;
     DROP TABLE IF EXISTS hr_salary_runs;
@@ -424,6 +426,20 @@ CREATE TABLE hr_salary_recoveries (
  Id INT AUTO_INCREMENT PRIMARY KEY, AdvanceId INT NOT NULL, PayslipId INT NOT NULL, Amount DECIMAL(12,2) NOT NULL,
  FOREIGN KEY(AdvanceId) REFERENCES hr_salary_advances(Id) ON DELETE RESTRICT, FOREIGN KEY(PayslipId) REFERENCES hr_payslips(Id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
+-- ===== Asset Inventory: the assets, and who had them from when until when =====
+CREATE TABLE hr_assets (
+ Id INT AUTO_INCREMENT PRIMARY KEY, Tag VARCHAR(40) NOT NULL UNIQUE, Name VARCHAR(120) NOT NULL, Category VARCHAR(100) NOT NULL, OfficeId INT NULL,
+ Brand VARCHAR(100) NULL, Model VARCHAR(100) NULL, SerialNumber VARCHAR(100) NULL, PurchasedOn DATE NULL, Cost DECIMAL(12,2) NULL,
+ Vendor VARCHAR(120) NULL, WarrantyUntil DATE NULL, `Condition` VARCHAR(20) NOT NULL, Status VARCHAR(20) NOT NULL, Notes VARCHAR(500) NULL,
+ INDEX ix_asset_status(Status), INDEX ix_asset_serial(SerialNumber),
+ FOREIGN KEY(OfficeId) REFERENCES hr_offices(Id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE TABLE hr_asset_allocations (
+ Id INT AUTO_INCREMENT PRIMARY KEY, AssetId INT NOT NULL, EmployeeId INT NOT NULL, GivenOn DATE NOT NULL, DueOn DATE NULL,
+ ConditionOut VARCHAR(20) NOT NULL, Note VARCHAR(300) NULL, GivenBy VARCHAR(255) NOT NULL, ReturnedOn DATE NULL, ConditionIn VARCHAR(20) NULL,
+ ReturnNote VARCHAR(300) NULL, ReturnedBy VARCHAR(255) NULL,
+ FOREIGN KEY(AssetId) REFERENCES hr_assets(Id) ON DELETE RESTRICT, FOREIGN KEY(EmployeeId) REFERENCES hr_employees(Id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
 
 -- ===== 4. History cannot be changed, and every job change is recorded =====
 CREATE TRIGGER hr_access_audit_no_update BEFORE UPDATE ON hr_access_audit FOR EACH ROW
@@ -461,7 +477,7 @@ SELECT 'modules',d.Code,d.Name,d.Category,d.Priority,'WhitehatOne',1,'setup','se
  UNION ALL SELECT 'transfers','Transfers','Employees',9
  UNION ALL SELECT 'promotions','Promotions','Employees',10
  UNION ALL SELECT 'employee-devices','Devices','Employees',11
- UNION ALL SELECT 'asset-records','Assets','Employees',12
+ UNION ALL SELECT 'asset-inventory','Asset Inventory','Employees',12
  UNION ALL SELECT 'onboarding','Onboarding','Employees',13
  UNION ALL SELECT 'offboarding','Offboarding','Employees',14
  UNION ALL SELECT 'attendance','Attendance','Attendance',15
@@ -476,10 +492,8 @@ SELECT 'modules',d.Code,d.Name,d.Category,d.Priority,'WhitehatOne',1,'setup','se
  UNION ALL SELECT 'goals-kpis','Goals & KPIs','Performance Management',24
  UNION ALL SELECT 'performance-reviews','Performance Reviews','Performance Management',25
  UNION ALL SELECT 'appraisals','Appraisals','Performance Management',26
- UNION ALL SELECT 'asset-inventory','Asset Inventory','Asset Management',27
- UNION ALL SELECT 'asset-allocation-return','Asset Allocation & Return','Asset Management',28
- UNION ALL SELECT 'hr-reports','HR Reports','Reports',29
- UNION ALL SELECT 'attendance-leave-reports','Attendance & Leave Reports','Reports',30
- UNION ALL SELECT 'payroll-reports','Payroll Reports','Reports',31
+ UNION ALL SELECT 'hr-reports','HR Reports','Reports',27
+ UNION ALL SELECT 'attendance-leave-reports','Attendance & Leave Reports','Reports',28
+ UNION ALL SELECT 'payroll-reports','Payroll Reports','Reports',29
 ) d;
 SELECT 'WhitehatOne is ready' AS result;

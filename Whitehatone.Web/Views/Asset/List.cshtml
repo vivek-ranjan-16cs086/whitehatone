@@ -1,0 +1,9 @@
+@using Whitehatone.Endpoints
+@{ ViewData["Title"] = "Asset Inventory"; }
+<partial name="_PageHeader" model='new PageHeader("Asset Inventory", "Asset Inventory", "/assets/inventory")' />
+<section class="hr admin-page">
+    @Html.AntiForgeryToken()
+    <div class="module-toolbar" data-module-toolbar data-search="Search assets..."><div class="module-filters"><select data-asset-status aria-label="Filter by status"><option value="">All statuses</option>@foreach (var status in Asset.Statuses.Append(Asset.Allocated)) { <option value="@status">@(status == "UnderRepair" ? "Under Repair" : status)</option> }</select></div><a class="btn btn-primary module-add" href="/assets/inventory/add">Add New</a></div>
+    <div class="table-responsive"><table data-asset-grid="inventory" class="table table-striped"><thead><tr><th>Asset tag</th><th>Name</th><th>Category</th><th>Serial number</th><th>Company</th><th>Condition</th><th>Allocated to</th><th>Status</th><th>Actions</th></tr></thead></table></div>
+</section>
+<script src="~/js/assets.js" asp-append-version="true"></script>

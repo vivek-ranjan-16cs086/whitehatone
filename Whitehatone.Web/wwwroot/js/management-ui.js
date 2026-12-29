@@ -14,7 +14,7 @@
     const actionIcons = {View:"eye",Edit:"edit",Save:"check",Update:"edit",Delete:"trash",Remove:"archive",
         Archive:"archive",Restore:"restore",Activate:"power",Deactivate:"power",Approve:"check",Reject:"close",
         Add:"plus",New:"plus",Assign:"team",Apply:"calendar",Submit:"check",Download:"download",CSV:"download",
-        Excel:"download",Print:"print",Copy:"copy",Column:"columns",Import:"upload",Cancel:"close"};
+        Excel:"download",Print:"print",Copy:"copy",Column:"columns",Allocate:"team",Return:"restore",Import:"upload",Cancel:"close"};
     function decorate(root = document) {
         root.querySelectorAll("main table td a, main table td button, main .tools button, main .heading :is(a,button), main .module-add").forEach(button => {
             if (button.querySelector("svg") || button.matches(".btn-close")) return;
@@ -57,7 +57,7 @@
         }
         return element;
     }
-    const tones = {Pending:"wait",Draft:"wait",Open:"wait",OnHold:"wait",UnderReview:"wait",Rejected:"off",Cancelled:"off",Closed:"off"};
+    const tones = {Pending:"wait",Draft:"wait",Open:"wait",OnHold:"wait",UnderReview:"wait",Allocated:"wait",UnderRepair:"wait",Lost:"off",Retired:"off",Overdue:"off",Rejected:"off",Cancelled:"off",Closed:"off"};
     const statusText = (value, type) => type !== "display" || !value ? value ?? "" :
         '<span class="ui-status' + (tones[value] ? " ui-status-" + tones[value] : "") + '">' + escape(String(value).replace(/([a-z])([A-Z])/g, "$1 $2")) + "</span>";
     // Dates are shown in Indian time. Stored times are UTC, with or without a zone suffix.

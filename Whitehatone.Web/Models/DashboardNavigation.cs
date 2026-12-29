@@ -23,7 +23,7 @@ public static class DashboardNavigation
     private static readonly Dictionary<string, string> ShortNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Reimbursements & Adjustments"] = "Pay Adjustments",
-        ["Asset Allocation & Return"] = "Allocation & Return", ["Attendance & Leave Reports"] = "Attendance & Leave"
+        ["Attendance & Leave Reports"] = "Attendance & Leave"
     };
     // The groups are stored under these names, so only the text in the sidebar says "Management".
     public static string GroupLabel(string title) => title switch
@@ -108,8 +108,10 @@ public static class DashboardNavigation
             if (visible.Contains(page)) links.Add(("Access Management", new(title, "/access/" + page, icon)));
         await Module("employees", "View", ("Employee Directory", "/attendance/employees", "team"), ("Job Responsibilities", "/attendance/roles", "briefcase"));
         Records(("workforce", "Profiles", "person"), ("hierarchy", "Hierarchy", "hierarchy"), ("documents", "Documents", "file"), ("contacts", "Contacts", "question"),
-            ("transfers", "Transfers", "arrow"), ("promotions", "Promotions", "chart"), ("employee-devices", "Devices", "shield"), ("asset-records", "Assets", "briefcase"));
+            ("transfers", "Transfers", "arrow"), ("promotions", "Promotions", "chart"), ("employee-devices", "Devices", "shield"));
         if (visible.Contains("employee-roles") && !OnEmployee("employee-roles")) links.Add(("Employees", new("Employee roles", "/access/employee-roles", "shield")));
+        if (await context.Can("asset-inventory", "View")) Tabbed(GroupOf("asset-inventory"), "Asset Inventory", "briefcase", "asset-inventory",
+            new("Assets", "/assets/inventory", ""), new("Allocation & Return", "/assets/allocations", ""));
         var attendance = await context.Can("attendance", "View");
         NavigationLink[] records = attendance ? [new("Daily attendance", "/attendance/reports", ""), new("Calendar", "/attendance/calendar", "")] : [];
         if (await context.Can("attendance", "Create")) records = [..records, new("Manual entry", "/attendance/manual", "")];
@@ -152,7 +154,6 @@ public static class DashboardNavigation
         Add("Leave & Holidays", "calendar");
         Add("Payroll", "wallet");
         Add("Performance Management", "chart");
-        Add("Asset Management", "briefcase");
         Add("Reports", "print");
         foreach (var group in links.Select(item => item.Group).Except(PermissionCatalog.Groups).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
             Add(group, "columns");

@@ -64,6 +64,20 @@
             </table></div>
         }
     }
+    @if (Model.Assets != null)
+    {
+        var giveBack = await Context.Can("asset-inventory", "Edit");
+        <div class="employee-view-head"><h2>Assets</h2>
+            @if (person.Active && await Context.Can("asset-inventory", "Create")) { <a href="/assets/allocations/add?employee=@person.Id" aria-label="Allocate an asset">+ Allocate</a> }</div>
+        @if (Model.Assets.Length == 0) { <p>No records yet.</p> }
+        else
+        {
+            <div class="table-responsive"><table>
+                <thead><tr><th>Asset tag</th><th>Asset</th><th>Category</th><th>Given on</th><th>Returned on</th><th>Status</th>@if (giveBack) { <th>Actions</th> }</tr></thead>
+                <tbody>@foreach (var row in Model.Assets) { <tr><td>@row.Tag</td><td>@row.Asset</td><td>@row.Category</td><td>@Day(row.GivenOn)</td><td>@(row.ReturnedOn == null ? "—" : Day(row.ReturnedOn))</td><td>@row.Status</td>@if (giveBack) { <td>@if (row.ReturnedOn == null) { <a class="ui-action" href="/assets/allocations/@row.Id/return">Return</a> }</td> }</tr> }</tbody>
+            </table></div>
+        }
+    }
     @if (Model.Attendance != null)
     {
         <h2>Recent attendance</h2>

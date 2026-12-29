@@ -24,6 +24,7 @@ public sealed class AdminActionsController(Accounts db, TimeProvider clock) : Co
         if (await db.Set<LeavePolicy>().AnyAsync(x => x.Company == name) || await db.Set<Holiday>().AnyAsync(x => x.Company == name) ||
             await db.Set<SalaryRule>().AnyAsync(x => x.Company == name) || await db.Set<SalaryRun>().AnyAsync(x => x.Company == name))
             return "This company still has leave rules, holidays or salary records. Delete them first or set the company to Inactive.";
+        if (await db.Set<Asset>().AnyAsync(x => x.OfficeId == id)) return "This company still has assets. Move them to another company first or set the company to Inactive.";
         // The former office location list left one linked row per office, which can no longer be opened.
         foreach (var row in await db.Set<AccessRecord>().Where(x => x.OfficeId == id).ToListAsync()) row.OfficeId = null;
         await db.SaveChangesAsync();

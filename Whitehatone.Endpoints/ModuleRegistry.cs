@@ -67,7 +67,7 @@ public sealed partial class AccessChanges
     public async Task RegisterModules(string actor)
     {
         if (!await policy.MayAdminister(actor, "modules")) return;
-        foreach (var row in await db.Set<AccessRecord>().Where(r => r.Page == "modules" && r.Category == "People").ToListAsync()) row.Category = "Employees";
+        foreach (var row in await db.Set<AccessRecord>().Where(r => r.Page == "modules" && (r.Category == "People" || r.Category == "Asset Management")).ToListAsync()) row.Category = "Employees";
         // Departments return under their new group, also where an earlier cleanup had put them away.
         foreach (var row in await db.Set<AccessRecord>().Where(r => r.Page == "modules" && r.Category == "Organisation" && r.Code == "departments").ToListAsync())
             (row.Category, row.Archived, row.Active) = ("Company Management", false, true);

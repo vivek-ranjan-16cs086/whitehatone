@@ -52,7 +52,13 @@ public abstract partial class AccessDataController
                 .Select(r=>new{r.Name,r.Frequency,r.Outcome}).ToListAsync();
             return Json(new{roles=await roles.Select(r=>r.Name).ToListAsync(),responsibilities});
         }
-        var page=tab switch{"documents"=>"documents","assets"=>"asset-records",_=>null};
+        if(tab=="assets")
+        {
+            if(!await policy.Administrator(Actor) && !User.IsInRole("HR") && !(await policy.ModuleGrants(Actor)).Contains("asset-inventory/View"))return StatusCode(403);
+            return Json(await (from l in db.Set<AssetAllocation>() join a in db.Set<Asset>() on l.AssetId equals a.Id where l.EmployeeId==id
+                orderby l.Id descending select new{a.Tag,a.Name,a.Category,l.GivenOn,l.DueOn,l.ReturnedOn}).Take(100).ToListAsync());
+        }
+        var page=tab=="documents"?"documents":null;
         if(page==null)return NotFound();
         if(!await policy.Administrator(Actor) && !await policy.HasGrant(Actor,page,"View"))return StatusCode(403);
         return Json(await (await policy.Allowed(Actor,page,"View")).Where(r=>r.EmployeeId==id && !r.Archived)

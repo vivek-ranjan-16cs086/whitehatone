@@ -25,7 +25,7 @@ public sealed class StaffDocument
 
 public static class Workforce
 {
-    public static readonly HashSet<string> Modules = ["workforce","contacts","documents","promotions","transfers","employee-devices","asset-records"];
+    public static readonly HashSet<string> Modules = ["workforce","contacts","documents","promotions","transfers","employee-devices"];
     private const string Removed="whitehatone:removed-employee",Inactive="whitehatone:inactive-employee";
     public static Task<bool> Disabled(Accounts db,string userId) =>
         db.UserClaims.AnyAsync(c=>c.UserId==userId && c.ClaimType==Removed);
