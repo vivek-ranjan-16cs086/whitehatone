@@ -93,12 +93,12 @@ Passwords require 12 to 128 characters with uppercase, lowercase, number and sym
 Tokens expire after 15 minutes. Registration is disabled when the shared invite is unset.
 Remove or rotate the invitation after onboarding. Never embed it in client code.
 
-## Office location picker
+## Company location
 
 In Company Management → Companies, enter the company name and address.
 Latitude and longitude are read-only. Use my location fills them after browser
-permission on HTTPS or localhost. Without the embedded map, open the company in
-Google Maps and paste the full link from the address bar.
+permission on HTTPS or localhost, so set the location while you are at the
+company, preferably on a phone.
 
 Run `WhitehatOne.update.sql` before deploying this version: the application needs
 the address and active columns of `hr_offices` and the payroll tables.
@@ -112,12 +112,6 @@ on Saturday when that day is a Sunday. HR checks and finalises the draft; then
 employees see their payslips. The site must be running for this: a sleeping host
 generates the draft when it next starts or when Payroll Processing is opened,
 within seven days. Later, use Add New. Advances are recovered by monthly instalments.
-
-To enable the embedded picker, enable the Maps JavaScript API in Google Cloud
-and set `GoogleMaps__BrowserKey` on the web host. Use a browser key restricted
-to the Maps JavaScript API and your approved website origins. The browser
-receives this key. Restart the host and select Choose on Google Maps to load Google Maps.
-Click a point to set both coordinates and preview the attendance radius.
 
 ## Attendance v1
 

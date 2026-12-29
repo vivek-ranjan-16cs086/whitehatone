@@ -43,7 +43,7 @@ Employees must have an office and shift. The web and mobile flows send attendanc
 
 Local Windows x64 face verification is the default and uses OpenCV/SFace plus MiniFASNet-V2 liveness components. The optional DeepFace service runs from `face-service` on port `8100`. AWS Rekognition is another supported provider. Keep face images and request bodies out of logs, obtain consent before enrollment, protect encrypted enrollment data and Data Protection keys, and provide a human review path for failed matches.
 
-Important configuration includes `Face__Enabled`, `Face__Provider`, `Face__LivenessValidated`, `Face__LivenessThreshold`, `Face__ServiceUrl`, `Face__ServiceToken`, `GoogleMaps__BrowserKey`, `ConnectionStrings__Default`, `Jwt__Key`, and `Registration__Invite`. Production must use HTTPS and durable, restricted Data Protection keys.
+Important configuration includes `Face__Enabled`, `Face__Provider`, `Face__LivenessValidated`, `Face__LivenessThreshold`, `Face__ServiceUrl`, `Face__ServiceToken`, `ConnectionStrings__Default`, `Jwt__Key`, and `Registration__Invite`. Production must use HTTPS and durable, restricted Data Protection keys.
 
 ## Admin UI standards
 
@@ -155,7 +155,7 @@ Role management should follow the reference’s compact **Modules** and **Operat
 - The employee's own pages (record attendance, history, shift, leave, payslips, profile and photo) are the first group of the Permissions screen, with only a View tick. They are on for every role, new ones included; only a switched-off page is stored, as permission `own-…/Off` (`PermissionCatalog.OwnPages`, `[OwnPage]`, `HttpContext.Owns`). They are not rows in Modules. Password is always available. Each own page also has an API under `/api/v1/…/me` (`EmployeeApi.cs`) with the same check, read on every request; `OwnPageApi` in HttpChecks fails when a new route is not covered.
 - Employee IDs are generated on save as `EMP-` and five digits and are never typed in. Existing IDs are kept.
 - **Companies** are the former Branches & Locations (`hr_offices`): name, address, attendance location and radius. There is no separate companies or branches page. Departments and policies refer to a company by name and follow a rename. The internal company tag (`hr_employee_companies`, "WhitehatOne") still links employees to roles, leave policies and holidays and is not shown as a company.
-- The latitude and longitude of a company are read-only and come from Use my location or Google Maps. An inactive company keeps its employees and their attendance but takes nobody new.
+- The latitude and longitude of a company are read-only and come only from Use my location, with a loader over the fields until they are filled (the owner removed Google Maps). The company form has two fields in a row and one below 576px (`admin-form-pairs`). An inactive company keeps its employees and their attendance but takes nobody new.
 - Sidebar links fill the full width: no outer gap and no rounded corners.
 - Sidebar names stay on one line. Long names have a shorter label for the sidebar only (`ShortNames` in `DashboardNavigation`), and the groups Employees, Attendance and Payroll are shown there with "Management" (`GroupLabel`); the full name remains in modules, permissions and page titles.
 - Provide Select all / Clear all per module/group and a concise summary of selected permissions.

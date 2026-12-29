@@ -1,32 +1,27 @@
 @using System.Text.Json
-@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{ var record = JsonSerializer.Serialize((object?)ViewBag.Record, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
 <partial name="_PageHeader" model='PageHeader.Form(ViewData["Title"], "Companies", "/attendance/manage")' />
 <section class="hr admin-page">
-    <form id="office-form" class="admin-form admin-form-wide" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/attendance/manage">
+    <form id="office-form" class="admin-form admin-form-pairs" data-admin-form data-record="@record" data-save-url="@ViewBag.SaveUrl" data-list-url="/attendance/manage">
         @Html.AntiForgeryToken()
         <div class="admin-fields">
             <h2>Company details</h2>
             <label>Company name<input name="Name" maxlength="100" placeholder="For example Whitehat Realty" required></label>
-            <label>Address<textarea name="Address" rows="3" maxlength="300" placeholder="Building, street and area" required></textarea></label>
+            <label>Address<textarea name="Address" rows="1" maxlength="300" placeholder="Building, street and area" required></textarea></label>
             <label>City<input name="City" maxlength="100" required></label>
             <label>State<input name="State" maxlength="100" required></label>
             <label>PIN code<input name="PostalCode" maxlength="12" inputmode="numeric"></label>
             <label class="form-check"><input name="Active" type="checkbox" value="true" checked>Active</label>
             <h2>Attendance location</h2>
-            <p>Latitude and longitude are filled in for you. Use your location while you are at the company, or pick the company on Google Maps.</p>
-            <div class="office-actions">
-                <button type="button" id="locate-office" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="@(Context.IconFile())#location"/></svg>Use my location</button>
-                <button type="button" id="pick-office" data-key="@Configuration["GoogleMaps:BrowserKey"]" hidden>Choose on Google Maps</button>
-                <a id="google-office" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Open Google Maps ↗</a>
+            <div class="office-locate">
+                <button type="button" id="locate-office"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="@(Context.IconFile())#location"/></svg>Use my location</button>
+                <span id="location-message" role="status">Click it while you are at the company.</span>
             </div>
-            <label id="office-link" hidden>Google Maps link<input type="text" autocomplete="off" placeholder="Paste the link from the address bar of Google Maps"></label>
-            <div class="office-location" id="office-location" hidden>
-                <div id="office-map" aria-label="Choose company location" hidden></div>
-                <div id="location-message" role="status"></div>
+            <div class="office-position" id="office-position">
+                <label>Latitude<input name="Latitude" placeholder="Filled in automatically" readonly></label>
+                <label>Longitude<input name="Longitude" placeholder="Filled in automatically" readonly></label>
+                <div class="office-loader" id="office-loader" hidden><span class="office-spinner"></span>Finding your location…</div>
             </div>
-            <label>Latitude<input name="Latitude" placeholder="Filled in automatically" readonly></label>
-            <label>Longitude<input name="Longitude" placeholder="Filled in automatically" readonly></label>
             <label>Attendance radius (metres)<input name="RadiusMeters" type="number" min="1" max="10000" value="100" required></label>
         </div>
         <div class="admin-form-actions"><button class="btn btn-primary" type="submit">Save</button><a class="btn btn-secondary" href="/attendance/manage">Back to List</a></div>

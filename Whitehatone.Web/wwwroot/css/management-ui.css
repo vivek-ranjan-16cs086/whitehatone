@@ -74,7 +74,6 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 .admin-fields input[type=checkbox] { width:16px; height:16px; min-height:0; padding:0; flex:none; appearance:auto; }
 .admin-fields .form-check { display:flex; align-items:center; gap:8px; padding-left:0; }
 .admin-fields .form-check input { float:none; margin:0; }
-.admin-fields :is(.office-actions,.office-location) { grid-column:1/-1; }
 .admin-form-actions { display:flex; gap:8px; border-top:1px solid #eff0f5; margin-top:22px; padding-top:16px; }
 .admin-secondary { margin:12px 18px; font-size:13px; }
 #overview main .admin-page table th { font-size:12px; }
@@ -205,6 +204,13 @@ form[aria-busy=true] button[type=submit]::after { content:""; width:12px; height
 #overview main .admin-form-wide { padding:24px clamp(16px,8%,130px); }
 .admin-form-wide .admin-fields { grid-template-columns:minmax(0,1fr); }
 @media(min-width:900px) { .admin-form-wide > * { width:70%; margin-inline:auto; } }
+/* Forms with two fields in a row, and one on very small screens. */
+#overview main .admin-form-pairs { padding:24px clamp(16px,4%,48px); }
+.admin-form-pairs .admin-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 24px; }
+.admin-form-pairs .admin-fields > label, .office-position > label { display:block; font-size:13px; color:#394762; }
+.admin-form-pairs .admin-fields > .form-check { display:flex; align-self:end; min-height:36px; margin:0; }
+#overview .admin-form-pairs textarea { min-height:36px; resize:vertical; }
+@media(max-width:575.98px) { .admin-form-pairs .admin-fields { grid-template-columns:minmax(0,1fr); } }
 /* Inputs never get a shadow or an outline; the focused one has a blue border. */
 #overview main :is(input:not([type=checkbox],[type=radio]),select,textarea) { box-shadow:none!important; outline:0!important; }
 #overview main :is(input:not([type=checkbox],[type=radio]),select,textarea):focus { border-color:var(--brand)!important; }
