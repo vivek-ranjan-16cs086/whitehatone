@@ -331,11 +331,22 @@ public static class WhitehatApi
         app.UseRateLimiter();
         app.UseAuthentication();
         app.UseAuthorization();
-        api.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new
+        api.MapGet("/me", async (Accounts db, ClaimsPrincipal user) =>
         {
-            id = user.FindFirstValue("sub"), email = user.FindFirstValue("email"),
-            roles = user.FindAll("role").Select(claim => claim.Value)
-        }));
+            var userId = user.FindFirstValue("sub");
+            var faceEnrolled = userId != null && await db.Set<Employee>()
+                .Where(employee => employee.UserId == userId)
+                .Join(db.Set<EmployeeDetails>(), employee => employee.Id, details => details.EmployeeId,
+                    (_, details) => details.ProtectedFace != null)
+                .SingleOrDefaultAsync();
+
+            return Results.Ok(new
+            {
+                id = userId, email = user.FindFirstValue("email"),
+                roles = user.FindAll("role").Select(claim => claim.Value),
+                faceEnrolled
+            });
+        });
         var auth = api.MapGroup("/auth").AllowAnonymous().RequireRateLimiting("auth");
         auth.MapPost("/register", Register).Produces(204).Produces(400).Produces(403);
         auth.MapPost("/login", Login).Produces<TokenResponse>().Produces(401);
