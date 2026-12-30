@@ -134,7 +134,11 @@ internal static class EmployeeApi
         {
             var me = await Find(users, user);
             var display = await AccountDisplay.Load(db, me.Id);
-            return Results.Ok(new { me.Email, DisplayName = display.Name, Phone = me.PhoneNumber, display.Photo });
+            var faceEnrolled = await (from employee in db.Set<Employee>()
+                                      join details in db.Set<EmployeeDetails>() on employee.Id equals details.EmployeeId
+                                      where employee.UserId == me.Id && details.ProtectedFace != null
+                                      select details.EmployeeId).AnyAsync();
+            return Results.Ok(new { me.Email, DisplayName = display.Name, Phone = me.PhoneNumber, display.Photo, faceEnrolled });
         }).WithSummary("Display name, phone number and photo (base64 PNG)").Produces(200).ProducesProblem(403);
         account.MapPut("", async ([FromServices] Accounts db, [FromServices] UserManager<IdentityUser> users, ClaimsPrincipal user, ProfileUpdate input) =>
         {
