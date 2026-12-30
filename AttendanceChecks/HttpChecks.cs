@@ -411,6 +411,14 @@ static class HttpChecks
         }
         var response = await http.PostAsJsonAsync(root+"me/punches", new PunchRequest(true,20,80,Guid.NewGuid(), [1]));
         response.EnsureSuccessStatusCode();
+        var dashboard = await http.GetFromJsonAsync<System.Text.Json.JsonElement>(root+"me/dashboard");
+        var punched = dashboard.GetProperty("profile").GetProperty("today").GetProperty("punches")[0];
+        var photoUrl = punched.GetProperty("photoUrl").GetString();
+        if (photoUrl == null || !photoUrl.EndsWith($"/api/v1/attendance/punches/{punched.GetProperty("id").GetInt32()}/photo") || punched.TryGetProperty("photo", out _))
+            throw new Exception("Dashboard photo address: " + punched);
+        using (var image = await http.GetAsync(photoUrl))
+            if (image.Content.Headers.ContentType?.MediaType != "image/jpeg" || !(await image.Content.ReadAsByteArrayAsync()).SequenceEqual(new byte[] { 1 }))
+                throw new Exception("Punch photo: " + image.StatusCode);
         if (!(await http.GetStringAsync("/attendance/reports")).Contains("Checked in")) throw new Exception("Report");
         var calendarPath = "/attendance/calendar?employeeId=1";
         var calendar = await http.GetStringAsync(calendarPath);

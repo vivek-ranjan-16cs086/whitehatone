@@ -673,6 +673,44 @@
         }
       }
     },
+    "/api/v1/attendance/punches/{punchId}/photo": {
+      "get": {
+        "tags": [
+          "Employee attendance"
+        ],
+        "summary": "Captured image of a clock-in or clock-out (JPEG)",
+        "parameters": [
+          {
+            "name": "punchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/v1/attendance/approvals": {
       "get": {
         "tags": [
@@ -2150,7 +2188,7 @@
           "requestId",
           "officeId",
           "shiftId",
-          "photo",
+          "photoUrl",
           "approval",
           "approvalReason"
         ],
@@ -2191,9 +2229,8 @@
             "type": "integer",
             "format": "int32"
           },
-          "photo": {
+          "photoUrl": {
             "type": "string",
-            "format": "byte",
             "nullable": true
           },
           "approval": {

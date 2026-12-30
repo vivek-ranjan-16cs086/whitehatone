@@ -71,7 +71,10 @@ public sealed record Punch(int EmployeeId, DateOnly Day, bool CheckIn, DateTimeO
     int DistanceMeters, Guid RequestId, int OfficeId, int ShiftId)
 {
     public int Id { get; init; }
-    public byte[]? Photo { get; set; }
+    /// <summary>Stored encrypted, so never sent. Apps load <see cref="PhotoUrl"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public byte[]? Photo { get; set; }
+    /// <summary>Where the captured image is served, or null without one. Only the mobile API sets it.</summary>
+    [NotMapped] public string? PhotoUrl { get; set; }
     /// <summary>"Pending" or "Approved" when HR had to review this punch; null when it was approved automatically.</summary>
     [NotMapped] public string? Approval { get; set; }
     [NotMapped] public string? ApprovalReason { get; set; }

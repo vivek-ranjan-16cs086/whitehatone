@@ -58,16 +58,28 @@ internal static class AttendanceApi
             catch (AttendanceError e) { return Results.Problem(e.Message, statusCode: 400); }
         });
         var self = group.MapGroup("/me").WithTags("Employee attendance");
-        self.MapGet("", ([FromServices] Attendance service, ClaimsPrincipal user) =>
-            service.Profile(user.FindFirstValue("sub")!))
+        self.MapGet("", async ([FromServices] Attendance service, ClaimsPrincipal user, HttpRequest request) =>
+        {
+            var me = await service.Profile(user.FindFirstValue("sub")!);
+            LinkPhotos(request, me.Today);
+            return me;
+        })
             .WithSummary("Assigned office, policy and today's attendance");
-        self.MapGet("/dashboard", ([FromServices] Attendance service, ClaimsPrincipal user, DateOnly? from, DateOnly? to) =>
-            service.Dashboard(user.FindFirstValue("sub")!, from, to))
+        self.MapGet("/dashboard", async ([FromServices] Attendance service, ClaimsPrincipal user, HttpRequest request, DateOnly? from, DateOnly? to) =>
+        {
+            var dashboard = await service.Dashboard(user.FindFirstValue("sub")!, from, to);
+            LinkPhotos(request, [dashboard.Profile.Today, .. dashboard.History]);
+            return dashboard;
+        })
             .AddEndpointFilter(EmployeeApi.Own("own-history"))
             .WithSummary("Attendance dashboard profile and calendar history")
-            .WithDescription("Optional inclusive YYYY-MM-DD from/to dates. When omitted, the current month is returned.");
-        self.MapGet("/history", ([FromServices] Attendance service, ClaimsPrincipal user, DateOnly from, DateOnly to) =>
-            service.History(user.FindFirstValue("sub")!, from, to))
+            .WithDescription("Optional inclusive YYYY-MM-DD from/to dates. When omitted, the current month is returned. Each punch has a photoUrl (null without a photo); load it with the same Bearer token.");
+        self.MapGet("/history", async ([FromServices] Attendance service, ClaimsPrincipal user, HttpRequest request, DateOnly from, DateOnly to) =>
+        {
+            var history = await service.History(user.FindFirstValue("sub")!, from, to);
+            LinkPhotos(request, history);
+            return history;
+        })
             .AddEndpointFilter(EmployeeApi.Own("own-history"))
             .WithSummary("Personal history • inclusive YYYY-MM-DD dates, maximum 31 days");
         self.MapGet("/shift", async ([FromServices] Attendance service, ClaimsPrincipal user) =>
@@ -97,6 +109,20 @@ internal static class AttendanceApi
             .WithSummary("Check in (true) or out (false) with current GPS")
             .WithDescription("Complete the punch-frames challenge for the request UUID and action, then submit its captureTicket and final faceImage with current GPS. A punch outside the office radius or the clock-in time is recorded with approval Pending until HR decides; the others need no approval. Reuse the UUID on retry. Server time is authoritative.")
             .ProducesProblem(400).Produces(401);
+
+        // Own photos, and anybody's for those who may view attendance, as on the website.
+        group.MapGet("/punches/{punchId:int}/photo", async (int punchId, [FromServices] Attendance service, ClaimsPrincipal user, HttpContext context) =>
+        {
+            var (photo, _, owner) = await service.PunchPhoto(punchId);
+            if (photo == null) return Results.NotFound();
+            var id = user.FindFirstValue("sub")!;
+            var allowed = owner == id || user.IsInRole("SuperAdmin") || user.IsInRole("HR");
+            if (!allowed)
+                try { allowed = (await context.RequestServices.GetRequiredService<AccessPolicy>().ModuleGrants(id)).Contains("attendance/View"); }
+                catch (MySql.Data.MySqlClient.MySqlException e) when (e.Number == 1146) { }
+            return allowed ? Results.File(photo, "image/jpeg") : Results.Problem("You may not view this photo.", statusCode: 403);
+        }).WithTags("Employee attendance").WithSummary("Captured image of a clock-in or clock-out (JPEG)")
+            .Produces(200, contentType: "image/jpeg").ProducesProblem(403).Produces(404);
 
         // Super Admin, HR, and every role with the attendance Approve right, as on the website.
         var approvals = group.MapGroup("/approvals").WithTags("Attendance approvals").AddEndpointFilter(async (context, next) =>
@@ -134,6 +160,14 @@ internal static class AttendanceApi
         hr.MapGet("/reports", ([FromServices] Attendance service, DateOnly from, DateOnly to, int? employeeId) =>
             service.Reports(from, to, employeeId))
             .WithSummary("Daily attendance for one or all employees • up to 31 days");
+    }
+
+    /// <summary>Full addresses, because Android and iOS image views cannot resolve relative ones.</summary>
+    private static void LinkPhotos(HttpRequest request, params DayReport[] days)
+    {
+        var root = $"{request.Scheme}://{request.Host}{request.PathBase}/api/v1/attendance/punches/";
+        foreach (var punch in days.SelectMany(day => day.Punches))
+            punch.PhotoUrl = punch.Photo == null ? null : $"{root}{punch.Id}/photo";
     }
 }
 
