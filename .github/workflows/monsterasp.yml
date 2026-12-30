@@ -56,7 +56,7 @@ jobs:
           dotnet Whitehatone.Web.dll --urls http://127.0.0.1:5080 &
           pid=$!
           trap 'kill "$pid"' EXIT
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:5080/ > home.html.tmp
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 --max-time 5 http://127.0.0.1:5080/ > home.html.tmp
           grep -qi '<html' home.html.tmp
           rm home.html.tmp
           base=http://127.0.0.1:5080
@@ -64,15 +64,15 @@ jobs:
           status() { curl -sS -o /dev/null -w '%{http_code}' "$@"; }
           test "$(status "$base/weatherforecast")" = 404
           test "$(status "$base/api/weatherforecast")" = 404
-          test "$(status "$api/me")" = 401
-          test "$(status -H 'Authorization: Bearer invalid' "$api/me")" = 401
+          test "$(status "$api/account/me")" = 401
+          test "$(status -H 'Authorization: Bearer invalid' "$api/account/me")" = 401
           user='{"email":"test@example.org","password":"Temporary!Test42"}'
           test "$(status --json "$user" "$api/auth/register")" = 403
           registration=$(jq -c --arg code "$Registration__Invite" '.invite=$code' <<< "$user")
           curl -fsS --json "$registration" "$api/auth/register"
           test "$(status --json '{"email":"test@example.org","password":"Different!Test42"}' "$api/auth/login")" = 401
           token=$(curl -fsS --json "$user" "$api/auth/login" | jq -er .accessToken)
-          curl -fsS -H "Authorization: Bearer $token" "$api/me" | jq -e '.email=="test@example.org"'
+          curl -fsS -H "Authorization: Bearer $token" "$api/account/me" | jq -e '.email=="test@example.org"'
           node ../.github/login-test.mjs
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
