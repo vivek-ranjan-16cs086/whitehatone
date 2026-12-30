@@ -57,7 +57,7 @@ const attendanceHtml = await attendance.clone().text();
 assert.ok(attendanceHtml.includes(email));
 assert.ok(!attendanceHtml.includes('href="/dashboard"'));
 assert.ok(!attendanceHtml.includes('href="/dashboard/activity"'));
-assert.equal((await request('/api/v1/me')).status, 401);
+assert.equal((await request('/api/v1/account/me')).status, 401);
 redirected(await post('/logout', await token(attendance)), '/');
 redirected(await request('/dashboard'), '/');
 console.log('Login, employee landing page, cookie isolation and logout passed.');
