@@ -474,7 +474,7 @@ internal static class AccessChecks
         db.ChangeTracker.Clear();
 
         await changes.SaveEmployeeRole("root",3,new(role.Id,[]));
-        Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View","attendance/Edit"]) && await policy.HasGrant("u3","documents","Restore"),"ticks reach the employee");
+        Require((await policy.ModuleGrants("u3")).SetEquals(["attendance/View","attendance/Edit","attendance/Approve"]) && await policy.HasGrant("u3","documents","Restore"),"ticks reach the employee");
         await Reject<AccessConflict>(()=>changes.SaveEmployeeRole("root",3,new(null,[])));
         await Reject<AccessDenied>(()=>changes.SaveEmployeeRole("u3",3,new(null,[role.Id])));
 
@@ -484,10 +484,10 @@ internal static class AccessChecks
         for(var round=0;round<2;round++)
         {
             Require(!(await Own("own-payslips","own-attendance")).Cells.Contains("own-payslips/View"),"an own page is switched off");
-            Require((await policy.HiddenOwnPages("u3")).SetEquals(["own-payslips","own-attendance"]) && (await policy.ModuleGrants("u3")).IsSupersetOf(["attendance/View","attendance/Edit"]),"only that page goes");
+            Require((await policy.HiddenOwnPages("u3")).SetEquals(["own-payslips","own-attendance"]) && (await policy.ModuleGrants("u3")).IsSupersetOf(["attendance/View","attendance/Edit","attendance/Approve"]),"only that page goes");
             Require((await policy.HiddenOwnPages("u2")).Count==0 && !(await policy.ModuleTitles()).ContainsKey("own-leave"),"other roles keep it");
             await Own();
-            Require((await policy.HiddenOwnPages("u3")).Count==0 && (await policy.ModuleGrants("u3")).SetEquals(["attendance/View","attendance/Edit"]),"it is switched on again");
+            Require((await policy.HiddenOwnPages("u3")).Count==0 && (await policy.ModuleGrants("u3")).SetEquals(["attendance/View","attendance/Edit","attendance/Approve"]),"it is switched on again");
         }
         db.ChangeTracker.Clear();
 

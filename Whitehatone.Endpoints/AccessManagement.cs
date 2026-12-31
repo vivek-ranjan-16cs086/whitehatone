@@ -177,6 +177,9 @@ public sealed partial class AccessPolicy(Accounts db)
     {
         var grants = await Grants(actor).Where(g=>g.Scope=="All Companies")
             .Select(g=>new {g.Module,g.Action}).Distinct().ToListAsync();
-        return grants.Where(g=>!AccessCatalog.Pages.ContainsKey(g.Module)).SelectMany(g=>g.Action=="Manage" ? AccessCatalog.Actions.Select(a=>g.Module+"/"+a) : [g.Module+"/"+g.Action]).ToHashSet();
+        var result = grants.Where(g=>!AccessCatalog.Pages.ContainsKey(g.Module)).SelectMany(g=>g.Action=="Manage" ? AccessCatalog.Actions.Select(a=>g.Module+"/"+a) : [g.Module+"/"+g.Action]).ToHashSet();
+        // Attendance has no Approve tick box, so its Edit tick covers approving, as it does for leave.
+        if (result.Contains("attendance/Edit")) result.Add("attendance/Approve");
+        return result;
     }
 }
